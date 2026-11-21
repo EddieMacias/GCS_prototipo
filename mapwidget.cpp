@@ -12,6 +12,7 @@ MapWidget::MapWidget(QWidget *parent)
     : QWidget{parent}
 {
     setCursor(Qt::OpenHandCursor);   // manita abierta: "puedes arrastrarme"
+    setMouseTracking(true);          // ⭐ NUEVO: recibir mouseMoveEvent aunque no haya botón pulsado
     m_red = new QNetworkAccessManager(this);
 }
 
@@ -38,6 +39,12 @@ QPointF MapWidget::mundoAPantalla(QPointF pixel) const
 {
     // El centro de la pantalla corresponde a m_centro
     return pixel - m_centro + QPointF(width() / 2.0, height() / 2.0);
+}
+
+// ⭐ NUEVO: la operación inversa de mundoAPantalla (los signos al revés)
+QPointF MapWidget::pantallaAPixelMundo(QPointF pantalla) const
+{
+    return pantalla + m_centro - QPointF(width() / 2.0, height() / 2.0);
 }
 
 // ---------- Navegación ----------
@@ -75,6 +82,13 @@ void MapWidget::cambiarZoom(int nuevoZoom)
     emit zoomCambiado(m_zoom);   // avisar a quien esté escuchando
 }
 
+
+void MapWidget::setPuntos(const QList<PuntoMision> &puntos)
+{
+    m_puntos = puntos;
+    update();   // redibujar con los puntos nuevos
+}
+
 // ---------- Descarga de teselas ----------
 
 void MapWidget::setFuente(const FuenteMapa &fuente)
@@ -97,10 +111,10 @@ void MapWidget::pedirTesela(int z, int x, int y)
     m_pendientes.insert(clave);
 
     // Rellenar la plantilla de la fuente con los números de esta tesela
-    QString url = m_fuente.url;                 // ".../tile/{z}/{y}/{x}"
-    url.replace("{z}", QString::number(z));     // ".../tile/16/{y}/{x}"
-    url.replace("{x}", QString::number(x));     // ".../tile/16/{y}/18800"
-    url.replace("{y}", QString::number(y));     // ".../tile/16/31270/18800"
+    QString url = m_fuente.url;
+    url.replace("{z}", QString::number(z));
+    url.replace("{x}", QString::number(x));
+    url.replace("{y}", QString::number(y));
     QNetworkRequest peticion{QUrl(url)};
     // OpenStreetMap exige que cada aplicación se identifique
     peticion.setHeader(QNetworkRequest::UserAgentHeader, "miniGcs-GRIFO/0.1 (Qt)");
@@ -165,6 +179,27 @@ void MapWidget::paintEvent(QPaintEvent *)
         }
     }
 
+    // Ruta y puntos de la misión
+    p.setRenderHint(QPainter::Antialiasing);   // bordes suaves en círculos y líneas
+
+    // a) Convertir cada punto (lat, lon) a su posición en pantalla
+    QPolygonF ruta;
+    for (const PuntoMision &punto : m_puntos)
+        ruta << mundoAPantalla(latLonAPixelMundo(punto.lat, punto.lon));
+
+    // b) La línea que une los puntos (discontinua)
+    p.setPen(QPen(QColor(0, 160, 255), 2, Qt::DashLine));
+    p.drawPolyline(ruta);
+
+    // c) Un círculo rojo numerado en cada punto
+    for (int i = 0; i < ruta.size(); ++i) {
+        p.setPen(QPen(Qt::white, 2));
+        p.setBrush(QColor(220, 50, 50));
+        p.drawEllipse(ruta[i], 10, 10);
+        p.drawText(QRectF(ruta[i] - QPointF(10, 10), QSizeF(20, 20)), Qt::AlignCenter, QString::number(i + 1));
+    }
+    p.setBrush(Qt::NoBrush);   // dejar el pincel sin relleno para lo que viene después
+
     // 3) Cruz en el centro
     const QPointF c(width() / 2.0, height() / 2.0);
     p.setPen(QPen(Qt::red, 2));
@@ -196,25 +231,41 @@ void MapWidget::mousePressEvent(QMouseEvent *event)
     if (event->button() == Qt::LeftButton) {
         m_arrastrando = true;
         m_ultimoMouse = event->position().toPoint();
+        m_inicioClic = m_ultimoMouse;      // ⭐ NUEVO: recordar dónde empezó
         setCursor(Qt::ClosedHandCursor);   // manita cerrada: "te estoy agarrando"
     }
 }
 
+// ⭐ CAMBIADA: ahora hace dos trabajos
 void MapWidget::mouseMoveEvent(QMouseEvent *event)
 {
-    if (!m_arrastrando)
-        return;
     const QPoint ahora = event->position().toPoint();
-    const QPoint delta = ahora - m_ultimoMouse;   // cuánto se movió desde la última vez
-    mover(-delta.x(), -delta.y());                 // la cámara va al revés que la mano
-    m_ultimoMouse = ahora;
+
+    // 1) Si se está arrastrando, mover el mapa
+    if (m_arrastrando) {
+        const QPoint delta = ahora - m_ultimoMouse;   // cuánto se movió desde la última vez
+        mover(-delta.x(), -delta.y());                 // la cámara va al revés que la mano
+        m_ultimoMouse = ahora;
+    }
+
+    // 2) Siempre: avisar de las coordenadas que hay bajo el cursor
+    const QPointF geo = pixelMundoALatLon(pantallaAPixelMundo(ahora));   // x = lon, y = lat
+    emit cursorMovido(geo.y(), geo.x());
 }
 
+// ⭐ CAMBIADA: ahora distingue clic de arrastre
 void MapWidget::mouseReleaseEvent(QMouseEvent *event)
 {
     if (event->button() == Qt::LeftButton) {
         m_arrastrando = false;
         setCursor(Qt::OpenHandCursor);
+
+        // ¿Fue un clic o un arrastre? Si el mouse casi no se movió, es un clic
+        const QPoint suelta = event->position().toPoint();
+        if ((suelta - m_inicioClic).manhattanLength() < 5) {
+            const QPointF geo = pixelMundoALatLon(pantallaAPixelMundo(suelta));
+            emit puntoSeleccionado(geo.y(), geo.x());
+        }
     }
 }
 

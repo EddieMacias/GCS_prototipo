@@ -1005,6 +1005,7 @@ CMakeFiles/miniGcs.dir/mainwindow.cpp.o: \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qcursor.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qbitmap.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qtabwidget.h \
+  /Users/sandry/Qt/miniGcs/miniGcs/puntomision.h \
   /Users/sandry/Qt/miniGcs/miniGcs/build/Qt_6_12_0_for_macOS_Debug/miniGcs_autogen/include/./ui_mainwindow.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/QVariant \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/QAction \
@@ -1038,6 +1039,11 @@ CMakeFiles/miniGcs.dir/mainwindow.cpp.o: \
   /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/qabstractitemmodel.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/QGroupBox \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qgroupbox.h \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/QHeaderView \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qheaderview.h \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qabstractitemview.h \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qabstractscrollarea.h \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/qitemselectionmodel.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/QLabel \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qlabel.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qpicture.h \
@@ -1054,6 +1060,9 @@ CMakeFiles/miniGcs.dir/mainwindow.cpp.o: \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qabstractbutton.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/QStatusBar \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qstatusbar.h \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/QTableWidget \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qtablewidget.h \
+  /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qtableview.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/QWidget \
   /Users/sandry/Qt/miniGcs/miniGcs/mapwidget.h \
   /Users/sandry/Qt/6.12.0/macos/include/QtCore/QHash \
@@ -1064,4 +1073,6 @@ CMakeFiles/miniGcs.dir/mainwindow.cpp.o: \
   /Users/sandry/Qt/6.12.0/macos/include/QtWidgets/QWidget \
   /Users/sandry/Qt/miniGcs/miniGcs/fuentesmapa.h \
   /Users/sandry/Qt/6.12.0/macos/include/QtCore/QList \
-  /Users/sandry/Qt/6.12.0/macos/include/QtCore/QString
+  /Users/sandry/Qt/6.12.0/macos/include/QtCore/QString \
+  /Users/sandry/Qt/miniGcs/miniGcs/plataformawidget.h \
+  /Users/sandry/Qt/6.12.0/macos/include/QtWidgets/QTabWidget

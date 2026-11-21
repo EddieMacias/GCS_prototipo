@@ -14,12 +14,14 @@
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QGroupBox>
+#include <QtWidgets/QHeaderView>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMainWindow>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QStatusBar>
+#include <QtWidgets/QTableWidget>
 #include <QtWidgets/QWidget>
 #include "mapwidget.h"
 
@@ -35,12 +37,17 @@ public:
     QPushButton *btnZoomMas;
     QPushButton *btnArriba;
     QGroupBox *grpCoordenadas;
+    QLabel *lblCursor;
+    QLabel *lblClic;
+    QTableWidget *tblPuntos;
     QPushButton *btnAbajo;
     QPushButton *btnIzquierda;
     QPushButton *btnDerecha;
     QPushButton *btnZoomMenos;
     QLabel *label_3;
     QComboBox *cmbFuente;
+    QPushButton *btnBorrarPunto;
+    QPushButton *btnLimpiar;
     QMenuBar *menubar;
     QMenu *menuGRIFO;
     QStatusBar *statusbar;
@@ -49,7 +56,8 @@ public:
     {
         if (MainWindow->objectName().isEmpty())
             MainWindow->setObjectName("MainWindow");
-        MainWindow->resize(800, 585);
+        MainWindow->resize(896, 585);
+        MainWindow->setStyleSheet(QString::fromUtf8("color: #1b5e20;"));
         centralwidget = new QWidget(MainWindow);
         centralwidget->setObjectName("centralwidget");
         label = new QLabel(centralwidget);
@@ -70,7 +78,16 @@ public:
         btnArriba->setGeometry(QRect(10, 90, 31, 32));
         grpCoordenadas = new QGroupBox(centralwidget);
         grpCoordenadas->setObjectName("grpCoordenadas");
-        grpCoordenadas->setGeometry(QRect(480, 70, 251, 411));
+        grpCoordenadas->setGeometry(QRect(480, 70, 391, 411));
+        lblCursor = new QLabel(grpCoordenadas);
+        lblCursor->setObjectName("lblCursor");
+        lblCursor->setGeometry(QRect(10, 30, 231, 16));
+        lblClic = new QLabel(grpCoordenadas);
+        lblClic->setObjectName("lblClic");
+        lblClic->setGeometry(QRect(10, 50, 231, 16));
+        tblPuntos = new QTableWidget(grpCoordenadas);
+        tblPuntos->setObjectName("tblPuntos");
+        tblPuntos->setGeometry(QRect(10, 80, 361, 311));
         btnAbajo = new QPushButton(centralwidget);
         btnAbajo->setObjectName("btnAbajo");
         btnAbajo->setGeometry(QRect(10, 450, 31, 32));
@@ -92,10 +109,16 @@ public:
         cmbFuente->addItem(QString());
         cmbFuente->setObjectName("cmbFuente");
         cmbFuente->setGeometry(QRect(120, 60, 181, 32));
+        btnBorrarPunto = new QPushButton(centralwidget);
+        btnBorrarPunto->setObjectName("btnBorrarPunto");
+        btnBorrarPunto->setGeometry(QRect(480, 480, 100, 32));
+        btnLimpiar = new QPushButton(centralwidget);
+        btnLimpiar->setObjectName("btnLimpiar");
+        btnLimpiar->setGeometry(QRect(590, 480, 100, 32));
         MainWindow->setCentralWidget(centralwidget);
         menubar = new QMenuBar(MainWindow);
         menubar->setObjectName("menubar");
-        menubar->setGeometry(QRect(0, 0, 800, 30));
+        menubar->setGeometry(QRect(0, 0, 896, 30));
         menuGRIFO = new QMenu(menubar);
         menuGRIFO->setObjectName("menuGRIFO");
         MainWindow->setMenuBar(menubar);
@@ -112,12 +135,14 @@ public:
 
     void retranslateUi(QMainWindow *MainWindow)
     {
-        MainWindow->setWindowTitle(QCoreApplication::translate("MainWindow", "MainWindow", nullptr));
+        MainWindow->setWindowTitle(QCoreApplication::translate("MainWindow", "GRIFO \342\200\224 Estaci\303\263n de Control", nullptr));
         label->setText(QCoreApplication::translate("MainWindow", "GRIFO", nullptr));
         label_2->setText(QCoreApplication::translate("MainWindow", "Gesti\303\263n Rob\303\263tica Integrada de Flotas Operativas tierra-aire.", nullptr));
         btnZoomMas->setText(QCoreApplication::translate("MainWindow", "+", nullptr));
         btnArriba->setText(QCoreApplication::translate("MainWindow", "\342\226\262", nullptr));
         grpCoordenadas->setTitle(QCoreApplication::translate("MainWindow", "Coordenadas	", nullptr));
+        lblCursor->setText(QCoreApplication::translate("MainWindow", "Cursor: \342\200\224", nullptr));
+        lblClic->setText(QCoreApplication::translate("MainWindow", "\303\232ltimo clic: \342\200\224", nullptr));
         btnAbajo->setText(QCoreApplication::translate("MainWindow", "\342\226\274", nullptr));
         btnIzquierda->setText(QCoreApplication::translate("MainWindow", "\342\227\200", nullptr));
         btnDerecha->setText(QCoreApplication::translate("MainWindow", "\342\226\266", nullptr));
@@ -126,6 +151,8 @@ public:
         cmbFuente->setItemText(0, QCoreApplication::translate("MainWindow", "Calles (OpenStreetMap)", nullptr));
         cmbFuente->setItemText(1, QCoreApplication::translate("MainWindow", "Satelite (ESRI)", nullptr));
 
+        btnBorrarPunto->setText(QCoreApplication::translate("MainWindow", "Borrar WP", nullptr));
+        btnLimpiar->setText(QCoreApplication::translate("MainWindow", "Limpiar Wp", nullptr));
         menuGRIFO->setTitle(QCoreApplication::translate("MainWindow", "GRIFO", nullptr));
     } // retranslateUi
 

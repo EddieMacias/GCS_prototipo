@@ -10,6 +10,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/miniGcs.dir/mapwidget.cpp.o.d"
   "CMakeFiles/miniGcs.dir/miniGcs_autogen/mocs_compilation.cpp.o"
   "CMakeFiles/miniGcs.dir/miniGcs_autogen/mocs_compilation.cpp.o.d"
+  "CMakeFiles/miniGcs.dir/plataformawidget.cpp.o"
+  "CMakeFiles/miniGcs.dir/plataformawidget.cpp.o.d"
   "miniGcs.app/Contents/MacOS/miniGcs"
   "miniGcs.pdb"
   "miniGcs_autogen/mocs_compilation.cpp"

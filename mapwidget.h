@@ -9,6 +9,7 @@
 #include <QWidget>
 
 #include "fuentesmapa.h"
+#include "puntomision.h"
 
 class QNetworkAccessManager;
 
@@ -25,9 +26,12 @@ public:
     void acercar();
     void alejar();
     int zoom() const { return m_zoom; }
+    void setPuntos(const QList<PuntoMision> &puntos);   // puntos de la misión a dibujar
 
 signals:
     void zoomCambiado(int zoom);
+    void cursorMovido(double lat, double lon);        //  el mouse pasa por encima del mapa
+    void puntoSeleccionado(double lat, double lon);   //  clic (sin arrastrar) en el mapa
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -43,6 +47,7 @@ private:
     QPointF latLonAPixelMundo(double lat, double lon) const;
     QPointF pixelMundoALatLon(QPointF pixel) const;   // devuelve x = lon, y = lat
     QPointF mundoAPantalla(QPointF pixel) const;
+    QPointF pantallaAPixelMundo(QPointF pantalla) const;   // ⭐ NUEVO: la inversa
 
     static constexpr int kTesela = 256;   // tamaño de cada tesela en píxeles
 
@@ -58,7 +63,9 @@ private:
     int m_zoom = 15;
     bool m_arrastrando = false;  // ¿está el botón del mouse pulsado?
     QPoint m_ultimoMouse;        // dónde estaba el mouse en el evento anterior
+    QPoint m_inicioClic;         // ⭐ NUEVO: dónde se pulsó (para distinguir clic de arrastre)
     int m_acumuladoRueda = 0;    // para el trackpad del Mac (ver wheelEvent)
+    QList<PuntoMision> m_puntos; // copia de los puntos, solo para dibujarlos
 };
 
 #endif // MAPWIDGET_H

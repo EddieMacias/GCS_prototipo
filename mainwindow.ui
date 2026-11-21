@@ -6,12 +6,15 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>800</width>
+    <width>896</width>
     <height>585</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>MainWindow</string>
+   <string>GRIFO — Estación de Control</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">color: #1b5e20;</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <widget class="QLabel" name="label">
@@ -84,13 +87,49 @@
      <rect>
       <x>480</x>
       <y>70</y>
-      <width>251</width>
+      <width>391</width>
       <height>411</height>
      </rect>
     </property>
     <property name="title">
      <string>Coordenadas	</string>
     </property>
+    <widget class="QLabel" name="lblCursor">
+     <property name="geometry">
+      <rect>
+       <x>10</x>
+       <y>30</y>
+       <width>231</width>
+       <height>16</height>
+      </rect>
+     </property>
+     <property name="text">
+      <string>Cursor: —</string>
+     </property>
+    </widget>
+    <widget class="QLabel" name="lblClic">
+     <property name="geometry">
+      <rect>
+       <x>10</x>
+       <y>50</y>
+       <width>231</width>
+       <height>16</height>
+      </rect>
+     </property>
+     <property name="text">
+      <string>Último clic: —</string>
+     </property>
+    </widget>
+    <widget class="QTableWidget" name="tblPuntos">
+     <property name="geometry">
+      <rect>
+       <x>10</x>
+       <y>80</y>
+       <width>361</width>
+       <height>311</height>
+      </rect>
+     </property>
+    </widget>
    </widget>
    <widget class="QPushButton" name="btnAbajo">
     <property name="geometry">
@@ -180,13 +219,39 @@
      </property>
     </item>
    </widget>
+   <widget class="QPushButton" name="btnBorrarPunto">
+    <property name="geometry">
+     <rect>
+      <x>480</x>
+      <y>480</y>
+      <width>100</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Borrar WP</string>
+    </property>
+   </widget>
+   <widget class="QPushButton" name="btnLimpiar">
+    <property name="geometry">
+     <rect>
+      <x>590</x>
+      <y>480</y>
+      <width>100</width>
+      <height>32</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>Limpiar Wp</string>
+    </property>
+   </widget>
   </widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>800</width>
+     <width>896</width>
      <height>30</height>
     </rect>
    </property>

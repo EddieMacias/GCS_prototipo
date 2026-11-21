@@ -1011,6 +1011,7 @@ CMakeFiles/miniGcs.dir/mapwidget.cpp.o: \
   /Users/sandry/Qt/miniGcs/miniGcs/fuentesmapa.h \
   /Users/sandry/Qt/6.12.0/macos/include/QtCore/QList \
   /Users/sandry/Qt/6.12.0/macos/include/QtCore/QString \
+  /Users/sandry/Qt/miniGcs/miniGcs/puntomision.h \
   /Users/sandry/Qt/6.12.0/macos/include/QtGui/QMouseEvent \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qevent.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/qcoreevent.h \

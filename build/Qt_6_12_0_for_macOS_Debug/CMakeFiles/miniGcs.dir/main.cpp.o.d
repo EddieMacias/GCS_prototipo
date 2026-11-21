@@ -1005,6 +1005,7 @@ CMakeFiles/miniGcs.dir/main.cpp.o: \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qcursor.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qbitmap.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qtabwidget.h \
+  /Users/sandry/Qt/miniGcs/miniGcs/puntomision.h \
   /Users/sandry/Qt/6.12.0/macos/include/QtWidgets/QApplication \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qapplication.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/qcoreapplication.h \

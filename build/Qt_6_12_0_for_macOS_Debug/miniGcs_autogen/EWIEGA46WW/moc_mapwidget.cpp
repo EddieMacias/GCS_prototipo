@@ -41,13 +41,25 @@ template <> constexpr inline auto MapWidget::qt_create_metaobjectdata<qt_meta_ta
         "MapWidget",
         "zoomCambiado",
         "",
-        "zoom"
+        "zoom",
+        "cursorMovido",
+        "lat",
+        "lon",
+        "puntoSeleccionado"
     };
 
     QtMocHelpers::UintData qt_methods {
         // Signal 'zoomCambiado'
         QtMocHelpers::SignalData<void(int)>(1, 2, QMC::AccessPublic, QMetaType::Void, {{
             { QMetaType::Int, 3 },
+        }}),
+        // Signal 'cursorMovido'
+        QtMocHelpers::SignalData<void(double, double)>(4, 2, QMC::AccessPublic, QMetaType::Void, {{
+            { QMetaType::Double, 5 }, { QMetaType::Double, 6 },
+        }}),
+        // Signal 'puntoSeleccionado'
+        QtMocHelpers::SignalData<void(double, double)>(7, 2, QMC::AccessPublic, QMetaType::Void, {{
+            { QMetaType::Double, 5 }, { QMetaType::Double, 6 },
         }}),
     };
     QtMocHelpers::UintData qt_properties {
@@ -73,11 +85,17 @@ void MapWidget::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, v
     if (_c == QMetaObject::InvokeMetaMethod) {
         switch (_id) {
         case 0: _t->zoomCambiado((*reinterpret_cast<std::add_pointer_t<int>>(_a[1]))); break;
+        case 1: _t->cursorMovido((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2]))); break;
+        case 2: _t->puntoSeleccionado((*reinterpret_cast<std::add_pointer_t<double>>(_a[1])),(*reinterpret_cast<std::add_pointer_t<double>>(_a[2]))); break;
         default: ;
         }
     }
     if (_c == QMetaObject::IndexOfMethod) {
         if (QtMocHelpers::indexOfMethod<void (MapWidget::*)(int )>(_a, &MapWidget::zoomCambiado, 0))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (MapWidget::*)(double , double )>(_a, &MapWidget::cursorMovido, 1))
+            return;
+        if (QtMocHelpers::indexOfMethod<void (MapWidget::*)(double , double )>(_a, &MapWidget::puntoSeleccionado, 2))
             return;
     }
 }
@@ -101,14 +119,14 @@ int MapWidget::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 1)
+        if (_id < 3)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 1;
+        _id -= 3;
     }
     if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 1)
+        if (_id < 3)
             *reinterpret_cast<QMetaType *>(_a[0]) = QMetaType();
-        _id -= 1;
+        _id -= 3;
     }
     return _id;
 }
@@ -117,5 +135,17 @@ int MapWidget::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
 void MapWidget::zoomCambiado(int _t1)
 {
     QMetaObject::activate<void>(this, &staticMetaObject, 0, nullptr, _t1);
+}
+
+// SIGNAL 1
+void MapWidget::cursorMovido(double _t1, double _t2)
+{
+    QMetaObject::activate<void>(this, &staticMetaObject, 1, nullptr, _t1, _t2);
+}
+
+// SIGNAL 2
+void MapWidget::puntoSeleccionado(double _t1, double _t2)
+{
+    QMetaObject::activate<void>(this, &staticMetaObject, 2, nullptr, _t1, _t2);
 }
 QT_WARNING_POP

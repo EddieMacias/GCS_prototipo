@@ -24,14 +24,20 @@ set(PROJECT_SOURCES
         mapwidget.cpp
         mapwidget.h
         fuentesmapa.h
+        puntomision.h
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
     qt_add_executable(miniGcs
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
-        mapwidget.h mapwidget.cpp
+        mapwidget.h
+        mapwidget.cpp
         fuentesmapa.h
+        puntomision.h
+        plataformawidget.h
+        plataformawidget.cpp
+        plataformawidget.ui
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET miniGcs APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR

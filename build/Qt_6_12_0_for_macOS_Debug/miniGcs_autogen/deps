@@ -1298,5 +1298,9 @@ miniGcs_autogen/timestamp: \
 	/Users/sandry/Qt/miniGcs/miniGcs/mainwindow.h \
 	/Users/sandry/Qt/miniGcs/miniGcs/mapwidget.cpp \
 	/Users/sandry/Qt/miniGcs/miniGcs/mapwidget.h \
+	/Users/sandry/Qt/miniGcs/miniGcs/plataformawidget.cpp \
+	/Users/sandry/Qt/miniGcs/miniGcs/plataformawidget.h \
+	/Users/sandry/Qt/miniGcs/miniGcs/puntomision.h \
 	/Users/sandry/Qt/miniGcs/miniGcs/mainwindow.ui \
+	/Users/sandry/Qt/miniGcs/miniGcs/plataformawidget.ui \
 	/Users/sandry/Qt/Tools/CMake/CMake.app/Contents/bin/cmake

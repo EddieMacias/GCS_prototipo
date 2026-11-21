@@ -13,6 +13,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/Users/sandry/Qt/miniGcs/miniGcs/mainwindow.cpp" "CMakeFiles/miniGcs.dir/mainwindow.cpp.o" "gcc" "CMakeFiles/miniGcs.dir/mainwindow.cpp.o.d"
   "/Users/sandry/Qt/miniGcs/miniGcs/mapwidget.cpp" "CMakeFiles/miniGcs.dir/mapwidget.cpp.o" "gcc" "CMakeFiles/miniGcs.dir/mapwidget.cpp.o.d"
   "/Users/sandry/Qt/miniGcs/miniGcs/build/Qt_6_12_0_for_macOS_Debug/miniGcs_autogen/mocs_compilation.cpp" "CMakeFiles/miniGcs.dir/miniGcs_autogen/mocs_compilation.cpp.o" "gcc" "CMakeFiles/miniGcs.dir/miniGcs_autogen/mocs_compilation.cpp.o.d"
+  "/Users/sandry/Qt/miniGcs/miniGcs/plataformawidget.cpp" "CMakeFiles/miniGcs.dir/plataformawidget.cpp.o" "gcc" "CMakeFiles/miniGcs.dir/plataformawidget.cpp.o.d"
   )
 
 # Targets to which this target links which contain Fortran sources.

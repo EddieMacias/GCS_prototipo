@@ -1006,6 +1006,7 @@ CMakeFiles/miniGcs.dir/miniGcs_autogen/mocs_compilation.cpp.o: \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qcursor.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtGui.framework/Headers/qbitmap.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Headers/qtabwidget.h \
+  /Users/sandry/Qt/miniGcs/miniGcs/build/Qt_6_12_0_for_macOS_Debug/miniGcs_autogen/EWIEGA46WW/../../../../puntomision.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/qtmochelpers.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/qtmocconstants.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtCore.framework/Headers/q20algorithm.h \
@@ -1019,4 +1020,6 @@ CMakeFiles/miniGcs.dir/miniGcs_autogen/mocs_compilation.cpp.o: \
   /Users/sandry/Qt/6.12.0/macos/include/QtWidgets/QWidget \
   /Users/sandry/Qt/miniGcs/miniGcs/build/Qt_6_12_0_for_macOS_Debug/miniGcs_autogen/EWIEGA46WW/../../../../fuentesmapa.h \
   /Users/sandry/Qt/6.12.0/macos/include/QtCore/QList \
-  /Users/sandry/Qt/6.12.0/macos/include/QtCore/QString
+  /Users/sandry/Qt/6.12.0/macos/include/QtCore/QString \
+  /Users/sandry/Qt/miniGcs/miniGcs/build/Qt_6_12_0_for_macOS_Debug/miniGcs_autogen/EWIEGA46WW/moc_plataformawidget.cpp \
+  /Users/sandry/Qt/miniGcs/miniGcs/build/Qt_6_12_0_for_macOS_Debug/miniGcs_autogen/EWIEGA46WW/../../../../plataformawidget.h

@@ -296,6 +296,30 @@ miniGcs_autogen/mocs_compilation.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/miniGcs.dir/build.make CMakeFiles/miniGcs.dir/miniGcs_autogen/mocs_compilation.cpp.s
 .PHONY : miniGcs_autogen/mocs_compilation.cpp.s
 
+plataformawidget.o: plataformawidget.cpp.o
+.PHONY : plataformawidget.o
+
+# target to build an object file
+plataformawidget.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/miniGcs.dir/build.make CMakeFiles/miniGcs.dir/plataformawidget.cpp.o
+.PHONY : plataformawidget.cpp.o
+
+plataformawidget.i: plataformawidget.cpp.i
+.PHONY : plataformawidget.i
+
+# target to preprocess a source file
+plataformawidget.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/miniGcs.dir/build.make CMakeFiles/miniGcs.dir/plataformawidget.cpp.i
+.PHONY : plataformawidget.cpp.i
+
+plataformawidget.s: plataformawidget.cpp.s
+.PHONY : plataformawidget.s
+
+# target to generate assembly for a file
+plataformawidget.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/miniGcs.dir/build.make CMakeFiles/miniGcs.dir/plataformawidget.cpp.s
+.PHONY : plataformawidget.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -323,6 +347,9 @@ help:
 	@echo "... miniGcs_autogen/mocs_compilation.o"
 	@echo "... miniGcs_autogen/mocs_compilation.i"
 	@echo "... miniGcs_autogen/mocs_compilation.s"
+	@echo "... plataformawidget.o"
+	@echo "... plataformawidget.i"
+	@echo "... plataformawidget.s"
 .PHONY : help
 
 

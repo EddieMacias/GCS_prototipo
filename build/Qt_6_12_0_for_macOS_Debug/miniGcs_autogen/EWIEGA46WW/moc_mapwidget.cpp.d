@@ -1004,4 +1004,5 @@
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Versions/A/Headers/qtwidgetsexports.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Versions/A/Headers/qtwidgetsglobal.h \
   /Users/sandry/Qt/6.12.0/macos/lib/QtWidgets.framework/Versions/A/Headers/qwidget.h \
-  /Users/sandry/Qt/miniGcs/miniGcs/fuentesmapa.h
+  /Users/sandry/Qt/miniGcs/miniGcs/fuentesmapa.h \
+  /Users/sandry/Qt/miniGcs/miniGcs/puntomision.h

@@ -573,6 +573,18 @@
 			"MU",
 			"EWIEGA46WW/moc_mapwidget.cpp",
 			null
+		],
+		[
+			"/Users/sandry/Qt/miniGcs/miniGcs/plataformawidget.h",
+			"MU",
+			"EWIEGA46WW/moc_plataformawidget.cpp",
+			null
+		],
+		[
+			"/Users/sandry/Qt/miniGcs/miniGcs/puntomision.h",
+			"MU",
+			"EWIEGA46WW/moc_puntomision.cpp",
+			null
 		]
 	],
 	"HEADER_EXTENSIONS" : [ "h", "hh", "h++", "hm", "hpp", "hxx", "in", "txx" ],
@@ -646,7 +658,8 @@
 	[
 		[ "/Users/sandry/Qt/miniGcs/miniGcs/main.cpp", "MU", null ],
 		[ "/Users/sandry/Qt/miniGcs/miniGcs/mainwindow.cpp", "MU", null ],
-		[ "/Users/sandry/Qt/miniGcs/miniGcs/mapwidget.cpp", "MU", null ]
+		[ "/Users/sandry/Qt/miniGcs/miniGcs/mapwidget.cpp", "MU", null ],
+		[ "/Users/sandry/Qt/miniGcs/miniGcs/plataformawidget.cpp", "MU", null ]
 	],
 	"UIC_OPTIONS" : [],
 	"UIC_SEARCH_PATHS" : [],
