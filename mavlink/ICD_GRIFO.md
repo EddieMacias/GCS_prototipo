@@ -460,6 +460,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
 - Radio (10.6): confirmar los números de canal (modo, sentido, auxiliar) y programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
+- Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; elegir el sensor (recomendado INA226); sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
 
 ## 10. Fichas de sensores
@@ -820,3 +821,61 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
 |---|---|---|---|---|
 | `MANUALPID` | MANUAL por PWM directo (0) o por el PID de velocidad (1) | índice | 0..1 | 0 |
 | `MANUALMAX` | PWM máximo en MANUAL directo | % | 10..100 | 50 |
+
+### 10.7 Batería y alimentación
+
+| | |
+|---|---|
+| Baterías | **LiPo 3S 5000 mAh** o **LiPo 6S 5000 mAh** (las dos sirven en la misma centralita) |
+| Centralita | Condensador de 1000 µF / 35 V en la entrada y 3 × LM2596: **3.3 V**, **5 V** y **12 V** |
+| Motores | MDD10A alimentado desde la salida de **12 V** del LM2596 (situación actual) |
+| Medida | Sensor **externo** de voltaje (por definir) |
+
+**⚠️ Revisar la alimentación de los motores.**
+- El LM2596 solo **baja** el voltaje: con la **3S** (12.6 → 9.9 V) la salida de "12 V" da ~10.5 V llena y ~8 V baja. Con la 6S sí da 12 V.
+- Un LM2596 entrega **2–3 A**. Dos motores al arrancar, o con una rueda frenada, piden más: el regulador se calienta o se corta, y la caída puede **reiniciar la Zynq**, que cuelga de la misma batería.
+- **Recomendado:** el MDD10A **directo a la batería**, con su propio fusible (10–15 A) y su interruptor. El MDD10A admite de 5 a 25 V, así que vale para la 3S y la 6S. Los LM2596 quedan solo para la electrónica.
+- Con la **6S** directa, los motores de 12 V recibirían hasta 25 V: el PS limita el PWM con **compensación de voltaje**: `u_aplicado = u · MOTORVNOM / V_bat` (con `MOTORVNOM` = 12 V), recortado a ±100 %. Con la 3S el factor queda en ~1 y además el PID ve siempre la misma "ganancia" de motor aunque la batería baje.
+- El condensador de 35 V aguanta los 25.2 V de la 6S, pero justo para los picos que devuelven los motores: mejor **50 V**.
+
+**Medida (sensor externo).** Opciones:
+
+| Sensor | Mide | Conexión | Comentario |
+|---|---|---|---|
+| **INA226** (recomendado) | Voltaje (hasta 36 V) **y corriente** (con una resistencia shunt) | I²C a 3.3 V | Preciso. No estira el reloj: el I²C del PS funciona bien con él (el problema era solo la BNO085) |
+| Módulo de potencia analógico (tipo "power module" de drones) | Voltaje y corriente como dos tensiones analógicas | XADC de la Zynq (con divisor a 0–1 V) | Sin bus, pero hay que calibrarlo |
+| Divisor de voltaje (módulo "0–25 V") | Solo voltaje | XADC (con divisor a 0–1 V) | Lo más barato; sin corriente no se puede contar la carga consumida |
+
+Se lee a **10 Hz** y se filtra con un paso bajo de **2 s** antes de comparar con los umbrales: al acelerar, el voltaje cae un momento y no debe disparar un failsafe.
+
+**Número de celdas.** Parámetro `CELDAS` (0 = detectar, 3 o 6). Con 0, la Zynq lo detecta **al arrancar**: más de 13.5 V → 6S; si no, 3S. Todos los umbrales van **por celda**, así sirven para las dos baterías:
+
+| Estado | V por celda | 3S | 6S | Qué hace el UGV |
+|---|---|---|---|---|
+| Llena | 4.20 | 12.6 V | 25.2 V | — |
+| Aviso | `VCELDAAVISO` = 3.50 | 10.5 V | 21.0 V | Aviso a GRIFO (ámbar). El Checklist no deja iniciar una misión |
+| Crítica | `VCELDACRIT` = 3.30 | 9.9 V | 19.8 V | En AUTO: **volver a Home**. En MANUAL: aviso en rojo |
+| Protección | `VCELDAHOLD` = 3.20 | 9.6 V | 19.2 V | **HOLD** en cualquier modo, para proteger la LiPo |
+
+Cada estado se activa si el voltaje **filtrado** queda por debajo de su umbral durante **3 s** seguidos, y no se desactiva aunque el voltaje se recupere al parar (un LiPo descansado sube unas décimas): solo se rearma al reiniciar o cambiar la batería.
+
+**Carga restante.** Con el INA226 se **cuenta la carga consumida** (integrando la corriente) y `battery_remaining = 100 · (1 − consumido / CAPACIDAD)`. Sin corriente, se estima por el voltaje en reposo (curva típica de LiPo), solo orientativa.
+
+**Qué va a GRIFO y qué al log**
+
+| Destino | Qué | Frecuencia |
+|---|---|---|
+| XBee → GRIFO | `SYS_STATUS`: `voltage_battery` (mV), `current_battery` (cA; −1 sin medida), `battery_remaining` (%; −1 sin estimación) | 1 Hz |
+| XBee → GRIFO | `STATUSTEXT`: "Batería en aviso" / "crítica: volviendo a Home" / "protección: HOLD" | cuando ocurre |
+| Log de la SD | Voltaje y corriente sin filtrar y filtrados, carga consumida (mAh), celdas detectadas y estado | 10 Hz |
+
+Parámetros nuevos (pestaña Plataforma UGV, grupo Seguridad). `VOLTMIN` se sustituye por los umbrales por celda:
+
+| Nombre | Descripción | Unidad | Rango | Defecto |
+|---|---|---|---|---|
+| `CELDAS` | Celdas de la batería (0 = detectar al arrancar) | — | 0, 3, 6 | 0 |
+| `CAPACIDAD` | Capacidad de la batería | mAh | 500..30000 | 5000 |
+| `VCELDAAVISO` | Aviso | V/celda | 3.0..4.0 | 3.50 |
+| `VCELDACRIT` | Crítica → volver a Home (en AUTO) | V/celda | 3.0..4.0 | 3.30 |
+| `VCELDAHOLD` | Protección → HOLD | V/celda | 3.0..4.0 | 3.20 |
+| `MOTORVNOM` | Voltaje nominal de los motores (compensación de voltaje) | V | 3..48 | 12 |
