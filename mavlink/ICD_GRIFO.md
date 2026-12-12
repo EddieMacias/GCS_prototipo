@@ -457,6 +457,8 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
 - Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el magnetómetro (fase 2) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
 - IMU (10.2): en la fase 1, comprobar si el yaw de UART-RVC es absoluto o relativo al arranque, y hacer la prueba de signos.
+- Encoders (10.3): medir las cuentas por vuelta de rueda (¿2048 u 11–16 pulsos por vuelta del motor?) y la reducción real.
+- Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; definir qué hace la posición central del interruptor de modo de la Futaba (propuesta: HOLD); añadir el parámetro `DIFERENCIAL`.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
 
 ## 10. Fichas de sensores
@@ -625,3 +627,96 @@ Parámetros propuestos (se añadirán a la pestaña Plataforma UGV cuando se pro
 | XBee → GRIFO | `GRIFO_SENSOR_HEALTH`: `frames_ok[1]`, `frames_err[1]` | 5 Hz |
 | Log de la SD | Trama cruda de la IMU con su tick (fase 1: 19 B a 100 Hz ≈ 1.9 kB/s) | 100 Hz |
 | Log de la SD | ψ̂, yaw de la IMU, `cog` del GPS, velocidad del GPS, b̂ y un indicador "corrigió en esta época" | 100 Hz (los del GPS, 5 Hz) |
+
+### 10.3 Encoders de las ruedas traseras
+
+| | |
+|---|---|
+| Tipo | **Efecto Hall**, de cuadratura (A y B), integrado en cada motor |
+| Resolución declarada | **2048 pulsos por vuelta del eje del motor**, por canal (parámetro `ENCODERCPR`) |
+| Salida | Colector abierto con pull-up a **3.3 V**, directo a pines de la PL |
+| Decodificación | **En la PL** (FSM ya diseñada) |
+
+**⚠️ Comprobar la resolución en la primera prueba.** Los encoders Hall que vienen montados en motores de este tipo suelen dar **11–16 pulsos por vuelta del motor**; 2048 es más típico de un encoder óptico. Prueba: con el contador de la PL en ×4, girar la rueda **una vuelta exacta** a mano. El contador debe sumar `4 × ENCODERCPR × REDUCCION`:
+
+| Si es… | Cuentas por vuelta de rueda (×4) | Frecuencia por canal a 2 m/s | Resolución de velocidad a 100 Hz |
+|---|---:|---:|---:|
+| 2048 pulsos/vuelta del motor, reducción 30 | 245 760 | ~356 kHz | 0.00014 m/s |
+| 11 pulsos/vuelta del motor, reducción 30 | 1 320 | ~1.9 kHz | 0.026 m/s |
+
+- Con 2048, las señales llegan a **cientos de kHz**: el pull-up del colector abierto debe ser **fuerte** (1–2.2 kΩ) para que los flancos no se redondeen. Mirar A y B con el osciloscopio a velocidad máxima.
+- Con 11–16, la medida a 100 Hz es **gruesa a baja velocidad** (saltos de 0.026 m/s). Remedio en la PL: medir también el **tiempo entre flancos** y usar 1/periodo cuando haya pocos pulsos por tick.
+
+**Qué hace la PL** (por rueda):
+1. **Sincronizar** A y B con dos flip-flops y filtrar pulsos de menos de ~200 ns.
+2. Decodificar en **×4** (los 4 flancos) y llevar un contador **con signo de 32 bits** (posición).
+3. En cada **tick de 10 ms**, copiar el contador a un registro que lee el PS (así la izquierda y la derecha se miden en el mismo instante).
+4. Contar los **errores de cuadratura** (A y B cambian a la vez: pulso perdido o ruido) en otro registro.
+
+**Qué hace el PS** (100 Hz):
+```
+Δn = n[k] − n[k−1]                           (resta en enteros: soporta la vuelta del contador)
+ω_rueda = 2π · Δn / (4 · ENCODERCPR · REDUCCION · 0.01 s)     [rad/s]
+v_rueda = ω_rueda · RADIORUEDA                                [m/s]
+```
+`INVERTIRMOTORIZQ` / `INVERTIRMOTORDER` invierten el signo del encoder **y** del PWM de su motor.
+
+**Detección de fallos** (en el PS, cada tick):
+- Motor con PWM > 20 % y Δn = 0 durante 0.3 s → **encoder sin señal o rueda bloqueada**: el vehículo pasa a HOLD y avisa con `STATUSTEXT` ("Encoder izq sin señal").
+- Errores de cuadratura que aumentan rápido → ruido en el cable: avisar con `STATUSTEXT`.
+
+### 10.4 Motores de tracción, driver y control de velocidad
+
+| | |
+|---|---|
+| Motores | 2 × motorreductor de 12 V, **500 rpm** en la salida (sin carga), rueda de 11 cm |
+| Driver | **Cytron MDD10A** (2 canales, hasta 10 A), sin medida de corriente ni salida de fallo |
+| Mando | PWM a **20 kHz** desde la PL. ⚠️ El MDD10A tiene por canal un pin **PWM** y un pin **DIR** (modo signo-magnitud: PWM = cuánto, DIR = sentido). Confirmar con la PCB que se usa así |
+| Servo de dirección | Futaba S3102 (micro), **50 Hz, 1000–2000 µs** |
+| PID de velocidad | En el **PS**, función generada desde MATLAB/Simulink (`VELOCITY_CONTROLLER_STEP()` o similar), llamada a **100 Hz** |
+
+**Velocidad máxima real.** 500 rpm × π × 0.11 m = **2.88 m/s sin carga**; con carga, unos 2.3–2.6 m/s. `VELMAX` = 2.0 m/s deja margen para que el PID pueda corregir.
+
+**Cadena de control a 100 Hz** (en cada tick, en este orden):
+```
+1. Leer encoders               → v_izq, v_der
+2. Decidir la referencia según el modo (MANUAL / AUTO / HOLD / TUNING)
+                               → v_ref, δ_ref
+3. Diferencial electrónico     → v_ref_izq, v_ref_der
+4. PID izquierdo y derecho     → u_izq, u_der (% de PWM, −100..100)
+5. Escribir PWM + DIR en la PL; servo con δ_ref
+```
+
+**Diferencial electrónico (Ackermann).** En una curva la rueda exterior recorre más camino. Con el ángulo de dirección δ (positivo a la derecha, como el rumbo), la batalla L = `BATALLA` y el ancho de vía trasero T = `VIATRASERA`:
+```
+k = T · tan(δ) / (2 · L)
+v_ref_izq = v_ref · (1 + k)        (a la derecha, la izquierda es la exterior)
+v_ref_der = v_ref · (1 − k)
+```
+Con los valores actuales (T = 0.233 m, L = 0.340 m) y δ = 30°: k = 0.20, es decir, **±20 %** entre ruedas. Notas:
+- Usar el δ **que el servo ya alcanzó**, no el pedido: el servo no tiene realimentación, así que se estima limitando el cambio de δ_ref con `VELGIRO` (180 °/s).
+- Si la rueda exterior pasaría de `VELMAX`, bajar `v_ref` para las dos (mantener la proporción).
+- Parámetro propuesto `DIFERENCIAL` (0 = apagado, 1 = encendido), para poder comparar en Sintonización.
+
+**Ganancias del PID ajustables desde GRIFO.** Para que `PARAM_SET` (pestaña Sintonización) cambie las ganancias sin recompilar, en el modelo de Simulink las ganancias deben ser **parámetros ajustables**: `Kp`, `Ki`, `Kd`, `IMAX` y `OMAX` como entradas del bloque o con clase de almacenamiento `ExportedGlobal`. Así quedan como variables globales en el C generado, y el manejador de `PARAM_SET` las escribe (**solo con el vehículo en HOLD o TUNING**, y con el bloqueo de ganancias abierto, ver 4.3).
+
+**Quién manda: radio Futaba y GRIFO.** La FSM general del PS lee un interruptor de la Futaba:
+
+| Pulso del canal | Modo de la radio | Quién manda |
+|---|---|---|
+| < 1200 µs | **MANUAL** | La radio: v_ref y δ_ref salen de los sticks. GRIFO **no** puede cambiar el modo |
+| 1200–1700 µs | (central, por definir) | Propuesta: **HOLD**, el vehículo se detiene |
+| > 1700 µs | **AUTO** | GRIFO: misión, HOLD, TUNING… con `MAV_CMD_DO_SET_MODE` |
+
+- Usar **histéresis** (por ejemplo, entrar en MANUAL por debajo de 1200 µs y salir por encima de 1250 µs) para que el ruido del pulso no haga saltar el modo.
+- La radio en MANUAL **siempre** gana: es la seguridad del operador de campo.
+- El modo actual va a GRIFO en `HEARTBEAT.custom_mode`.
+
+**Qué va a GRIFO y qué al log**
+
+| Destino | Qué | Frecuencia |
+|---|---|---|
+| XBee → GRIFO | `UGV_CONTROL_STATUS`: v_ref, δ_ref, referencias y medidas de cada rueda (rad/s), salidas de los PID (d%), PWM del servo | 5 Hz |
+| XBee → GRIFO | `SERVO_OUTPUT_RAW`: PWM de los dos motores y del servo | 1 Hz (5 Hz en AJUSTE EN MESA) |
+| XBee → GRIFO | `STATUSTEXT`: fallos de encoder o rueda bloqueada | cuando ocurre |
+| Log de la SD | Contadores crudos de los dos encoders, errores de cuadratura, v_ref, v_ref de cada rueda, v medida, u, PWM, DIR, δ_ref y modo | 100 Hz (~100 B por tick ≈ 10 kB/s) |
