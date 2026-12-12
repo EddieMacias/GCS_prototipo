@@ -37,7 +37,7 @@ static void mavlink_test_ugv_control_status(uint8_t system_id, uint8_t component
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
         uint16_t i;
     mavlink_ugv_control_status_t packet_in = {
-        963497464,963497672,963497880,101.0,129.0,157.0,185.0,213.0,241.0,269.0,19315,19419,19523
+        963497464,963497672,963497880,101.0,129.0,157.0,185.0,213.0,241.0,269.0,297.0,325.0,353.0,381.0,409.0,20355,20459,20563,75
     };
     mavlink_ugv_control_status_t packet1, packet2;
         memset(&packet1, 0, sizeof(packet1));
@@ -51,9 +51,15 @@ static void mavlink_test_ugv_control_status(uint8_t system_id, uint8_t component
         packet1.wr_ref = packet_in.wr_ref;
         packet1.wl = packet_in.wl;
         packet1.wr = packet_in.wr;
+        packet1.v = packet_in.v;
+        packet1.psi_ref = packet_in.psi_ref;
+        packet1.psi = packet_in.psi;
+        packet1.r_ref = packet_in.r_ref;
+        packet1.r = packet_in.r;
         packet1.u_l = packet_in.u_l;
         packet1.u_r = packet_in.u_r;
         packet1.servo_pwm = packet_in.servo_pwm;
+        packet1.ref_source = packet_in.ref_source;
         
         
 #ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
@@ -68,12 +74,12 @@ static void mavlink_test_ugv_control_status(uint8_t system_id, uint8_t component
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_ugv_control_status_pack(system_id, component_id, &msg , packet1.time_boot_ms , packet1.ticks , packet1.subticks , packet1.v_ref , packet1.kappa_ref , packet1.delta_ref , packet1.wl_ref , packet1.wr_ref , packet1.wl , packet1.wr , packet1.u_l , packet1.u_r , packet1.servo_pwm );
+    mavlink_msg_ugv_control_status_pack(system_id, component_id, &msg , packet1.time_boot_ms , packet1.ticks , packet1.subticks , packet1.v_ref , packet1.kappa_ref , packet1.delta_ref , packet1.wl_ref , packet1.wr_ref , packet1.wl , packet1.wr , packet1.u_l , packet1.u_r , packet1.servo_pwm , packet1.v , packet1.psi_ref , packet1.psi , packet1.r_ref , packet1.r , packet1.ref_source );
     mavlink_msg_ugv_control_status_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_ugv_control_status_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_boot_ms , packet1.ticks , packet1.subticks , packet1.v_ref , packet1.kappa_ref , packet1.delta_ref , packet1.wl_ref , packet1.wr_ref , packet1.wl , packet1.wr , packet1.u_l , packet1.u_r , packet1.servo_pwm );
+    mavlink_msg_ugv_control_status_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_boot_ms , packet1.ticks , packet1.subticks , packet1.v_ref , packet1.kappa_ref , packet1.delta_ref , packet1.wl_ref , packet1.wr_ref , packet1.wl , packet1.wr , packet1.u_l , packet1.u_r , packet1.servo_pwm , packet1.v , packet1.psi_ref , packet1.psi , packet1.r_ref , packet1.r , packet1.ref_source );
     mavlink_msg_ugv_control_status_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
@@ -86,7 +92,7 @@ static void mavlink_test_ugv_control_status(uint8_t system_id, uint8_t component
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
         
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_ugv_control_status_send(MAVLINK_COMM_1 , packet1.time_boot_ms , packet1.ticks , packet1.subticks , packet1.v_ref , packet1.kappa_ref , packet1.delta_ref , packet1.wl_ref , packet1.wr_ref , packet1.wl , packet1.wr , packet1.u_l , packet1.u_r , packet1.servo_pwm );
+    mavlink_msg_ugv_control_status_send(MAVLINK_COMM_1 , packet1.time_boot_ms , packet1.ticks , packet1.subticks , packet1.v_ref , packet1.kappa_ref , packet1.delta_ref , packet1.wl_ref , packet1.wr_ref , packet1.wl , packet1.wr , packet1.u_l , packet1.u_r , packet1.servo_pwm , packet1.v , packet1.psi_ref , packet1.psi , packet1.r_ref , packet1.r , packet1.ref_source );
     mavlink_msg_ugv_control_status_decode(last_msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 

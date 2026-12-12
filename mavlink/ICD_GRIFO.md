@@ -47,7 +47,7 @@ GRIFO elige el perfil de sensores (UGV / Quadcopter) a partir de `HEARTBEAT.type
 
 | ID | Mensaje | Dirección | Bytes en el enlace | Frecuencia (perfil NORMAL) | Para qué |
 |---:|---|---|---:|---|---|
-| 42500 | `UGV_CONTROL_STATUS` | vehículo → GCS | 58 | 5 Hz | Referencias, ruedas, PID y servo del UGV + tick/subtick |
+| 42500 | `UGV_CONTROL_STATUS` | vehículo → GCS | 79 | 5 Hz | Referencias comandadas y medidas en el mismo instante (velocidad, rumbo, guiñada, ruedas), salidas de los PID, servo, origen de las referencias + tick/subtick |
 | 42501 | `GRIFO_TIME_SYNC` | vehículo → GCS | 32 | 1 Hz | Hora UTC del PPS + tick/subtick capturados en el PPS |
 | 42502 | `GRIFO_SENSOR_HEALTH` | vehículo → GCS | 49 | 5 Hz (1 Hz en MÍNIMO) | System Health: tramas OK y con error por sensor |
 | 42503 | `GRIFO_GAIN_LOCK` | GCS → vehículo | 35 | bajo demanda | Bloquear / desbloquear / consultar ganancias |
@@ -272,14 +272,14 @@ Bytes = tamaño máximo en el enlace (payload completo + 12 de cabecera/CRC de M
 | NAV_CONTROLLER_OUTPUT | 38 | — | — | 1 | 38 | 1 | 38 |
 | MISSION_CURRENT | 30 | 1 | 30 | 1 | 30 | 1 | 30 |
 | SERVO_OUTPUT_RAW | 49 | — | — | 1 | 49 | 5 | 245 |
-| UGV_CONTROL_STATUS | 58 | — | — | 5 | 290 | 5 | 290 |
+| UGV_CONTROL_STATUS | 79 | — | — | 5 | 395 | 5 | 395 |
 | GRIFO_SENSOR_HEALTH | 49 | 1 | 49 | 5 | 245 | 5 | 245 |
 | GRIFO_TIME_SYNC | 32 | 1 | 32 | 1 | 32 | 1 | 32 |
 | GRIFO_LINK_STATS | 31 | 1 | 31 | 1 | 31 | 1 | 31 |
 | GRIFO_GAIN_LOCK_STATUS | 41 | 1 | 41 | 1 | 41 | 1 | 41 |
 | TIMESYNC (respuesta) | 30 | 0.2 | 6 | 0.2 | 6 | 0.2 | 6 |
-| **Total** | | | **459** | | **1 424** | | **1 620** |
-| **% de la UART a 115200 (11 520 B/s)** | | | **4.0 %** | | **12.4 %** | | **14.1 %** |
+| **Total** | | | **459** | | **1 529** | | **1 725** |
+| **% de la UART a 115200 (11 520 B/s)** | | | **4.0 %** | | **13.3 %** | | **15.0 %** |
 
 **Durante una prueba de sintonización** (modo TUNING) se suma `GRIFO_TUNING_STATUS` 46 B × 5 Hz = **+230 B/s** de bajada (+2 %) y `GRIFO_TUNING_SETPOINT` 27 B × 5 Hz = **135 B/s** de subida. A 1 Hz: +46 B/s y 27 B/s.
 
@@ -718,7 +718,7 @@ Con los valores actuales (T = 0.233 m, L = 0.340 m) y δ = 30°: k = 0.20, es de
 
 | Destino | Qué | Frecuencia |
 |---|---|---|
-| XBee → GRIFO | `UGV_CONTROL_STATUS`: v_ref, δ_ref, referencias y medidas de cada rueda (rad/s), salidas de los PID (d%), PWM del servo | 5 Hz |
+| XBee → GRIFO | `UGV_CONTROL_STATUS`: v_ref y v, ψ_ref y ψ, r_ref y r, δ_ref, referencias y medidas de cada rueda (rad/s), salidas de los PID (d%), PWM del servo y origen de las referencias | 5 Hz |
 | XBee → GRIFO | `SERVO_OUTPUT_RAW`: PWM de los dos motores y del servo | 1 Hz (5 Hz en AJUSTE EN MESA) |
 | XBee → GRIFO | `STATUSTEXT`: fallos de encoder o rueda bloqueada | cuando ocurre |
 | Log de la SD | Contadores crudos de los dos encoders, errores de cuadratura, v_ref, v_ref de cada rueda, v medida, u, PWM, DIR, δ_ref y modo | 100 Hz (~100 B por tick ≈ 10 kB/s) |
@@ -1023,7 +1023,11 @@ Frecuencias a tierra: perfil **NORMAL** (sección 6). "Log" = solo en la SD.
 | | `guia.rumbo_wp_deg` | ° | 100 Hz | `NAV_CONTROLLER_OUTPUT.target_bearing` | 1 Hz |
 | | `guia.xte_m` | m (error transversal) | 100 Hz | `NAV_CONTROLLER_OUTPUT.xtrack_error` | 1 Hz |
 | | WP alcanzado | — | al llegar | `MISSION_ITEM_REACHED.seq` | cuando ocurre |
-| **Control** | `ctrl.v_ref`, `ctrl.kappa_ref`, `ctrl.delta_ref` | m/s · 1/m · ° | 100 Hz | `UGV_CONTROL_STATUS.v_ref`, `.kappa_ref`, `.delta_ref` | 5 Hz |
+| **Referencias (comandadas)** | `ctrl.v_ref` → con `ctrl.v` medida | m/s | 100 Hz | `UGV_CONTROL_STATUS.v_ref`, `.v` | 5 Hz |
+| | `ctrl.psi_ref` (rumbo / heading de referencia) → con ψ̂ | ° 0–360, NED | 100 Hz | `UGV_CONTROL_STATUS.psi_ref`, `.psi`; también `NAV_CONTROLLER_OUTPUT.nav_bearing` (1 Hz, entero) | 5 Hz |
+| | `ctrl.r_ref` (guiñada de referencia, cascada) → con r | °/s | 100 Hz | `UGV_CONTROL_STATUS.r_ref`, `.r` | 5 Hz |
+| | `ctrl.kappa_ref`, `ctrl.delta_ref` | 1/m · ° | 100 Hz | `UGV_CONTROL_STATUS.kappa_ref`, `.delta_ref` | 5 Hz |
+| | `ctrl.fuente_ref` | `GRIFO_REF_SOURCE`: 0 ninguna (HOLD), 1 guiado, 2 radio, 3 sintonización | al cambiar | `UGV_CONTROL_STATUS.ref_source` | 5 Hz |
 | | `ctrl.w_ref_izq`, `ctrl.w_ref_der` | rad/s (tras el diferencial) | 100 Hz | `UGV_CONTROL_STATUS.wl_ref`, `.wr_ref` | 5 Hz |
 | | `ctrl.u_izq`, `ctrl.u_der` | % (−100..100) | 100 Hz | `UGV_CONTROL_STATUS.u_l`, `.u_r` (× 10) | 5 Hz |
 | | `ctrl.servo_us`, `ctrl.pwm_izq`, `ctrl.pwm_der` | µs · % | 100 Hz | `UGV_CONTROL_STATUS.servo_pwm`, `SERVO_OUTPUT_RAW` | 5 Hz · 1 Hz |
@@ -1031,6 +1035,10 @@ Frecuencias a tierra: perfil **NORMAL** (sección 6). "Log" = solo en la SD.
 | | `est.armado` | 0/1 | al cambiar | `HEARTBEAT.base_mode` (bit `SAFETY_ARMED`) | 1 Hz |
 | | `est.bloqueo_ganancias`, `est.crc_ganancias` | `GRIFO_GAIN_LOCK_STATE` · CRC-32 | al cambiar | `GRIFO_GAIN_LOCK_STATUS` | 1 Hz |
 | | `est.tick` | ticks de 100 Hz | 100 Hz | `time_boot_ms` = tick × 10 en todos los mensajes | — |
+
+**Por qué la referencia y la medida van en el mismo mensaje:** se toman en el **mismo tick**, así GRIFO (Gráficas, Sintonización) y MATLAB las comparan sin desfase. `ATTITUDE` y `GLOBAL_POSITION_INT` siguen llevando el rumbo para la Operación y para otras herramientas MAVLink.
+
+**Quadcopter:** las referencias de actitud y de velocidad angular (roll, pitch y **yaw de referencia**) ya van en `UAV_ATTITUDE_CONTROL_STATUS.att_ref` y `.rate_ref`. Las de posición, velocidad y altura se definirán con su autopiloto.
 
 ### 11.3 Subida: paquetes especiales de GRIFO al UGV
 

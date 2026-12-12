@@ -91,7 +91,11 @@ typedef struct {
 
 /* --- Control ---------------------------------- UGV_CONTROL_STATUS, SERVO_OUTPUT_RAW --- */
 typedef struct {
-    float    v_ref;                          /* m/s */
+    uint8_t  fuente_ref;                     /* GRIFO_REF_SOURCE: 0 ninguna (HOLD), 1 guiado, 2 radio, 3 sintonización */
+    float    v_ref;                          /* velocidad lineal de referencia, m/s */
+    float    v;                              /* velocidad lineal medida (media de las ruedas), m/s */
+    float    psi_ref;                        /* rumbo (heading) de referencia, ° 0..360 NED */
+    float    r_ref;                          /* guiñada de referencia (cascada), °/s; 0 si no se usa */
     float    kappa_ref;                      /* 1/m */
     float    delta_ref;                      /* ángulo de dirección pedido, ° (+ = derecha) */
     float    delta_estimado;                 /* ángulo que el servo ya alcanzó (limitado por VELGIRO) */

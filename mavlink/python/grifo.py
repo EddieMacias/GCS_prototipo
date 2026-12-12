@@ -498,6 +498,20 @@ enums["GRIFO_TUNING_STATE"][4] = EnumEntry("GRIFO_TUNING_STATE_REJECTED", """Rec
 GRIFO_TUNING_STATE_ENUM_END = 5
 enums["GRIFO_TUNING_STATE"][5] = EnumEntry("GRIFO_TUNING_STATE_ENUM_END", """""")
 
+# GRIFO_REF_SOURCE
+enums["GRIFO_REF_SOURCE"] = Enum()
+enums["GRIFO_REF_SOURCE"].bitmask = False
+GRIFO_REF_SOURCE_NONE = 0
+enums["GRIFO_REF_SOURCE"][0] = EnumEntry("GRIFO_REF_SOURCE_NONE", """Sin referencias (HOLD: v_ref = 0, dirección al centro).""")
+GRIFO_REF_SOURCE_GUIDANCE = 1
+enums["GRIFO_REF_SOURCE"][1] = EnumEntry("GRIFO_REF_SOURCE_GUIDANCE", """Guiado de la misión (AUTO o RTL).""")
+GRIFO_REF_SOURCE_RC = 2
+enums["GRIFO_REF_SOURCE"][2] = EnumEntry("GRIFO_REF_SOURCE_RC", """Radio Futaba (MANUAL).""")
+GRIFO_REF_SOURCE_TUNING = 3
+enums["GRIFO_REF_SOURCE"][3] = EnumEntry("GRIFO_REF_SOURCE_TUNING", """Consignas de GRIFO (TUNING, bypass del guiado).""")
+GRIFO_REF_SOURCE_ENUM_END = 4
+enums["GRIFO_REF_SOURCE"][4] = EnumEntry("GRIFO_REF_SOURCE_ENUM_END", """""")
+
 # HL_FAILURE_FLAG
 enums["HL_FAILURE_FLAG"] = Enum()
 enums["HL_FAILURE_FLAG"].bitmask = True
@@ -7086,28 +7100,30 @@ MAVLINK_MSG_ID_HEARTBEAT = 0
 
 class MAVLink_ugv_control_status_message(MAVLink_message):
     """
-    Referencias y salidas del control del UGV (pestañas Gráficas y
-    Operación; también va al datalogger).
+    Referencias (comandadas) y medidas del control del UGV, en el
+    mismo instante: velocidad, rumbo, guiñada, ruedas, salidas de los
+    PID y servo (pestañas Gráficas, Operación y Sintonización; también
+    va al datalogger).
     """
 
     id = MAVLINK_MSG_ID_UGV_CONTROL_STATUS
     msgname = "UGV_CONTROL_STATUS"
-    fieldnames = ["time_boot_ms", "ticks", "subticks", "v_ref", "kappa_ref", "delta_ref", "wl_ref", "wr_ref", "wl", "wr", "u_l", "u_r", "servo_pwm"]
-    ordered_fieldnames = ["time_boot_ms", "ticks", "subticks", "v_ref", "kappa_ref", "delta_ref", "wl_ref", "wr_ref", "wl", "wr", "u_l", "u_r", "servo_pwm"]
-    fieldtypes = ["uint32_t", "uint32_t", "uint32_t", "float", "float", "float", "float", "float", "float", "float", "int16_t", "int16_t", "uint16_t"]
+    fieldnames = ["time_boot_ms", "ticks", "subticks", "v_ref", "kappa_ref", "delta_ref", "wl_ref", "wr_ref", "wl", "wr", "u_l", "u_r", "servo_pwm", "v", "psi_ref", "psi", "r_ref", "r", "ref_source"]
+    ordered_fieldnames = ["time_boot_ms", "ticks", "subticks", "v_ref", "kappa_ref", "delta_ref", "wl_ref", "wr_ref", "wl", "wr", "v", "psi_ref", "psi", "r_ref", "r", "u_l", "u_r", "servo_pwm", "ref_source"]
+    fieldtypes = ["uint32_t", "uint32_t", "uint32_t", "float", "float", "float", "float", "float", "float", "float", "int16_t", "int16_t", "uint16_t", "float", "float", "float", "float", "float", "uint8_t"]
     fielddisplays_by_name: Dict[str, str] = {}
-    fieldenums_by_name: Dict[str, str] = {}
-    fieldunits_by_name: Dict[str, str] = {"time_boot_ms": "ms", "v_ref": "m/s", "delta_ref": "deg", "wl_ref": "rad/s", "wr_ref": "rad/s", "wl": "rad/s", "wr": "rad/s", "u_l": "d%", "u_r": "d%", "servo_pwm": "us"}
-    native_format = bytearray(b"<IIIfffffffhhH")
-    orders = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-    lengths = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
-    array_lengths = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    crc_extra = 179
-    unpacker = struct.Struct("<IIIfffffffhhH")
+    fieldenums_by_name: Dict[str, str] = {"ref_source": "GRIFO_REF_SOURCE"}
+    fieldunits_by_name: Dict[str, str] = {"time_boot_ms": "ms", "v_ref": "m/s", "delta_ref": "deg", "wl_ref": "rad/s", "wr_ref": "rad/s", "wl": "rad/s", "wr": "rad/s", "u_l": "d%", "u_r": "d%", "servo_pwm": "us", "v": "m/s", "psi_ref": "deg", "psi": "deg", "r_ref": "deg/s", "r": "deg/s"}
+    native_format = bytearray(b"<IIIffffffffffffhhHB")
+    orders = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 10, 11, 12, 13, 14, 18]
+    lengths = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    array_lengths = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    crc_extra = 184
+    unpacker = struct.Struct("<IIIffffffffffffhhHB")
     instance_field = None
     instance_offset = -1
 
-    def __init__(self, time_boot_ms: int, ticks: int, subticks: int, v_ref: float, kappa_ref: float, delta_ref: float, wl_ref: float, wr_ref: float, wl: float, wr: float, u_l: int, u_r: int, servo_pwm: int):
+    def __init__(self, time_boot_ms: int, ticks: int, subticks: int, v_ref: float, kappa_ref: float, delta_ref: float, wl_ref: float, wr_ref: float, wl: float, wr: float, u_l: int, u_r: int, servo_pwm: int, v: float, psi_ref: float, psi: float, r_ref: float, r: float, ref_source: int):
         MAVLink_message.__init__(self, MAVLink_ugv_control_status_message.id, MAVLink_ugv_control_status_message.msgname)
         self._fieldnames = MAVLink_ugv_control_status_message.fieldnames
         self._instance_field = MAVLink_ugv_control_status_message.instance_field
@@ -7125,9 +7141,15 @@ class MAVLink_ugv_control_status_message(MAVLink_message):
         self.u_l = u_l
         self.u_r = u_r
         self.servo_pwm = servo_pwm
+        self.v = v
+        self.psi_ref = psi_ref
+        self.psi = psi
+        self.r_ref = r_ref
+        self.r = r
+        self.ref_source = ref_source
 
     def pack(self, mav: "MAVLink", force_mavlink1: bool = False) -> bytes:
-        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.time_boot_ms, self.ticks, self.subticks, self.v_ref, self.kappa_ref, self.delta_ref, self.wl_ref, self.wr_ref, self.wl, self.wr, self.u_l, self.u_r, self.servo_pwm), force_mavlink1=force_mavlink1)
+        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.time_boot_ms, self.ticks, self.subticks, self.v_ref, self.kappa_ref, self.delta_ref, self.wl_ref, self.wr_ref, self.wl, self.wr, self.v, self.psi_ref, self.psi, self.r_ref, self.r, self.u_l, self.u_r, self.servo_pwm, self.ref_source), force_mavlink1=force_mavlink1)
 
 
 # Define name on the class for backwards compatibility (it is now msgname).
@@ -19531,10 +19553,12 @@ class MAVLink(object):
         m._header = MAVLink_header(msgId, incompat_flags, compat_flags, mlen, seq, srcSystem, srcComponent)
         return m
 
-    def ugv_control_status_encode(self, time_boot_ms: int, ticks: int, subticks: int, v_ref: float, kappa_ref: float, delta_ref: float, wl_ref: float, wr_ref: float, wl: float, wr: float, u_l: int, u_r: int, servo_pwm: int) -> MAVLink_ugv_control_status_message:
+    def ugv_control_status_encode(self, time_boot_ms: int, ticks: int, subticks: int, v_ref: float, kappa_ref: float, delta_ref: float, wl_ref: float, wr_ref: float, wl: float, wr: float, u_l: int, u_r: int, servo_pwm: int, v: float, psi_ref: float, psi: float, r_ref: float, r: float, ref_source: int) -> MAVLink_ugv_control_status_message:
         """
-        Referencias y salidas del control del UGV (pestañas Gráficas y
-        Operación; también va al datalogger).
+        Referencias (comandadas) y medidas del control del UGV, en el mismo
+        instante: velocidad, rumbo, guiñada, ruedas, salidas de los
+        PID y servo (pestañas Gráficas, Operación y Sintonización;
+        también va al datalogger).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
         ticks                     : Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
@@ -19549,14 +19573,22 @@ class MAVLink(object):
         u_l                       : Salida del PID izquierdo. [d%] (type:int16_t)
         u_r                       : Salida del PID derecho. [d%] (type:int16_t)
         servo_pwm                 : PWM enviado al servo de dirección. [us] (type:uint16_t)
+        v                         : Velocidad lineal medida (media de las dos ruedas traseras), para compararla con v_ref en el mismo instante. [m/s] (type:float)
+        psi_ref                   : Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING. [deg] (type:float)
+        psi                       : Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED. [deg] (type:float)
+        r_ref                     : Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa). [deg/s] (type:float)
+        r                         : Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC). [deg/s] (type:float)
+        ref_source                : De dónde salen las referencias en este instante. (type:uint8_t, values:GRIFO_REF_SOURCE)
 
         """
-        return MAVLink_ugv_control_status_message(time_boot_ms, ticks, subticks, v_ref, kappa_ref, delta_ref, wl_ref, wr_ref, wl, wr, u_l, u_r, servo_pwm)
+        return MAVLink_ugv_control_status_message(time_boot_ms, ticks, subticks, v_ref, kappa_ref, delta_ref, wl_ref, wr_ref, wl, wr, u_l, u_r, servo_pwm, v, psi_ref, psi, r_ref, r, ref_source)
 
-    def ugv_control_status_send(self, time_boot_ms: int, ticks: int, subticks: int, v_ref: float, kappa_ref: float, delta_ref: float, wl_ref: float, wr_ref: float, wl: float, wr: float, u_l: int, u_r: int, servo_pwm: int, force_mavlink1: bool = False) -> None:
+    def ugv_control_status_send(self, time_boot_ms: int, ticks: int, subticks: int, v_ref: float, kappa_ref: float, delta_ref: float, wl_ref: float, wr_ref: float, wl: float, wr: float, u_l: int, u_r: int, servo_pwm: int, v: float, psi_ref: float, psi: float, r_ref: float, r: float, ref_source: int, force_mavlink1: bool = False) -> None:
         """
-        Referencias y salidas del control del UGV (pestañas Gráficas y
-        Operación; también va al datalogger).
+        Referencias (comandadas) y medidas del control del UGV, en el mismo
+        instante: velocidad, rumbo, guiñada, ruedas, salidas de los
+        PID y servo (pestañas Gráficas, Operación y Sintonización;
+        también va al datalogger).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
         ticks                     : Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
@@ -19571,9 +19603,15 @@ class MAVLink(object):
         u_l                       : Salida del PID izquierdo. [d%] (type:int16_t)
         u_r                       : Salida del PID derecho. [d%] (type:int16_t)
         servo_pwm                 : PWM enviado al servo de dirección. [us] (type:uint16_t)
+        v                         : Velocidad lineal medida (media de las dos ruedas traseras), para compararla con v_ref en el mismo instante. [m/s] (type:float)
+        psi_ref                   : Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING. [deg] (type:float)
+        psi                       : Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED. [deg] (type:float)
+        r_ref                     : Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa). [deg/s] (type:float)
+        r                         : Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC). [deg/s] (type:float)
+        ref_source                : De dónde salen las referencias en este instante. (type:uint8_t, values:GRIFO_REF_SOURCE)
 
         """
-        self.send(self.ugv_control_status_encode(time_boot_ms, ticks, subticks, v_ref, kappa_ref, delta_ref, wl_ref, wr_ref, wl, wr, u_l, u_r, servo_pwm), force_mavlink1=force_mavlink1)
+        self.send(self.ugv_control_status_encode(time_boot_ms, ticks, subticks, v_ref, kappa_ref, delta_ref, wl_ref, wr_ref, wl, wr, u_l, u_r, servo_pwm, v, psi_ref, psi, r_ref, r, ref_source), force_mavlink1=force_mavlink1)
 
     def grifo_time_sync_encode(self, time_unix_usec: int, ticks_pps: int, subticks_pps: int, clk_hz: int) -> MAVLink_grifo_time_sync_message:
         """

@@ -2,8 +2,9 @@
 #define MUESTRACONTROL_H
 
 // Una muestra del guiado y el control del UGV en un instante.
-// Hoy la genera el modo demostración; con el datalink vendrá de UGV_CONTROL_STATUS,
-// NAV_CONTROLLER_OUTPUT y MISSION_CURRENT.
+// Hoy la genera el modo demostración; con el datalink vendrá de UGV_CONTROL_STATUS
+// (v_ref/v, psi_ref/psi, delta_ref, ruedas: referencia y medida en el mismo tick),
+// NAV_CONTROLLER_OUTPUT (xte, distancia) y MISSION_CURRENT (waypoint).
 struct MuestraControl
 {
     double t = 0.0;          // s (TICK × 0.1 + SUB × 1e-6)

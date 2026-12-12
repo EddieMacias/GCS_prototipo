@@ -107,11 +107,18 @@
       <entry value="3" name="GRIFO_TUNING_STATE_STOPPED_RC"><description>Detenido: el piloto tomó el control con la radio Futaba.</description></entry>
       <entry value="4" name="GRIFO_TUNING_STATE_REJECTED"><description>Rechazado: no está en GRIFO_MODE_TUNING, las ganancias están bloqueadas o la consigna está fuera de los límites (ver STATUSTEXT).</description></entry>
     </enum>
+    <enum name="GRIFO_REF_SOURCE">
+      <description>Origen de las referencias del controlador del UGV.</description>
+      <entry value="0" name="GRIFO_REF_SOURCE_NONE"><description>Sin referencias (HOLD: v_ref = 0, dirección al centro).</description></entry>
+      <entry value="1" name="GRIFO_REF_SOURCE_GUIDANCE"><description>Guiado de la misión (AUTO o RTL).</description></entry>
+      <entry value="2" name="GRIFO_REF_SOURCE_RC"><description>Radio Futaba (MANUAL).</description></entry>
+      <entry value="3" name="GRIFO_REF_SOURCE_TUNING"><description>Consignas de GRIFO (TUNING, bypass del guiado).</description></entry>
+    </enum>
   </enums>
 
   <messages>
     <message id="42500" name="UGV_CONTROL_STATUS">
-      <description>Referencias y salidas del control del UGV (pestañas Gráficas y Operación; también va al datalogger).</description>
+      <description>Referencias (comandadas) y medidas del control del UGV, en el mismo instante: velocidad, rumbo, guiñada, ruedas, salidas de los PID y servo (pestañas Gráficas, Operación y Sintonización; también va al datalogger).</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Tiempo desde el arranque.</field>
       <field type="uint32_t" name="ticks">Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.</field>
       <field type="uint32_t" name="subticks">Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks.</field>
@@ -125,6 +132,12 @@
       <field type="int16_t" name="u_l" units="d%">Salida del PID izquierdo.</field>
       <field type="int16_t" name="u_r" units="d%">Salida del PID derecho.</field>
       <field type="uint16_t" name="servo_pwm" units="us">PWM enviado al servo de dirección.</field>
+      <field type="float" name="v" units="m/s">Velocidad lineal medida (media de las dos ruedas traseras), para compararla con v_ref en el mismo instante.</field>
+      <field type="float" name="psi_ref" units="deg">Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING.</field>
+      <field type="float" name="psi" units="deg">Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED.</field>
+      <field type="float" name="r_ref" units="deg/s">Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa).</field>
+      <field type="float" name="r" units="deg/s">Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).</field>
+      <field type="uint8_t" name="ref_source" enum="GRIFO_REF_SOURCE">De dónde salen las referencias en este instante.</field>
     </message>
 
     <message id="42501" name="GRIFO_TIME_SYNC">
