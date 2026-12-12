@@ -243,9 +243,9 @@ GRIFO                                              Vehículo (Zynq)
 
 GRIFO **avisa**; el vehículo **decide**. Lo crítico no puede depender de la GCS:
 
-1. **Failsafe de enlace:** sin HEARTBEAT de la GCS durante `FSDATALINK` (UGV) / `FSUAV` (quad) → HOLD (UGV) o la acción `ACCIONFS` (quad).
-2. **Failsafe de radio:** sin tramas PWM válidas, **o con el canal de failsafe en su valor F/S** (ver 4.5), durante `FSRC` → detener.
-3. **Manual por hardware:** la conmutación a la radio Futaba la decide la **PL**, independiente del software del PS.
+1. **Failsafe de enlace:** sin HEARTBEAT de la GCS durante `FSDATALINK` (UGV) / `FSUAV` (quad) → en AUTO o TUNING, HOLD (UGV) o la acción `ACCIONFS` (quad). En MANUAL no cambia nada: manda la radio. (En AUTO el UGV necesita el datalink: por él llegan las correcciones RTK.)
+2. **Failsafe de radio:** sin tramas PWM válidas, **o con el acelerador en su valor F/S** (ver 10.6), durante `FSRC` → en MANUAL, HOLD; en AUTO, **sigue la misión** (manda GRIFO); en TUNING, HOLD. Tabla completa en 10.6.
+3. **Manual por radio:** la FSM general del PS elige el modo con el interruptor de la Futaba (10.4). La posición MANUAL siempre gana sobre GRIFO. Los límites de los pulsos (servo y motores) se aplican también en la PL, para que un fallo del PS no los pueda sobrepasar.
 4. **Parámetros:** rechazar `PARAM_SET` desconocido o fuera de rango (tabla de la sección 7) y responder con el valor que quedó.
 5. **Ganancias:** con estado LOCKED, rechazar cambios de ganancias. `UNLOCK` solo con el vehículo desarmado.
 6. **AUTO** solo si: ganancias LOCKED, misión cargada, GPS con fix 3D y todos los sensores de `present` vivos.
@@ -447,7 +447,6 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 
 ## 9. Decisiones abiertas
 
-- Radio Futaba en PWM: programar el failsafe (F/S) de un canal fuera del rango normal y decidir qué canal usa la PL para detectar "radio perdida".
 - Base RTK ZED-F9P: medir si el XBee aguanta telemetría + RTCM a la vez.
 - Separación entre las antenas del M9N y del ZED-F9P en cada vehículo (para corregir la diferencia entre receptores).
 - Medir el caudal real del XBee y ajustar las frecuencias de la sección 6.
@@ -459,6 +458,8 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - IMU (10.2): en la fase 1, comprobar si el yaw de UART-RVC es absoluto o relativo al arranque, y hacer la prueba de signos.
 - Encoders (10.3): medir las cuentas por vuelta de rueda (¿2048 u 11–16 pulsos por vuelta del motor?) y la reducción real.
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
+- Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
+- Radio (10.6): confirmar los números de canal (modo, sentido, auxiliar) y programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
 
 ## 10. Fichas de sensores
@@ -720,3 +721,102 @@ Con los valores actuales (T = 0.233 m, L = 0.340 m) y δ = 30°: k = 0.20, es de
 | XBee → GRIFO | `SERVO_OUTPUT_RAW`: PWM de los dos motores y del servo | 1 Hz (5 Hz en AJUSTE EN MESA) |
 | XBee → GRIFO | `STATUSTEXT`: fallos de encoder o rueda bloqueada | cuando ocurre |
 | Log de la SD | Contadores crudos de los dos encoders, errores de cuadratura, v_ref, v_ref de cada rueda, v medida, u, PWM, DIR, δ_ref y modo | 100 Hz (~100 B por tick ≈ 10 kB/s) |
+
+### 10.5 Servo de dirección
+
+| | |
+|---|---|
+| Servo | Futaba **S3102** (micro), 50 Hz, 1000–2000 µs |
+| Generación | **PL**: el PS escribe el ancho de pulso (µs) en un registro |
+| Alimentación | 5 V desde un regulador **LM2596** de 2 A |
+| Topes | No hay topes mecánicos: la dirección no toca nada entre 1000 y 2000 µs |
+| Asimetría medida | Hacia la izquierda gira **~5° menos** que hacia la derecha |
+
+**Alimentación.** El LM2596 de 2 A sobra para un micro servo (consume ~0.5–0.8 A al bloquearse). Poner un **condensador de 470–1000 µF** junto al conector del servo para absorber los picos. Si el regulador alimenta también la lógica (Zynq, RPi), separar el servo en su propio regulador.
+
+**Calibración de la dirección (con la asimetría).** Un solo ángulo máximo no basta si la izquierda gira menos. Se usa una conversión **por tramos**, cada lado con su ángulo medido:
+```
+δ ≥ 0 (derecha):    pulso = PWMCENTRO + δ / ANGDER · (PWMMAX − PWMCENTRO)
+δ < 0 (izquierda):  pulso = PWMCENTRO + δ / ANGIZQ · (PWMCENTRO − PWMMIN)
+```
+- `ANGDER` y `ANGIZQ` (nuevos): ángulo **medido** de las ruedas con `PWMMAX` y con `PWMMIN`.
+- `ANGULOMAX` (el límite que pide el guiado) debe ser **≤ el menor** de los dos, para que el UGV gire igual a ambos lados.
+- `PWMCENTRO` es el que deja el UGV **recto**: así el `BIAS` ya no hace falta (se deja en 0, o se quita).
+- `INVERTIRSERVO` se aplica antes de la conversión (δ → −δ).
+- La PL recorta siempre el pulso a `PWMMIN`..`PWMMAX`.
+
+**Cómo medir el ángulo sin transportador.** Con la dirección a tope, conducir despacio un círculo completo y medir su **radio R** (al centro del eje trasero). Entonces δ = atan(L / R), con L = `BATALLA`. Es más exacto que medir la rueda, porque en un Ackermann cada rueda delantera tiene un ángulo distinto.
+
+**Ajuste desde GRIFO.** Para centrar y medir desde la GCS, sin tocar la emisora: el comando estándar **`MAV_CMD_DO_SET_SERVO`** (183; param1 = número de salida, param2 = pulso en µs). El vehículo lo acepta **solo en HOLD**, y el servo vuelve a centro al salir de HOLD. En GRIFO se añadirá un asistente en Plataforma UGV: mover el servo a un pulso, ver el UGV y guardar `PWMCENTRO`, `ANGIZQ` y `ANGDER`.
+
+Parámetros nuevos (pestaña Plataforma UGV, grupo Dirección):
+
+| Nombre | Descripción | Unidad | Rango | Defecto |
+|---|---|---|---|---|
+| `ANGDER` | Ángulo de las ruedas con `PWMMAX` (a la derecha) | ° | 1..60 | 30 |
+| `ANGIZQ` | Ángulo de las ruedas con `PWMMIN` (a la izquierda) | ° | 1..60 | 25 |
+
+### 10.6 Radio Futaba
+
+| | |
+|---|---|
+| Emisora | Futaba **T14SG** |
+| Receptor | Futaba **R7008SB** (salidas PWM por canal; también tiene S.BUS y S.BUS2, no usados) |
+| Lectura | La **PL** mide el ancho de pulso de cada canal; el PS lo lee en registros |
+| Índice en System Health | 2 (`rc`) · timeout 1.0 s |
+
+**Canales** (confirmar los números en la emisora):
+
+| Canal | Mando | Uso |
+|---|---|---|
+| CH1 | Stick de dirección | δ en MANUAL |
+| CH3 | Stick del acelerador (no vuelve al centro) | Magnitud de la velocidad en MANUAL · **canal de failsafe** |
+| CH5 (propuesto) | Interruptor de 3 posiciones | Modo: MANUAL / HOLD / AUTO (ver 10.4) |
+| CH6 (propuesto) | Interruptor de 2 posiciones | Sentido: adelante / atrás (en MANUAL) |
+| CH7 (propuesto) | Auxiliar | Uso futuro |
+
+**MANUAL: dos formas, elegibles con un parámetro.**
+
+| `MANUALPID` | Qué hace el acelerador | Para qué |
+|---|---|---|
+| **0** (para empezar) | PWM directo a los motores: `u = sentido × acelerador × MANUALMAX` (%) | Funciona sin el PID: primeras pruebas |
+| **1** | Consigna del PID: `v_ref = sentido × acelerador × VELMAX` | Misma velocidad con la batería llena o baja; el diferencial electrónico también funciona en manual |
+
+En las dos formas:
+- **Rampa:** el PWM (o `v_ref`) no cambia más de `ACELMAX`/`FRENADOMAX` por segundo, para proteger las reductoras.
+- **Cambio de sentido seguro:** si el interruptor de sentido cambia con el vehículo en marcha, primero se frena a 0 y después se invierte.
+- **Zona muerta:** acelerador por debajo del 5 % = 0.
+
+**Failsafe de la emisora (programar en la T14SG, menú Fail Safe).**
+1. **CH3 (acelerador):** reducir su recorrido normal (ATV/End Point) a ~1100–1900 µs y poner su F/S **por debajo**, en ~950 µs. La PL toma **CH3 < 1000 µs** como **radio perdida**.
+2. **CH5 (modo):** F/S en **"Hold"** (mantener el último valor), para que el modo no cambie al perder la radio.
+3. **Probarlo:** con las ruedas en el aire, apagar la emisora y mirar en GRIFO (System Health) que el RC pasa a rojo.
+
+La PL también da la radio por perdida si **no llegan pulsos** en algún canal (receptor desconectado o sin alimentación).
+
+**Qué hace el UGV en cada caso**
+
+| Modo | Se pierde la radio Futaba (`FSRC`) | Se pierde el datalink (`FSDATALINK`) |
+|---|---|---|
+| **MANUAL** | **HOLD** | Sigue en MANUAL (manda la radio) |
+| **HOLD** | Sigue en HOLD | Sigue en HOLD |
+| **AUTO** | **Sigue la misión** (manda GRIFO) | **HOLD** (sin datalink no llegan las correcciones RTK) |
+| **TUNING** | HOLD | HOLD (además del watchdog de 10.4) |
+
+**Al volver la radio:** el modo se toma del interruptor, pero **MANUAL no arranca** hasta que el acelerador vuelva por debajo del 5 %. Así el UGV no sale disparado si el stick quedó subido.
+
+**Qué va a GRIFO y qué al log**
+
+| Destino | Qué | Frecuencia |
+|---|---|---|
+| XBee → GRIFO | `RC_CHANNELS` (estándar, 42 B): los 7 canales en µs y `rssi` = 255 (desconocido). GRIFO puede mostrar la posición del interruptor de modo y usarla en el Checklist | 1 Hz |
+| XBee → GRIFO | `GRIFO_SENSOR_HEALTH`: `frames_ok[2]`, `frames_err[2]` | 5 Hz |
+| XBee → GRIFO | `STATUSTEXT`: "Radio perdida" / "Radio recuperada" | cuando ocurre |
+| Log de la SD | Los 7 canales en µs, el modo de la FSM y el indicador de radio perdida | 50 Hz |
+
+Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
+
+| Nombre | Descripción | Unidad | Rango | Defecto |
+|---|---|---|---|---|
+| `MANUALPID` | MANUAL por PWM directo (0) o por el PID de velocidad (1) | índice | 0..1 | 0 |
+| `MANUALMAX` | PWM máximo en MANUAL directo | % | 10..100 | 50 |
