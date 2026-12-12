@@ -14,6 +14,7 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QVBoxLayout>
@@ -64,7 +65,13 @@ private:
 ChecklistWidget::ChecklistWidget(SaludSistema *salud, ChecklistMision *checklist, QWidget *parent)
     : QWidget(parent), m_salud(salud), m_checklist(checklist)
 {
-    auto *raiz = new QVBoxLayout(this);
+    // Dos columnas: a la izquierda, lo que se verifica (sistema y operador);
+    // a la derecha, el resultado: progreso, lo que falta, el botón de inicio y los eventos
+    auto *raiz = new QHBoxLayout(this);
+    auto *colIzq = new QVBoxLayout;
+    auto *colDer = new QVBoxLayout;
+    raiz->addLayout(colIzq, 3);
+    raiz->addLayout(colDer, 2);
 
     // --- 1) Lo verifica el sistema: una fila por punto (semáforo · título · detalle) ---------
     auto *grupoAuto = new QGroupBox("Lo verifica el sistema", this);
@@ -76,10 +83,12 @@ ChecklistWidget::ChecklistWidget(SaludSistema *salud, ChecklistMision *checklist
         auto *titulo = new QLabel("<b>" + checklist->estado(p).titulo + "</b>", grupoAuto);
         auto *detalle = new QLabel(grupoAuto);
         detalle->setStyleSheet("color: gray");
-        detalle->setWordWrap(true);
-        rejilla->addWidget(led, p, 0, Qt::AlignTop);
-        rejilla->addWidget(titulo, p, 1, Qt::AlignTop);
-        rejilla->addWidget(detalle, p, 2, Qt::AlignTop);
+        // Una línea, sin ajuste (si no, la pestaña pide su alto "preferido" y aparece el scroll);
+        // si no cabe se recorta y el texto completo queda en la ayuda
+        detalle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        rejilla->addWidget(led, p, 0, Qt::AlignVCenter);
+        rejilla->addWidget(titulo, p, 1, Qt::AlignVCenter);
+        rejilla->addWidget(detalle, p, 2, Qt::AlignVCenter);
         m_leds.append(led);
         m_detalles.append(detalle);
     }
@@ -122,33 +131,39 @@ ChecklistWidget::ChecklistWidget(SaludSistema *salud, ChecklistMision *checklist
     filaUmbral->addWidget(new QLabel("Batería mínima:", grupoAuto));
     filaUmbral->addWidget(spnVolt);
     filaUmbral->addSpacing(12);
-    auto *chkRtk = new QCheckBox("Exigir RTK fixed (cuando haya base RTK)", grupoAuto);
+    auto *chkRtk = new QCheckBox("Exigir RTK fixed", grupoAuto);
     chkRtk->setChecked(checklist->exigirRtkFixed());
-    chkRtk->setToolTip("Reservado: con la base ZED-F9P y un receptor RTK en el vehículo, "
+    chkRtk->setToolTip("Cuando haya base RTK. Reservado: con la base ZED-F9P y un receptor RTK en el vehículo, "
                        "exige precisión centimétrica (RTK fixed) para iniciar la misión");
     filaUmbral->addWidget(chkRtk);
     filaUmbral->addStretch();
     capaAuto->addLayout(filaUmbral);
-    raiz->addWidget(grupoAuto);
+    colIzq->addWidget(grupoAuto);
 
-    // --- 2) Lo verifica el operador + botón de inicio -------------------------------------
-    auto *filaMedio = new QHBoxLayout;
+    // --- 2) Lo verifica el operador --------------------------------------------------------
     m_grupoManual = new QGroupBox("Lo verifica el operador", this);
     new QVBoxLayout(m_grupoManual);
-    filaMedio->addWidget(m_grupoManual, 3);
+    colIzq->addWidget(m_grupoManual);
+    colIzq->addStretch(1);
 
-    auto *colInicio = new QVBoxLayout;
+    // --- 3) Columna derecha: progreso, lo que falta y el botón de inicio ----------------------
+    auto *grupoInicio = new QGroupBox("Inicio de la misión", this);
+    auto *colInicio = new QVBoxLayout(grupoInicio);
+    m_progreso = new QProgressBar(grupoInicio);
+    m_progreso->setFormat("%v de %m verificados");
+    m_progreso->setTextVisible(true);
     m_btnIniciar = new QPushButton("▶  Iniciar misión automática", this);
     m_btnIniciar->setMinimumHeight(48);
     m_btnIniciar->setStyleSheet("QPushButton { font-size:15px; font-weight:bold; }"
                                 "QPushButton:enabled { background:#1a8f3a; color:white; }");
     m_lblFaltan = new QLabel(this);
-    m_lblFaltan->setWordWrap(true);
-    colInicio->addWidget(m_btnIniciar);
+    m_lblFaltan->setTextFormat(Qt::RichText);
+    m_lblFaltan->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    m_lblFaltan->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);   // una línea por punto, sin ajuste
+    colInicio->addWidget(m_progreso);
     colInicio->addWidget(m_lblFaltan);
-    colInicio->addStretch();
-    filaMedio->addLayout(colInicio, 2);
-    raiz->addLayout(filaMedio);
+    colInicio->addWidget(m_btnIniciar);
+    colDer->addWidget(grupoInicio);
 
     // --- 3) Eventos del checklist ----------------------------------------------------------
     auto *grupoReg = new QGroupBox("Eventos del checklist (envíos, ecos, ganancias)", this);
@@ -156,11 +171,9 @@ ChecklistWidget::ChecklistWidget(SaludSistema *salud, ChecklistMision *checklist
     m_registro = new QPlainTextEdit(grupoReg);
     m_registro->setReadOnly(true);
     m_registro->setMaximumBlockCount(500);
-    m_registro->setMinimumHeight(60);
-    m_registro->setMaximumHeight(120);   // ~6 líneas: que toda la pestaña quepa en la ventana
+    m_registro->setMinimumHeight(60);   // crece con la ventana
     capaReg->addWidget(m_registro);
-    raiz->addWidget(grupoReg);
-    raiz->addStretch(1);
+    colDer->addWidget(grupoReg, 1);
 
     // --- Conexiones ------------------------------------------------------------------------
     connect(spnSat, &QSpinBox::valueChanged, checklist, &ChecklistMision::setMinSatelites);
@@ -189,10 +202,10 @@ void ChecklistWidget::construirManuales()
         auto *fila = new QHBoxLayout;
         auto *chk = new QCheckBox(m_cajaManuales);
         auto *etiqueta = new QLabel(texto, m_cajaManuales);
-        etiqueta->setWordWrap(true);
+        etiqueta->setToolTip(texto);
         etiqueta->setCursor(Qt::PointingHandCursor);
         etiqueta->installEventFilter(new FiltroClic(etiqueta, [chk] { chk->toggle(); }));
-        fila->addWidget(chk, 0, Qt::AlignTop);
+        fila->addWidget(chk, 0, Qt::AlignVCenter);
         fila->addWidget(etiqueta, 1);
         capa->addLayout(fila);
         connect(chk, &QCheckBox::toggled, this, &ChecklistWidget::refrescar);
@@ -208,20 +221,27 @@ void ChecklistWidget::refrescar()
         const auto &e = m_checklist->estado(p);
         m_leds[p]->setVerde(e.ok);
         m_detalles[p]->setText(e.detalle);
+        m_detalles[p]->setToolTip(e.detalle);
         if (!e.ok)
             faltan << e.titulo;
     }
     int manualesPendientes = 0;
     for (const QCheckBox *c : m_manuales)
         manualesPendientes += c->isChecked() ? 0 : 1;
+    const int total = ChecklistMision::NumPuntos + int(m_manuales.size());
+    const int sistemaPendientes = int(faltan.size());
+    m_progreso->setRange(0, total);
+    m_progreso->setValue(total - sistemaPendientes - manualesPendientes);
     if (manualesPendientes > 0)
         faltan << QString("%1 verificación(es) del operador").arg(manualesPendientes);
 
     for (int e = 0; e < m_btnEnvio.size(); ++e)
         m_btnEnvio[e]->setEnabled(!m_checklist->enviando(e));
     m_btnIniciar->setEnabled(faltan.isEmpty());
-    m_lblFaltan->setText(faltan.isEmpty() ? "<span style='color:#1a8f3a'><b>Todo verificado. Listo para iniciar.</b></span>"
-                                          : "<span style='color:#c62828'><b>Falta:</b> " + faltan.join(" · ") + "</span>");
+    // Lo que falta, un punto por línea
+    m_lblFaltan->setText(faltan.isEmpty()
+        ? "<span style='color:#1a8f3a'><b>Todo verificado. Listo para iniciar.</b></span>"
+        : "<b style='color:#c62828'>Falta:</b><br><span style='color:#c62828'>• " + faltan.join("<br>• ") + "</span>");
 }
 
 void ChecklistWidget::iniciarMision()

@@ -296,6 +296,13 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - La línea de la base RTK ya no ajusta línea (se recorta si no cabe; el texto completo, en su ayuda).
 - Sin scroll en 1512 × 945 ni en 1280 × 720.
 
+## v0.12.7 · Orden de la interfaz (7): Checklist
+
+- **Dos columnas**: a la izquierda lo que se verifica (*sistema* y *operador*); a la derecha el resultado.
+- Nuevo recuadro **Inicio de la misión**: barra de progreso («8 de 14 verificados»), lo que **falta** en una lista (un punto por línea, antes era una frase larga) y el botón **Iniciar misión automática**.
+- *Eventos del checklist* crece con la ventana (antes, máximo 6 líneas).
+- Los detalles de cada punto van en una línea (texto completo en la ayuda). Sin scroll en 1512 × 945 ni en 1280 × 720.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |

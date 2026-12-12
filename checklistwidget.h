@@ -9,6 +9,7 @@ class QCheckBox;
 class QGroupBox;
 class QLabel;
 class QPlainTextEdit;
+class QProgressBar;
 class QPushButton;
 class SaludSistema;
 class SemaforoWidget;
@@ -46,6 +47,7 @@ private:
     QVector<QCheckBox *> m_manuales;
     QPushButton *m_btnIniciar;
     QLabel *m_lblFaltan;
+    QProgressBar *m_progreso;
     QPlainTextEdit *m_registro;
 };
 
