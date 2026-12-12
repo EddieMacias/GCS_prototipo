@@ -114,18 +114,18 @@ QWidget *SintonizacionGanancias::crearPanel()
 {
     auto *panel = new QFrame;   // sin padre: quien lo use lo coloca en su pestaña
     panel->setFrameShape(QFrame::StyledPanel);
+    // Una sola línea: semáforo · estado · detalle (gris) · botón
     auto *capa = new QHBoxLayout(panel);
-    m_led = new SemaforoWidget(22, panel);
-    auto *textos = new QVBoxLayout;
+    capa->setContentsMargins(8, 3, 8, 3);
+    m_led = new SemaforoWidget(16, panel);
     m_lblEstado = new QLabel(panel);
     m_lblDetalle = new QLabel(panel);
-    m_lblDetalle->setWordWrap(true);
     m_lblDetalle->setStyleSheet("color: gray");
-    textos->addWidget(m_lblEstado);
-    textos->addWidget(m_lblDetalle);
+    m_lblDetalle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);   // se recorta si no cabe
     m_btnAccion = new QPushButton(panel);
-    capa->addWidget(m_led, 0, Qt::AlignTop);
-    capa->addLayout(textos, 1);
+    capa->addWidget(m_led, 0, Qt::AlignVCenter);
+    capa->addWidget(m_lblEstado);
+    capa->addWidget(m_lblDetalle, 1);
     capa->addWidget(m_btnAccion, 0, Qt::AlignVCenter);
 
     connect(m_btnAccion, &QPushButton::clicked, this, [this] {
@@ -227,7 +227,8 @@ void SintonizacionGanancias::refrescarPanel()
         m_lblEstado->setText("<b style='color:#c62828'>🔓 MODO SINTONIZACIÓN</b> · las ganancias se pueden modificar");
         m_btnAccion->setText("Validar y bloquear…");
     }
-    m_lblDetalle->setText(detalle);
+    m_lblDetalle->setText("· " + detalle);
+    m_lblDetalle->setToolTip(detalle);
     emit cambiado();
 }
 

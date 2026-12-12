@@ -269,6 +269,17 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - **Cargar… / Guardar…** ahora funcionan (antes no hacían nada) y hay **Valores por defecto**, que también restaura los PID de actitud de la pestaña Sintonización.
 - `formulariojson.h`: guardar/cargar compartido por las dos pestañas de plataforma.
 
+## v0.12.4 · Orden de la interfaz (4): Sintonización
+
+- **Sin scroll**: pedía 870 px de alto; ahora cabe en 607 (probado en 1512 × 945 y 1280 × 720). Las gráficas crecen con la ventana.
+- Cabecera sin título; la explicación de cada modo pasa al icono **ⓘ** junto a «Modo» (y a la ayuda del combo).
+- Panel de bloqueo de ganancias en **una línea** (semáforo · estado · detalle · botón).
+- Las ganancias van sin título repetido (el bloque ya dice qué controlador es); «Usar los mismos valores…» pasa a la esquina de la rejilla como **Ambos iguales** / **Pitch = Roll**.
+- Consigna de prueba en **dos filas**: lazo y señal (y avance) · inicial, amplitud, periodo y duración.
+- Métricas en **una línea** bajo las gráficas (la explicación de cada métrica y la nota de simulación, en su ayuda).
+- Gráficas: título y leyenda en la misma línea si caben, y menos marcas en el eje Y cuando la gráfica es baja.
+- Detalle técnico: un texto con ajuste de línea dentro de una pestaña con scroll hace que Qt use el alto *preferido* y no el mínimo; por eso las métricas ya no ajustan línea.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |

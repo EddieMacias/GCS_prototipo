@@ -35,7 +35,7 @@ QDoubleSpinBox *casilla(double min, double max, double valor, int decimales, QWi
     c->setDecimals(decimales);
     c->setValue(valor);
     c->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    c->setMinimumWidth(80);
+    c->setMinimumWidth(72);
     return c;
 }
 
@@ -76,6 +76,28 @@ BloquePrueba::BloquePrueba(const QString &titulo, QGroupBox *grupoGanancias, con
         // En la pestaña de plataforma las casillas eran anchas (120 px); aquí hay dos bloques lado a lado
         for (QAbstractSpinBox *c : grupoGanancias->findChildren<QAbstractSpinBox *>())
             c->setMinimumWidth(70);
+        for (QComboBox *c : grupoGanancias->findChildren<QComboBox *>()) {
+            c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+            c->setMinimumContentsLength(16);
+        }
+        // El título del bloque ya dice qué controlador es: el recuadro de ganancias va sin título
+        grupoGanancias->setToolTip(grupoGanancias->title());
+        grupoGanancias->setTitle(QString());
+        // "Usar los mismos valores…" pasa a la esquina vacía de la rejilla (ahorra una fila)
+        auto *rejillaPid = qobject_cast<QGridLayout *>(grupoGanancias->layout());
+        for (QCheckBox *chk : grupoGanancias->findChildren<QCheckBox *>()) {
+            const QString corto = chk->objectName() == "chkPidIguales"       ? QStringLiteral("Ambos iguales")
+                                  : chk->objectName() == "chkPitchIgualRoll" ? QStringLiteral("Pitch = Roll")
+                                                                             : QString();
+            QLayoutItem *esquina = rejillaPid ? rejillaPid->itemAtPosition(0, 0) : nullptr;
+            if (corto.isEmpty() || !esquina || !qobject_cast<QLabel *>(esquina->widget()))
+                continue;
+            esquina->widget()->hide();
+            rejillaPid->removeWidget(chk);
+            chk->setToolTip(chk->text());
+            chk->setText(corto);
+            rejillaPid->addWidget(chk, 0, 0);
+        }
     }
 
     // 2) Consigna de prueba
@@ -103,29 +125,38 @@ BloquePrueba::BloquePrueba(const QString &titulo, QGroupBox *grupoGanancias, con
     m_spnDuracion->setSuffix(" s");
     m_spnDuracion->setObjectName("spnDuracion");
     m_lblPeriodo = new QLabel("Periodo", grpConsigna);
+    for (QComboBox *c : {m_cmbLazo, m_cmbSenal}) {   // compactos: el texto completo, si hay sitio
+        c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        c->setMinimumContentsLength(12);
+    }
 
+    // Dos filas: qué se prueba (lazo, señal) y cómo es la señal (inicial, amplitud, periodo, duración)
     rejilla->addWidget(new QLabel("Lazo", grpConsigna), 0, 0);
-    rejilla->addWidget(m_cmbLazo, 0, 1);
-    rejilla->addWidget(new QLabel("Señal", grpConsigna), 0, 2);
-    rejilla->addWidget(m_cmbSenal, 0, 3);
-    rejilla->addWidget(new QLabel("Valor inicial", grpConsigna), 1, 0);
+    rejilla->addWidget(m_cmbLazo, 0, 1, 1, 3);
+    rejilla->addWidget(new QLabel("Señal", grpConsigna), 0, 4);
+    rejilla->addWidget(m_cmbSenal, 0, 5, 1, 3);
+    rejilla->addWidget(new QLabel("Inicial", grpConsigna), 1, 0);
     rejilla->addWidget(m_spnOffset, 1, 1);
     rejilla->addWidget(new QLabel("Amplitud", grpConsigna), 1, 2);
     rejilla->addWidget(m_spnAmplitud, 1, 3);
-    rejilla->addWidget(m_lblPeriodo, 2, 0);
-    rejilla->addWidget(m_spnPeriodo, 2, 1);
-    rejilla->addWidget(new QLabel("Duración", grpConsigna), 2, 2);
-    rejilla->addWidget(m_spnDuracion, 2, 3);
-    int fila = 3;
+    rejilla->addWidget(m_lblPeriodo, 1, 4);
+    rejilla->addWidget(m_spnPeriodo, 1, 5);
+    rejilla->addWidget(new QLabel("Duración", grpConsigna), 1, 6);
+    rejilla->addWidget(m_spnDuracion, 1, 7);
+    for (int col : {1, 3, 5, 7})
+        rejilla->setColumnStretch(col, 1);
+    int fila = 2;
     if (conVelocidadAvance) {
         m_spnVelAvance = casilla(0.1, 5.0, 1.0, 2, grpConsigna);
         m_spnVelAvance->setSuffix(" m/s");
         m_spnVelAvance->setObjectName("spnVelAvance");
         m_spnVelAvance->setToolTip("Las pruebas de rumbo y de guiñada necesitan que el UGV avance: durante la prueba\n"
                                    "también se hace bypass de la consigna de velocidad (los PID de los motores la mantienen)");
-        rejilla->addWidget(new QLabel("Velocidad de avance", grpConsigna), fila, 0);
-        rejilla->addWidget(m_spnVelAvance, fila, 1);
-        ++fila;
+        // En la fila de "Lazo": el lazo de dirección tiene una sola opción, así que el combo se acorta
+        rejilla->removeWidget(m_cmbLazo);
+        rejilla->addWidget(m_cmbLazo, 0, 1);
+        rejilla->addWidget(new QLabel("Avance", grpConsigna), 0, 2);
+        rejilla->addWidget(m_spnVelAvance, 0, 3);
     }
     m_filaManual = new QWidget(grpConsigna);
     auto *capaManual = new QHBoxLayout(m_filaManual);
@@ -139,7 +170,7 @@ BloquePrueba::BloquePrueba(const QString &titulo, QGroupBox *grupoGanancias, con
     capaManual->addWidget(new QLabel("Manual", m_filaManual));
     capaManual->addWidget(m_sldManual, 1);
     capaManual->addWidget(m_lblManual);
-    rejilla->addWidget(m_filaManual, fila, 0, 1, 4);
+    rejilla->addWidget(m_filaManual, fila, 0, 1, 8);
     capaNormal->addWidget(grpConsigna);
     // Hombre muerto: al soltar el deslizador la consigna vuelve a cero
     connect(m_sldManual, &QSlider::sliderReleased, m_sldManual, [this] { m_sldManual->setValue(0); });
@@ -167,22 +198,24 @@ BloquePrueba::BloquePrueba(const QString &titulo, QGroupBox *grupoGanancias, con
 
     // 4) Gráficas: consigna y medida arriba, salida del controlador abajo
     m_grafica = new GraficaRespuesta(normal);
-    m_grafica->setMinimumHeight(220);
+    m_grafica->setMinimumHeight(110);
     m_sRef = m_grafica->agregarSerie("consigna en la Zynq", QColor(255, 200, 0), GraficaRespuesta::Discontinua);
     m_sMedida = m_grafica->agregarSerie("medida (log SD, 100 Hz)", QColor(88, 166, 255));
     m_sMedida2 = m_grafica->agregarSerie("rueda derecha", QColor(63, 185, 80));
     m_sAnterior = m_grafica->agregarSerie("prueba anterior", QColor(139, 148, 158), GraficaRespuesta::Discontinua);
     m_sTelemetria = m_grafica->agregarSerie("telemetría (XBee)", QColor(255, 123, 114), GraficaRespuesta::Puntos);
     m_graficaSalida = new GraficaRespuesta(normal);
-    m_graficaSalida->setMinimumHeight(140);
+    m_graficaSalida->setMinimumHeight(75);
     m_sSalida = m_graficaSalida->agregarSerie("salida del PID", QColor(210, 168, 255));
     m_sSalida2 = m_graficaSalida->agregarSerie("PID derecho", QColor(63, 185, 80));
     capaNormal->addWidget(m_grafica, 3);
     capaNormal->addWidget(m_graficaSalida, 2);
     m_lblMetricas = new QLabel("Sin pruebas todavía.", normal);
     m_lblMetricas->setObjectName("lblMetricas");
-    m_lblMetricas->setWordWrap(true);
     m_lblMetricas->setTextFormat(Qt::RichText);
+    // Una sola línea, sin ajuste de texto: si no cabe se recorta y el texto completo queda en la ayuda.
+    // (Un texto con ajuste obligaría a la pestaña a pedir su alto "preferido" y aparecería el scroll.)
+    m_lblMetricas->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     capaNormal->addWidget(m_lblMetricas);
 
     m_temporizador = new QTimer(this);
@@ -434,8 +467,8 @@ void BloquePrueba::mostrarMetricas()
         m_metricas = MetricasEscalon::calcular(m_muestras, t0, r0, r1);
         auto tiempo = [](double t) { return t < 0 ? QString("<span style='color:#f85149'>no se alcanza</span>")
                                                   : QString("<b>%1 s</b>").arg(t, 0, 'f', 2); };
-        texto = QString("Escalón %1 → %2 %3 · Sobrepaso <b>%4 %</b> · Subida (10–90 %) %5 · "
-                        "Establecimiento (±2 %) %6 · Error permanente <b>%7 %3</b> · %8")
+        texto = QString("Escalón %1 → %2 %3 · Sobrepaso <b>%4 %</b> · Subida %5 · "
+                        "Establec. %6 · Error final <b>%7 %3</b> · %8")
                     .arg(r0, 0, 'g', 4).arg(r1, 0, 'g', 4).arg(u)
                     .arg(m_metricas.sobrepasoPct, 0, 'f', 1)
                     .arg(tiempo(m_metricas.tSubida), tiempo(m_metricas.tEstablecimiento))
@@ -455,13 +488,18 @@ void BloquePrueba::mostrarMetricas()
                     .arg(n ? std::sqrt(suma / n) : 0.0, 0, 'g', 3).arg(u, pico);
     }
     const int modo = m_ctx.modo ? m_ctx.modo() : 0;
-    texto += modo == SintonizacionWidget::Simulacion
-                 ? QString("<br><span style='color:gray'>Simulación en GRIFO (PID a 100 Hz, modelo simple del vehículo). "
+    const QString nota = modo == SintonizacionWidget::Simulacion
+                 ? QString("<span style='color:gray'>Simulación en GRIFO (PID a 100 Hz, modelo simple del vehículo). "
                            "Con el vehículo real las métricas en vivo salen de la telemetría (%1 Hz) y son aproximadas: "
                            "el ajuste fino se hace con el log de la SD (prueba #%2).</span>")
                        .arg(1.0 / (m_ctx.periodoEnlace ? m_ctx.periodoEnlace() : 0.2), 0, 'g', 2).arg(m_idPrueba)
                  : QString();
     m_lblMetricas->setText(texto);
+    const QString ayuda = m_gen.tipo == TipoSenal::Escalon
+        ? QString("<br><br>Subida: del 10 % al 90 % del escalón · Establec.: hasta quedar en la banda ±2 % · "
+                  "Error final: diferencia en régimen permanente")
+        : QString();
+    m_lblMetricas->setToolTip(texto + ayuda + (nota.isEmpty() ? QString() : "<br><br>" + nota));
 }
 
 void BloquePrueba::exportarCsv()
@@ -519,7 +557,7 @@ SintonizacionWidget::SintonizacionWidget(QWidget *parent)
 
 QWidget *SintonizacionWidget::crearBarraSuperior()
 {
-    auto *barra = new QGroupBox("Prueba de controladores", this);
+    auto *barra = new QGroupBox(this);   // sin título: la pestaña ya se llama Sintonización
     auto *capa = new QVBoxLayout(barra);
 
     auto *fila = new QHBoxLayout;
@@ -584,10 +622,10 @@ QWidget *SintonizacionWidget::crearBarraSuperior()
     capaSeg->addStretch(1);
     izquierda->addWidget(m_filaSeguridad);
 
-    m_lblAvisoModo = new QLabel(barra);
-    m_lblAvisoModo->setWordWrap(true);
-    m_lblAvisoModo->setStyleSheet("color: gray");
-    izquierda->addWidget(m_lblAvisoModo);
+    // La explicación del modo va en la ayuda del icono ⓘ junto al combo (ahorra una fila)
+    m_lblAvisoModo = new QLabel("ⓘ", barra);
+    m_lblAvisoModo->setStyleSheet("color: gray; font-size: 15px");
+    fila->insertWidget(fila->indexOf(m_cmbModo) + 1, m_lblAvisoModo);
 
     connect(m_cmbVehiculo, &QComboBox::currentIndexChanged, this, [this](int i) {
         parada();
@@ -613,23 +651,31 @@ void SintonizacionWidget::actualizarSeguridad()
     const int m = modo();
     m_filaSeguridad->setVisible(m != Simulacion);
     m_chkSimularEnlace->setVisible(m == Simulacion);
+    // Una línea corta a la vista; la explicación completa, al pasar el ratón
+    QString corto, completo;
     switch (m) {
     case Simulacion:
-        m_lblAvisoModo->setText("Simulación en GRIFO: PID discreto a 100 Hz contra un modelo simple del vehículo. "
-                                "Sirve para practicar el procedimiento y para un primer ajuste; los valores finales "
-                                "salen de las pruebas con el vehículo real.");
+        corto = "Simulación: PID a 100 Hz contra un modelo del vehículo, para practicar y hacer un primer ajuste.";
+        completo = "Simulación en GRIFO: PID discreto a 100 Hz contra un modelo simple del vehículo. "
+                   "Sirve para practicar el procedimiento y para un primer ajuste; los valores finales "
+                   "salen de las pruebas con el vehículo real.";
         break;
     case Banco:
-        m_lblAvisoModo->setText("Banco: GRIFO pone el vehículo en modo TUNING y envía la consigna en GRIFO_TUNING_SETPOINT "
-                                "a la tasa elegida (bypass del guiado hacia los controladores). La Zynq la retiene hasta "
-                                "la siguiente y para si deja de llegar 3 periodos seguidos. La telemetría llega a la misma "
-                                "tasa: las métricas en vivo son aproximadas; la respuesta completa queda en el log de la SD.");
+        corto = "Banco: bypass del guiado con GRIFO_TUNING_SETPOINT; la Zynq para si faltan 3 consignas. "
+                "Respuesta completa en el log de la SD.";
+        completo = "Banco: GRIFO pone el vehículo en modo TUNING y envía la consigna en GRIFO_TUNING_SETPOINT "
+                   "a la tasa elegida (bypass del guiado hacia los controladores). La Zynq la retiene hasta "
+                   "la siguiente y para si deja de llegar 3 periodos seguidos. La telemetría llega a la misma "
+                   "tasa: las métricas en vivo son aproximadas; la respuesta completa queda en el log de la SD.";
         break;
     case Hil:
-        m_lblAvisoModo->setText("HIL: la Zynq ejecuta sus controladores reales contra una planta simulada en la PL "
-                                "(el vehículo no se mueve). Mismo protocolo que el modo Banco.");
+        corto = "HIL: controladores reales de la Zynq contra una planta simulada en la PL; el vehículo no se mueve.";
+        completo = "HIL: la Zynq ejecuta sus controladores reales contra una planta simulada en la PL "
+                   "(el vehículo no se mueve). Mismo protocolo que el modo Banco.";
         break;
     }
+    m_lblAvisoModo->setToolTip("<b>" + corto + "</b><br><br>" + completo);
+    m_cmbModo->setToolTip(completo);
 }
 
 int SintonizacionWidget::modo() const

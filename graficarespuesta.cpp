@@ -11,9 +11,10 @@ const QColor kFondo(13, 17, 23);
 const QColor kRejilla(48, 54, 61);
 const QColor kTexto(201, 209, 217);
 
-double pasoBonito(double rango)
+// Paso "redondo" (1, 2, 5 × 10ⁿ) para unas `divisiones` marcas en el rango
+double pasoBonito(double rango, int divisiones = 5)
 {
-    const double bruto = (std::max)(rango, 1e-9) / 5.0;
+    const double bruto = (std::max)(rango, 1e-9) / (std::max)(divisiones, 1);
     const double base = std::pow(10.0, std::floor(std::log10(bruto)));
     for (double m : {1.0, 2.0, 5.0, 10.0})
         if (bruto <= m * base)
@@ -110,8 +111,19 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
 
     const QFontMetrics fm = p.fontMetrics();
     const int margenIzq = fm.horizontalAdvance("-000.00") + 12;
-    const QRectF zona(margenIzq, fm.height() * 2 + 10, width() - margenIzq - 12,
-                      height() - 3 * fm.height() - 18);
+    // Título y leyenda en una sola línea si caben; si no, la leyenda va en una segunda línea
+    QFont negrita = font();
+    negrita.setBold(true);
+    const QString titulo = m_unidad.isEmpty() ? m_titulo : m_titulo + " (" + m_unidad + ")";
+    double anchoLeyenda = 0;
+    for (const Serie &s : m_series)
+        if (s.visible)
+            anchoLeyenda += fm.horizontalAdvance(s.nombre) + 34;
+    const double anchoTitulo = QFontMetrics(negrita).horizontalAdvance(titulo) + 24;
+    const bool unaLinea = margenIzq + anchoTitulo + anchoLeyenda <= width() - 8;
+    const int lineasCabecera = unaLinea ? 1 : 2;
+    const QRectF zona(margenIzq, fm.height() * lineasCabecera + 10, width() - margenIzq - 12,
+                      height() - (lineasCabecera + 1) * fm.height() - 18);
     if (zona.width() < 20 || zona.height() < 20)
         return;
 
@@ -142,7 +154,13 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
     };
 
     // Rejilla
-    const double pasoY = pasoBonito(yMax - yMin);
+    // Tantas marcas como quepan con ~24 px entre ellas (entre 2 y 5): en una gráfica baja no se amontonan
+    // (y al menos dos marcas con número, para poder leer la escala)
+    int divisiones = std::clamp(int(zona.height() / 24), 2, 5);
+    double pasoY = pasoBonito(yMax - yMin, divisiones);
+    auto marcas = [&](double paso) { return int(std::floor(yMax / paso) - std::ceil(yMin / paso)) + 1; };
+    while (marcas(pasoY) < 2 && divisiones < 10)
+        pasoY = pasoBonito(yMax - yMin, ++divisiones);
     for (double y = std::ceil(yMin / pasoY) * pasoY; y <= yMax; y += pasoY) {
         const QPointF a = aPantalla(0, y);
         p.setPen(QPen(kRejilla, 1));
@@ -196,15 +214,13 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
     }
     p.restore();
 
-    // Título (primera línea) y leyenda (segunda línea)
+    // Título y leyenda (en la misma línea si caben)
     p.setPen(kTexto);
-    QFont negrita = p.font();
-    negrita.setBold(true);
     p.setFont(negrita);
-    p.drawText(QPointF(zona.left(), fm.height() + 2), m_unidad.isEmpty() ? m_titulo : m_titulo + " (" + m_unidad + ")");
+    p.drawText(QPointF(zona.left(), fm.height() + 2), titulo);
     p.setFont(font());
-    double x = zona.left();
-    const double yLeyenda = fm.height() * 2 + 4;
+    double x = unaLinea ? zona.left() + anchoTitulo : zona.left();
+    const double yLeyenda = unaLinea ? fm.height() + 2 : fm.height() * 2 + 4;
     for (const Serie &s : m_series) {
         if (!s.visible)
             continue;
