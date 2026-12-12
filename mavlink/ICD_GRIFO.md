@@ -449,7 +449,6 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 
 - Base RTK ZED-F9P: medir si el XBee aguanta telemetría + RTCM a la vez.
 - Separación entre las antenas del M9N y del ZED-F9P en cada vehículo (para corregir la diferencia entre receptores).
-- Medir el caudal real del XBee y ajustar las frecuencias de la sección 6.
 - Confirmar el bus del barómetro del quad y su frecuencia.
 - Definir los modos propios del quad (despegue, aterrizaje) cuando se desarrolle su autopiloto.
 - Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
@@ -461,6 +460,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Radio (10.6): confirmar los números de canal (modo, sentido, auxiliar) y programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
 - Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; elegir el sensor (recomendado INA226); sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
 - RPi4 (10.8): unir las masas (GND) de la RPi y la Zynq; alimentar la RPi con su propio regulador de 5.1 V / 3 A; enviar el HEARTBEAT por la UART; elegir el lidar.
+- XBee (10.9): comprobar en XCTU que `BR` = 1 (200 kbps) en los dos módulos y que las antenas son de 900 MHz; hacer la prueba de líneas numeradas a 10 m, 100 m, 500 m y 1 km.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
 
 ## 10. Fichas de sensores
@@ -916,3 +916,58 @@ Con el lidar, una regla de seguridad en la Zynq: en AUTO, si hay un obstáculo *
 - El Wi-Fi alcanza mucho menos que el XBee: lo normal es que el video se pierda antes que la telemetría. GRIFO ya lo muestra ("Sin imagen hace N s").
 
 **Lidar recomendado para empezar** (2D, barato, con drivers para ROS 2): LDROBOT **LD19** / **LD06** o Slamtec **RPLIDAR C1**. El SLAM se haría con **ROS 2** y **slam_toolbox** en la RPi. El mapa completo iría a GRIFO por Wi-Fi (la pestaña SLAM ya lo dibuja en modo demostración).
+
+### 10.9 Enlace de datos · XBee-PRO 900HP
+
+| | |
+|---|---|
+| Módulos | 2 × XBee-PRO 900HP (902–928 MHz) |
+| Modo | **Transparente** (`AP` = 0), punto a punto: `DH`/`DL` de cada uno = dirección del otro |
+| UART | **115200** 8N1 (`BD` = 7) en los dos lados |
+| Control de flujo | **Ninguno** (sin CTS): se aceptan pérdidas. MAVLink las detecta (CRC y número de secuencia) y lo crítico va con eco (sección 4) |
+| Lado de GRIFO | Adaptador **XBee Explorer** USB al Mac (`/dev/cu.usbserial-…`) |
+| Antenas | Látigo de ~25 cm (comprobar que sea de **900 MHz**: una de 2.4 GHz no sirve) |
+| Alcance necesario | **500 m – 1 km** |
+
+**`BR` no es la velocidad de la UART.** `BD` es la UART (115200). `BR` es la **velocidad por radio** y solo tiene dos valores. Comprobarlo en XCTU (campo *RF Data Rate*):
+
+| `BR` | Radio | Alcance en visión directa (hoja de Digi, antena de 2.1 dBi) | Caudal útil aprox. | Telemetría NORMAL (~1.4 kB/s) |
+|---|---|---|---|---|
+| 0 | 10 kbps | hasta ~15 km | < 1 kB/s | ❌ solo el perfil MÍNIMO |
+| **1** (recomendado) | 200 kbps | hasta ~6 km | ~5–10 kB/s | ✅ con holgura |
+
+Para 500 m – 1 km, **`BR` = 1** sobra en alcance y deja margen para telemetría, ecos, sintonización y, en el futuro, las correcciones RTK. **Los dos XBee deben tener el mismo `BR`**, o no se oyen.
+
+**Sin CTS: cómo perder lo menos posible.** Las pérdidas llegan cuando el buffer del XBee se llena porque la UART (11.5 kB/s) envía más rápido de lo que sale por radio. Con `BR` = 1 y la telemetría NORMAL (~12 % de la UART) eso no pasa en marcha normal: solo en ráfagas (enviar una misión, por ejemplo). Reglas:
+- Mantener la bajada media **por debajo de ~3 kB/s** (los perfiles de la sección 6 ya lo cumplen).
+- Las ráfagas (misión, parámetros) ya van **una a una con eco** (sección 4): no se envía el siguiente hasta recibir respuesta.
+
+**Configuración recomendada (XCTU, en los dos módulos)**
+
+| Parámetro | Valor | Para qué |
+|---|---|---|
+| `ID` | igual en los dos (p. ej. `7FFF` → uno propio, como `4752`) | Red propia: no oír otros XBee |
+| `HP` | igual en los dos (0–7) | Preámbulo / canal de saltos |
+| `BR` | 1 | 200 kbps por radio |
+| `BD` | 7 | UART 115200 |
+| `AP` | 0 | Transparente |
+| `DH` / `DL` | dirección del otro módulo | Punto a punto (unicast) |
+| `TO` | `0x40` | Entrega punto a multipunto: sin la sobrecarga de la malla DigiMesh |
+| `RR` | 3 | Reintentos de la radio si no llega el acuse: menos pérdidas, poco retraso |
+| `PL` | 4 (máxima, 24 dBm) | Alcance |
+| `RO` | 3 (por defecto) | Espera de 3 caracteres sin datos antes de enviar el paquete por radio |
+| `KY` + `EE` = 1 | clave AES propia | Opcional: cifrar el enlace para que nadie más lea o mande comandos |
+
+Guardar con **Write** en XCTU y anotar la configuración de cada módulo.
+
+**Alcance real con el UGV.** A 900 MHz y 1 km, la **zona de Fresnel** (el "tubo" que la señal necesita libre) mide ~9 m de radio en el centro. Con la antena del UGV a ~0.3 m del suelo, el terreno tapa buena parte de ese tubo y el alcance real baja mucho respecto a la hoja de datos. Para llegar a 1 km:
+- Subir la antena de GRIFO a un **mástil de 2–3 m**.
+- Montar la antena del UGV lo **más alta** posible y vertical, lejos de los motores, de la batería y de metal.
+- Las dos antenas con la **misma polarización** (verticales).
+
+**Prueba de líneas numeradas** (pestaña Comunicaciones de GRIFO, "Prueba del XBee"), para cuando haya hardware:
+1. En el XBee remoto, un **puente entre DIN y DOUT** (eco por hardware), o la Zynq devolviendo lo que recibe.
+2. Probar a **10 m, 100 m, 500 m y 1 km**, con `BR` = 1.
+3. Anotar en cada distancia el **caudal real** y el **% de líneas perdidas o corruptas**. Con eso se ajustan las frecuencias de la sección 6.
+
+**Qué ve GRIFO del enlace:** `GRIFO_LINK_STATS` (1 Hz: paquetes recibidos y perdidos en cada sentido, calculados con el número de secuencia de MAVLink) y `RADIO_STATUS` si se usa. El RSSI del XBee se puede leer con el pin **RSSI/PWM** (DIO10) del módulo del vehículo: la PL mide su ciclo de trabajo y lo convierte a dBm.
