@@ -1,0 +1,224 @@
+#include "graficarespuesta.h"
+
+#include <QPainter>
+#include <QPainterPath>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+// Mismos colores que el osciloscopio de la pestaña Gráficas
+const QColor kFondo(13, 17, 23);
+const QColor kRejilla(48, 54, 61);
+const QColor kTexto(201, 209, 217);
+
+double pasoBonito(double rango)
+{
+    const double bruto = (std::max)(rango, 1e-9) / 5.0;
+    const double base = std::pow(10.0, std::floor(std::log10(bruto)));
+    for (double m : {1.0, 2.0, 5.0, 10.0})
+        if (bruto <= m * base)
+            return m * base;
+    return 10.0 * base;
+}
+}
+
+GraficaRespuesta::GraficaRespuesta(QWidget *parent)
+    : QWidget(parent)
+{
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+}
+
+void GraficaRespuesta::setTitulo(const QString &titulo, const QString &unidad)
+{
+    m_titulo = titulo;
+    m_unidad = unidad;
+    update();
+}
+
+int GraficaRespuesta::agregarSerie(const QString &nombre, const QColor &color, Estilo estilo)
+{
+    Serie s;
+    s.nombre = nombre;
+    s.color = color;
+    s.estilo = estilo;
+    m_series.append(s);
+    return int(m_series.size()) - 1;
+}
+
+void GraficaRespuesta::setSerieVisible(int serie, bool visible)
+{
+    if (serie < 0 || serie >= m_series.size())
+        return;
+    m_series[serie].visible = visible;
+    update();
+}
+
+void GraficaRespuesta::agregarMuestra(int serie, double t, double valor)
+{
+    if (serie < 0 || serie >= m_series.size() || !std::isfinite(valor))
+        return;
+    m_series[serie].datos.append(QPointF(t, valor));
+    update();
+}
+
+void GraficaRespuesta::setDatos(int serie, const QVector<QPointF> &datos)
+{
+    if (serie < 0 || serie >= m_series.size())
+        return;
+    m_series[serie].datos = datos;
+    update();
+}
+
+QVector<QPointF> GraficaRespuesta::datos(int serie) const
+{
+    return (serie < 0 || serie >= m_series.size()) ? QVector<QPointF>() : m_series[serie].datos;
+}
+
+void GraficaRespuesta::setDuracion(double segundos)
+{
+    m_duracion = (std::max)(segundos, 0.5);
+    update();
+}
+
+void GraficaRespuesta::setLineaHorizontal(double y, const QString &texto)
+{
+    m_hayLinea = true;
+    m_lineaY = y;
+    m_lineaTexto = texto;
+    update();
+}
+
+void GraficaRespuesta::quitarLineaHorizontal()
+{
+    m_hayLinea = false;
+    update();
+}
+
+void GraficaRespuesta::limpiar()
+{
+    for (Serie &s : m_series)
+        s.datos.clear();
+    m_hayLinea = false;
+    update();
+}
+
+void GraficaRespuesta::paintEvent(QPaintEvent *)
+{
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.fillRect(rect(), kFondo);
+
+    const QFontMetrics fm = p.fontMetrics();
+    const int margenIzq = fm.horizontalAdvance("-000.00") + 12;
+    const QRectF zona(margenIzq, fm.height() * 2 + 10, width() - margenIzq - 12,
+                      height() - 3 * fm.height() - 18);
+    if (zona.width() < 20 || zona.height() < 20)
+        return;
+
+    // Rango Y según los datos visibles, con un 10 % de margen
+    double yMin = 0, yMax = 0;
+    bool hay = false;
+    for (const Serie &s : m_series) {
+        if (!s.visible)
+            continue;
+        for (const QPointF &d : s.datos) {
+            yMin = hay ? (std::min)(yMin, d.y()) : d.y();
+            yMax = hay ? (std::max)(yMax, d.y()) : d.y();
+            hay = true;
+        }
+    }
+    if (m_hayLinea && hay) {
+        yMin = (std::min)(yMin, m_lineaY);
+        yMax = (std::max)(yMax, m_lineaY);
+    }
+    if (!hay) { yMin = -1; yMax = 1; }
+    const double margen = (std::max)((yMax - yMin) * 0.1, 0.05);
+    yMin -= margen;
+    yMax += margen;
+
+    auto aPantalla = [&](double t, double y) {
+        return QPointF(zona.left() + t / m_duracion * zona.width(),
+                       zona.bottom() - (y - yMin) / (yMax - yMin) * zona.height());
+    };
+
+    // Rejilla
+    const double pasoY = pasoBonito(yMax - yMin);
+    for (double y = std::ceil(yMin / pasoY) * pasoY; y <= yMax; y += pasoY) {
+        const QPointF a = aPantalla(0, y);
+        p.setPen(QPen(kRejilla, 1));
+        p.drawLine(QPointF(zona.left(), a.y()), QPointF(zona.right(), a.y()));
+        p.setPen(kTexto);
+        p.drawText(QRectF(0, a.y() - fm.height() / 2.0, margenIzq - 6, fm.height()),
+                   Qt::AlignRight | Qt::AlignVCenter, QString::number(std::abs(y) < pasoY * 1e-6 ? 0.0 : y, 'g', 4));
+    }
+    const double pasoT = pasoBonito(m_duracion);
+    for (double t = 0; t <= m_duracion + 1e-9; t += pasoT) {
+        const QPointF a = aPantalla(t, yMin);
+        p.setPen(QPen(kRejilla, 1));
+        p.drawLine(QPointF(a.x(), zona.top()), QPointF(a.x(), zona.bottom()));
+        p.setPen(kTexto);
+        p.drawText(QRectF(a.x() - 30, zona.bottom() + 2, 60, fm.height()), Qt::AlignCenter,
+                   QString("%1 s").arg(t, 0, 'g', 3));
+    }
+    p.setPen(QPen(kRejilla.lighter(140), 1));
+    p.drawRect(zona);
+
+    // Línea horizontal de referencia (valor final, banda...)
+    p.save();
+    p.setClipRect(zona);
+    if (m_hayLinea) {
+        const double y = aPantalla(0, m_lineaY).y();
+        p.setPen(QPen(QColor(255, 200, 0, 160), 1, Qt::DotLine));
+        p.drawLine(QPointF(zona.left(), y), QPointF(zona.right(), y));
+        p.drawText(QRectF(zona.left() + 4, y - fm.height() - 1, zona.width() - 8, fm.height()),
+                   Qt::AlignLeft | Qt::AlignBottom, m_lineaTexto);
+    }
+
+    // Señales
+    for (const Serie &s : m_series) {
+        if (!s.visible || s.datos.isEmpty())
+            continue;
+        if (s.estilo == Puntos) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(s.color);
+            for (const QPointF &d : s.datos)
+                p.drawEllipse(aPantalla(d.x(), d.y()), 3.0, 3.0);
+            continue;
+        }
+        QPainterPath camino;
+        camino.moveTo(aPantalla(s.datos.first().x(), s.datos.first().y()));
+        for (int i = 1; i < s.datos.size(); ++i)
+            camino.lineTo(aPantalla(s.datos[i].x(), s.datos[i].y()));
+        p.setPen(QPen(s.color, s.estilo == Discontinua ? 1.5 : 2.0,
+                      s.estilo == Discontinua ? Qt::DashLine : Qt::SolidLine));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(camino);
+    }
+    p.restore();
+
+    // Título (primera línea) y leyenda (segunda línea)
+    p.setPen(kTexto);
+    QFont negrita = p.font();
+    negrita.setBold(true);
+    p.setFont(negrita);
+    p.drawText(QPointF(zona.left(), fm.height() + 2), m_unidad.isEmpty() ? m_titulo : m_titulo + " (" + m_unidad + ")");
+    p.setFont(font());
+    double x = zona.left();
+    const double yLeyenda = fm.height() * 2 + 4;
+    for (const Serie &s : m_series) {
+        if (!s.visible)
+            continue;
+        const QString texto = s.nombre;
+        if (s.estilo == Puntos) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(s.color);
+            p.drawEllipse(QPointF(x + 8, yLeyenda - fm.height() / 2.0 + 2), 3.0, 3.0);
+        } else {
+            p.setPen(QPen(s.color, 2, s.estilo == Discontinua ? Qt::DashLine : Qt::SolidLine));
+            p.drawLine(QPointF(x, yLeyenda - fm.height() / 2.0 + 2), QPointF(x + 16, yLeyenda - fm.height() / 2.0 + 2));
+        }
+        p.setPen(kTexto);
+        p.drawText(QPointF(x + 20, yLeyenda), texto);
+        x += fm.horizontalAdvance(texto) + 34;
+    }
+}

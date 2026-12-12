@@ -1,0 +1,458 @@
+# GRIFO · Documento de interfaz (ICD) GCS ↔ vehículo
+
+Contrato entre la estación de control **GRIFO** (Qt) y el software del vehículo (**Zynq**: PS + PL).
+Si algo de aquí cambia, se cambia **primero aquí y en `grifo.xml`**, y después en los dos lados.
+
+| | |
+|---|---|
+| Protocolo | MAVLink **2** (obligatorio: los IDs propios son > 255) |
+| Dialecto | `grifo.xml` (incluye `common.xml`) · versión 1 |
+| Enlace | XBee-PRO 900HP en modo transparente · UART 115200 8N1 |
+| Orden de bytes | little-endian (igual que el ARM de la Zynq: no hay que convertir nada) |
+| Base de tiempo | Contador de **ticks de la PL a 100 Hz** (10 ms), independiente del PS. Se captura al armar cada mensaje (ver 4.6) |
+| Frecuencias hacia GRIFO | Cada mensaje periódico sale a **5 Hz o 1 Hz**, según el perfil que elija el operador (ver 4.9) |
+| Librerías | `c/` (Zynq y GRIFO) y `python/` (emulador y pruebas), generadas con `./generar_mavlink.sh` |
+
+## 1. Nodos e identificadores
+
+| Nodo | sysid | compid | Notas |
+|---|---|---|---|
+| GRIFO (GCS) | 255 | 190 (`MAV_COMP_ID_MISSIONPLANNER`) | Envía HEARTBEAT a 1 Hz: el vehículo lo usa para su failsafe de enlace |
+| UGV | 1 | 1 (`MAV_COMP_ID_AUTOPILOT1`) | HEARTBEAT.type = `MAV_TYPE_GROUND_ROVER` (10) |
+| Quadcopter(s) | 2, 3, … | 1 | HEARTBEAT.type = `MAV_TYPE_QUADROTOR` (2). Enjambre: un sysid distinto por vehículo |
+| RPi4 (SLAM) | mismo sysid que su vehículo | 191 (`MAV_COMP_ID_ONBOARD_COMPUTER`) | Solo si habla MAVLink; la Zynq reenvía sus mensajes |
+
+GRIFO elige el perfil de sensores (UGV / Quadcopter) a partir de `HEARTBEAT.type`.
+
+**Dos detalles de MAVLink 2 para la Zynq:**
+- Los bytes en cero **al final** del payload no se envían (truncado). Es normal que un mensaje mida menos que su máximo; la librería lo maneja sola.
+- Cada paquete lleva un número de secuencia (0–255). Saltos en la secuencia = paquetes perdidos. GRIFO mide así la bajada; la Zynq mide la subida y la informa en `GRIFO_LINK_STATS`.
+
+## 2. Qué mensajes usa cada pestaña
+
+| Pestaña | Bajada (vehículo → GRIFO) | Subida (GRIFO → vehículo) |
+|---|---|---|
+| **Comunicaciones** | HEARTBEAT, `GRIFO_LINK_STATS`, RADIO_STATUS (si la radio lo genera), TIMESYNC, GPS_RAW_INT (`fix_type` 5/6 = RTK float/fixed) | HEARTBEAT (1 Hz), TIMESYNC, PARAM_SET `TELEMPROFILE`, **GPS_RTCM_DATA** (correcciones de la base RTK, futuro) |
+| **Plataforma UGV / Quadcopter** | PARAM_VALUE (eco), `GRIFO_GAIN_LOCK_STATUS` | PARAM_SET, PARAM_REQUEST_LIST ("Leer del UGV"), `GRIFO_GAIN_LOCK` |
+| **Sintonización** (PID de propulsión y de dirección del UGV; actitud del quad) | `GRIFO_TUNING_STATUS`, PARAM_VALUE (eco de las ganancias), `GRIFO_GAIN_LOCK_STATUS`, HEARTBEAT (modo TUNING) | `GRIFO_TUNING_SETPOINT` (bypass del guiado), PARAM_SET de ganancias, `GRIFO_GAIN_LOCK`, `MAV_CMD_DO_SET_MODE` (TUNING / HOLD) |
+| **Misión** | MISSION_REQUEST_INT, MISSION_ACK, MISSION_COUNT + MISSION_ITEM_INT (relectura = eco), HOME_POSITION | MISSION_COUNT, MISSION_ITEM_INT, MISSION_REQUEST_LIST, MISSION_REQUEST_INT |
+| **System Health / Checklist** | `GRIFO_SENSOR_HEALTH`, SYS_STATUS (batería), GPS_RAW_INT (M9N) y GPS2_RAW (ZED-F9P): fix, satélites, incertidumbre, edad de la corrección; `GRIFO_GNSS_SELECT`, `GRIFO_GAIN_LOCK_STATUS`, PARAM_VALUE / MISSION_* (ecos) | envíos de waypoints y parámetros, `GRIFO_GAIN_LOCK` (QUERY) |
+| **Operación** (icono del vehículo: `GLOBAL_POSITION_INT` lat/lon/`hdg`; tramo activo: `MISSION_CURRENT.seq`) | HEARTBEAT (modo, armado), GLOBAL_POSITION_INT, ATTITUDE, VFR_HUD, GPS_RAW_INT, GPS2_RAW, `GRIFO_GNSS_SELECT`, SYS_STATUS, MISSION_CURRENT, MISSION_ITEM_REACHED, NAV_CONTROLLER_OUTPUT, SERVO_OUTPUT_RAW, `UGV_CONTROL_STATUS`, STATUSTEXT, COMMAND_ACK | COMMAND_LONG: `MAV_CMD_DO_SET_MODE` (Manual/Auto/Hold/RTL), `MAV_CMD_COMPONENT_ARM_DISARM`, `MAV_CMD_MISSION_START`, `MAV_CMD_DO_PAUSE_CONTINUE` |
+| **Gráficas** | `UGV_CONTROL_STATUS`, `UAV_ATTITUDE_CONTROL_STATUS`, ATTITUDE, SERVO_OUTPUT_RAW | PARAM_SET `TELEMPROFILE` = AJUSTE_MESA |
+| **Cámara** | — | — (el video **no** va por el XBee: enlace aparte desde la RPi4) |
+| **SLAM** | LOCAL_POSITION_NED (pose), OBSTACLE_DISTANCE (resumen del lidar, opcional) | — (el mapa completo **no** cabe en el XBee: va por WiFi desde la RPi4) |
+| **Datalogger (Pico)** | `UGV_CONTROL_STATUS`, `GRIFO_TIME_SYNC` y el resto, a la frecuencia alta del log (hasta 50 Hz, por su UART de 230400; **no** por el XBee) | — |
+
+## 3. Mensajes propios (`grifo.xml`)
+
+| ID | Mensaje | Dirección | Bytes en el enlace | Frecuencia (perfil NORMAL) | Para qué |
+|---:|---|---|---:|---|---|
+| 42500 | `UGV_CONTROL_STATUS` | vehículo → GCS | 58 | 5 Hz | Referencias, ruedas, PID y servo del UGV + tick/subtick |
+| 42501 | `GRIFO_TIME_SYNC` | vehículo → GCS | 32 | 1 Hz | Hora UTC del PPS + tick/subtick capturados en el PPS |
+| 42502 | `GRIFO_SENSOR_HEALTH` | vehículo → GCS | 49 | 5 Hz (1 Hz en MÍNIMO) | System Health: tramas OK y con error por sensor |
+| 42503 | `GRIFO_GAIN_LOCK` | GCS → vehículo | 35 | bajo demanda | Bloquear / desbloquear / consultar ganancias |
+| 42504 | `GRIFO_GAIN_LOCK_STATUS` | vehículo → GCS | 41 | eco + al cambiar + 1 Hz | Estado del bloqueo y CRC de las ganancias |
+| 42505 | `GRIFO_LINK_STATS` | vehículo → GCS | 31 | 1 Hz | Calidad del enlace vista desde el vehículo |
+| 42506 | `UAV_ATTITUDE_CONTROL_STATUS` | vehículo → GCS | 72 | 5 Hz | Control de actitud del quad (futuro) |
+| 42507 | `GRIFO_GNSS_SELECT` | vehículo → GCS | 21 | 1 Hz | Receptor GNSS en uso para navegar y diferencia entre M9N y ZED-F9P |
+| 42508 | `GRIFO_TUNING_SETPOINT` | GCS → vehículo | 27 | 5 Hz o 1 Hz, solo durante una prueba | Consigna directa a un lazo de control (bypass del guiado) |
+| 42509 | `GRIFO_TUNING_STATUS` | vehículo → GCS | 46 | 5 Hz o 1 Hz, solo en modo TUNING | Consigna aplicada, medida y salida del PID del lazo en prueba |
+
+Cambios respecto a lo definido antes: `UGV_TIME_SYNC` → **`GRIFO_TIME_SYNC`** y `UGV_SENSOR_HEALTH` → **`GRIFO_SENSOR_HEALTH`** (los usan los dos vehículos; mismos IDs y mismos campos de tiempo). `GRIFO_SENSOR_HEALTH` ahora también cuenta tramas con error (`frames_err`) y dice qué sensores hay (`present`).
+
+**Índices de `GRIFO_SENSOR_HEALTH`** (bit n de `present` = sensor n instalado; GRIFO muestra en gris "No instalado" los que tengan el bit en 0 y no los cuenta para el semáforo general):
+
+| Índice | UGV (`GRIFO_UGV_SENSOR`) | Quadcopter (`GRIFO_UAV_SENSOR`) |
+|---:|---|---|
+| 0 | GPS (UART) | GPS (UART) |
+| 1 | IMU BNO085 (UART-RVC) | IMU BNO085 (UART-RVC) |
+| 2 | Radio Futaba (PWM por canal, en la PL) | Barómetro (I²C) |
+| 3 | RPi4 (UART) | Radio Futaba (PWM por canal, en la PL) |
+| 4 | GPS2 ZED-F9P (UART), **opcional** | GPS2 ZED-F9P (UART), **opcional** |
+| 5–7 | reserva | reserva |
+
+## 4. Protocolos
+
+### 4.1 Parámetros con eco (plataforma, ganancias, límites)
+
+```
+GRIFO                                   Vehículo
+  │── PARAM_SET  PIDLKP = 1.25 ─────────▶│  ¿existe? ¿en rango? ¿ganancias desbloqueadas?
+  │◀──────── PARAM_VALUE PIDLKP = 1.25 ──│  responde SIEMPRE con lo que QUEDÓ guardado
+  │  compara: 1.25 == 1.25 → OK          │
+```
+- El vehículo **siempre** responde `PARAM_VALUE` con el valor que tiene guardado **después** de procesar el `PARAM_SET`.
+- Si rechaza el cambio (fuera de rango, ganancias bloqueadas), responde con el valor **anterior**: GRIFO ve un eco distinto y marca el envío en rojo. Además envía un `STATUSTEXT` con el motivo.
+- Los valores viajan en float32; GRIFO compara exactamente en float32.
+- `PARAM_REQUEST_LIST` → el vehículo envía todos sus parámetros (botón "Leer del UGV").
+
+### 4.2 Misión con eco por relectura
+
+```
+GRIFO                                   Vehículo
+  │── MISSION_COUNT (n = WP + Home) ────▶│
+  │◀──────────── MISSION_REQUEST_INT 0 ──│
+  │── MISSION_ITEM_INT 0 (Home) ────────▶│   … se repite para cada seq …
+  │◀────────── MISSION_ACK (ACCEPTED) ───│
+  │                                      │
+  │── MISSION_REQUEST_LIST ─────────────▶│   relectura = el ECO
+  │◀──────────────────── MISSION_COUNT ──│
+  │── MISSION_REQUEST_INT 0 ────────────▶│
+  │◀──────────── MISSION_ITEM_INT 0 ─────│   GRIFO compara x, y, z con lo enviado
+  │── MISSION_ACK ──────────────────────▶│
+```
+- Es el protocolo **estándar** de misión de MAVLink en las dos direcciones (también sirve para depurar con otras herramientas).
+- `seq 0` = Home. Cada ítem: `command = MAV_CMD_NAV_WAYPOINT` (16), `x = lat·1e7`, `y = lon·1e7`, `z` = altura (float), `param2` = radio de llegada (`RADIOWP`), `autocontinue = 1`.
+- `frame`: UGV → `MAV_FRAME_GLOBAL_INT` con `z = 0`; Quadcopter → `MAV_FRAME_GLOBAL_RELATIVE_ALT_INT`, `z` = altura sobre el terreno de Home.
+- Una misión de 20 WP son ~2.8 kB en total (ida + relectura): menos de un segundo de enlace.
+
+### 4.3 Bloqueo de ganancias (modo sintonización)
+
+```
+GRIFO                                    Vehículo (desarmado)
+  │── GRIFO_GAIN_LOCK UNLOCK ────────────▶│  estado = UNLOCKED (acepta PARAM_SET de ganancias)
+  │◀───── GRIFO_GAIN_LOCK_STATUS UNLOCKED ─│
+  │   … sintonización: PARAM_SET con eco …
+  │── GRIFO_GAIN_LOCK LOCK crc "GRIFO-Q1"▶│  calcula SU crc; si coincide → LOCKED y lo guarda en flash
+  │◀───── GRIFO_GAIN_LOCK_STATUS LOCKED ───│  (si no coincide → sigue UNLOCKED: GRIFO lo ve en el eco)
+```
+
+**Cómo se calcula el CRC (igual en los dos lados):** CRC-32 estándar (el de zlib / Ethernet: polinomio 0xEDB88320 reflejado, inicio 0xFFFFFFFF, XOR final 0xFFFFFFFF) sobre, para cada parámetro del bloque **Ganancias** en orden alfabético de `param_id`: los 16 bytes del `param_id` (rellenos con bytes 0) + los 4 bytes del valor en float32 little-endian.
+
+**Vector de prueba** (ganancias por defecto del UGV desde v0.11: 16 parámetros —motores y dirección—, 320 bytes): `CRC = 0xD3A3470D`. Los primeros 20 bytes son `DIRIMAX` + 9 bytes 0 + float32(10.0) = `44 49 52 49 4d 41 58 00 00 00 00 00 00 00 00 00 00 00 20 41`.
+
+```c
+uint32_t crc32_grifo(const uint8_t *d, size_t n) {   /* mismo resultado que zlib.crc32 */
+    uint32_t c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < n; ++i) {
+        c ^= d[i];
+        for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+    }
+    return c ^ 0xFFFFFFFFu;
+}
+```
+
+### 4.4 Modos, armado e inicio de misión
+
+Modos (`GRIFO_MODE`): 0 MANUAL, 1 HOLD, 2 AUTO, 3 RTL, **4 TUNING** (sintonización, ver 4.10).
+
+| Acción en GRIFO | Mensaje | Respuesta |
+|---|---|---|
+| Manual / Automático / Hold / RTL | COMMAND_LONG `MAV_CMD_DO_SET_MODE`: param1 = 1 (`CUSTOM_MODE_ENABLED`), param2 = `GRIFO_MODE` | COMMAND_ACK; el modo se ve en `HEARTBEAT.custom_mode` |
+| Armar / desarmar | COMMAND_LONG `MAV_CMD_COMPONENT_ARM_DISARM` (param1 = 1/0) | COMMAND_ACK; `HEARTBEAT.base_mode` bit `SAFETY_ARMED` |
+| ▶ Iniciar misión | COMMAND_LONG `MAV_CMD_MISSION_START` | COMMAND_ACK |
+| Pausar / continuar | COMMAND_LONG `MAV_CMD_DO_PAUSE_CONTINUE` (param1 = 0/1) | COMMAND_ACK |
+
+Si el vehículo rechaza un comando responde `COMMAND_ACK` con `MAV_RESULT_DENIED` **y** un `STATUSTEXT` que diga por qué (p. ej. "AUTO: ganancias no bloqueadas").
+
+### 4.5 System Health
+
+La Zynq suma 1 en `frames_ok[i]` por cada trama válida del sensor i, y en `frames_err[i]` por cada trama con error. GRIFO marca rojo un sensor cuyo `frames_ok` no cambia durante su timeout (mínimo 2 mensajes: 0.4 s a 5 Hz, 2 s a 1 Hz). Con `frames_err` se ve un bus con ruido aunque el sensor siga "vivo".
+
+**Radio Futaba sin S.BUS (PWM por canal).** La PCB ya fabricada lee cada canal por separado, así que la PL mide el ancho de pulso de cada uno:
+- **Trama válida** (`frames_ok`, ~50 por segundo): un periodo de 20 ms en el que **todos** los canales tienen un pulso dentro de 900–2100 µs.
+- **Trama con error** (`frames_err`): algún canal fuera de rango, o un periodo sin pulso en algún canal.
+- ⚠️ **Cuidado con el failsafe del receptor:** al perder la señal de la radio, un receptor Futaba en PWM **sigue enviando pulsos** (mantiene el último valor, o la posición de failsafe que se programe). Por eso, que lleguen pulsos **no** prueba que haya enlace con la radio. Hay que programar en la radio el **failsafe (F/S) de un canal** (por ejemplo, el acelerador) a un valor **fuera del rango normal** (p. ej. 900 µs, si el uso normal es 1000–2000 µs). La PL toma ese valor como "radio perdida": no cuenta la trama como válida y activa el failsafe de radio.
+
+### 4.6 Tiempo
+
+- **Contador de ticks de la PL a 100 Hz** (suma 1 cada 10 ms desde el arranque; en uint32 tarda 497 días en dar la vuelta). Corre en la PL, independiente del PS.
+- **Se captura al armar cada mensaje**: cada contador de envío (el de cada mensaje periódico, a 5 Hz o 1 Hz) toma el valor del tick en el instante en que arma el mensaje y lo pone en `ticks`/`subticks` (mensajes propios). `subticks` es el valor del divisor de reloj dentro del tick, para separar eventos dentro de los 10 ms.
+- **`time_boot_ms = ticks × 10`** en **todos** los mensajes, también en los estándar (`ATTITUDE`, `GLOBAL_POSITION_INT`…). Así todo lo que llega a GRIFO y al datalogger comparte la misma base de tiempo de la PL.
+- `GRIFO_TIME_SYNC` (1 Hz) enlaza la hora UTC del PPS con el tick/subtick capturado en ese pulso: con eso, cualquier tick se convierte a hora UTC.
+- `TIMESYNC` (estándar; GRIFO lo pide cada 5 s y la Zynq responde) mide la latencia ida y vuelta del enlace.
+
+### 4.7 Dos receptores GNSS en el vehículo
+
+| | GPS1: u-blox M9N | GPS2: u-blox ZED-F9P (opcional) |
+|---|---|---|
+| Papel | Siempre disponible; respaldo | Rover RTK con las correcciones de la base |
+| Mensaje | `GPS_RAW_INT` | `GPS2_RAW` |
+| Precisión típica | ~2 m (3D), ~1 m (SBAS) | ~0.2–1 m (RTK float), ~1–2 cm (RTK fixed) |
+| Índice en System Health | 0 (`gps`) | 4 (`gps2`) |
+
+Campos que GRIFO usa: `fix_type`, `satellites_visible`, `lat`/`lon`, `h_acc` (incertidumbre, en mm) y, en `GPS2_RAW`, `dgps_age` (edad de la última corrección RTK, en ms).
+
+**La Zynq decide qué receptor usa para navegar** y lo informa en `GRIFO_GNSS_SELECT` (1 Hz) junto con la distancia horizontal entre las dos posiciones, ya corregida por la separación entre antenas. Regla sugerida:
+1. ZED-F9P en RTK float o fixed y sano → GPS2.
+2. Si no, M9N con fix 3D o mejor y sano → GPS1.
+3. Si no, ZED-F9P con fix 3D → GPS2. Si ninguno → `NONE` (y el vehículo debe hacer HOLD).
+
+Verificación cruzada: entre un M9N y un F9P es normal una diferencia de hasta ~3 m (lo que se equivoca el M9N). GRIFO la muestra en gris hasta 3 m, en ámbar hasta 10 m y en rojo por encima: una diferencia grande indica multitrayecto, un RTK fixed falso o una antena suelta.
+
+El Checklist acepta cualquiera de los dos receptores con fix 3D o mejor. Con *Exigir RTK fixed*, exige el ZED-F9P en RTK fixed.
+
+### 4.8 Correcciones RTK (futuro)
+
+```
+Base ZED-F9P ──RTCM3 (USB/UART)──▶ GRIFO ──GPS_RTCM_DATA (por el XBee)──▶ Zynq ──UART──▶ receptor RTK del vehículo
+```
+- La base está fija junto a GRIFO (survey-in o posición conocida) y genera correcciones **RTCM3** (≈ 0.5–1 kB/s: mensajes 1005, 1074/1084/1094/1124 y 1230 a 1 Hz).
+- GRIFO las corta en trozos de hasta 180 bytes y las envía en **`GPS_RTCM_DATA`** (ID 233, 194 B en el enlace). Si un mensaje RTCM no cabe en un paquete, se usa el campo `flags` (fragmento y secuencia).
+- La Zynq **no interpreta** las correcciones: solo las pasa tal cual a la UART del receptor GPS del vehículo.
+- Las correcciones van al **ZED-F9P del vehículo (GPS2)**. El M9N no las usa: sigue como respaldo.
+- El resultado se ve en `GPS_RAW_INT.fix_type`: 5 = RTK float, 6 = RTK fixed.
+
+### 4.9 Perfiles de telemetría
+
+Hacia GRIFO cada mensaje periódico sale a **5 Hz o 1 Hz**, según el criterio del operador. En la Zynq cada mensaje tiene su **contador de envío**, que se programa contando ticks: **5 Hz = cada 20 ticks**, **1 Hz = cada 100 ticks**. (Las frecuencias altas, como 50 Hz, son solo para el datalogger.)
+
+El parámetro **`TELEMPROFILE`** (`GRIFO_TELEMETRY_PROFILE`: 0 = MÍNIMO, 1 = NORMAL, 2 = AJUSTE_MESA) elige la tabla de la sección 6. Se cambia con PARAM_SET (con eco, como todo parámetro). Para cambiar un mensaje suelto entre 5 Hz y 1 Hz: `MAV_CMD_SET_MESSAGE_INTERVAL` (estándar; intervalo de 200000 µs o 1000000 µs).
+
+GRIFO ajusta los timeouts de System Health al perfil: en MÍNIMO, `GRIFO_SENSOR_HEALTH` va a 1 Hz, así que los timeouts deben ser ≥ 2 s.
+
+### 4.10 Sintonización: bypass del guiado (pestaña Sintonización)
+
+Para afinar los controladores se salta el guiado: GRIFO manda **directamente la consigna** (velocidad o ángulo) al lazo que se prueba. En el UGV hay dos bloques:
+
+| Bloque | Controlador | Lazos (`GRIFO_TUNING_LOOP`) | Consigna | Salida del PID |
+|---|---|---|---|---|
+| **Control propulsivo** | PID de velocidad de cada motor (`PIDL*`, `PIDR*`) | `UGV_WHEEL_LEFT`, `UGV_WHEEL_RIGHT`, `UGV_SPEED` (las dos) | m/s de la rueda | % de PWM |
+| **Control de dirección** | PID de dirección (`DIR*`) | `UGV_STEERING` | según `DIRVARIABLE`: rumbo (°, relativo al de inicio), guiñada (°/s) o ángulo de ruedas (°) | grados de rueda (servo) |
+
+```
+GRIFO                                              Vehículo (Zynq)
+  │── PARAM_SET de ganancias (con eco, 4.1) ───────────▶│  solo si las ganancias están UNLOCKED
+  │── COMMAND_LONG DO_SET_MODE  TUNING ────────────────▶│  rechaza si LOCKED o si la radio tiene el control
+  │◀──────────────────────────── COMMAND_ACK + HEARTBEAT custom_mode = 4
+  │── GRIFO_TUNING_SETPOINT id=12 seq=0 loop ref ──────▶│  aplica la consigna y la RETIENE
+  │◀──────── GRIFO_TUNING_STATUS id=12 seq=0 ref med u ──│  a la tasa de telemetría (eco de seq)
+  │── GRIFO_TUNING_SETPOINT id=12 seq=1 … (5 Hz o 1 Hz)▶│  log de la SD: todo a 100 Hz con test_id
+  │   …                                                  │
+  │── GRIFO_TUNING_SETPOINT loop = 255 (fin) ──────────▶│  fin del bypass (también la PARADA)
+  │── COMMAND_LONG DO_SET_MODE  HOLD ──────────────────▶│
+```
+
+- **La señal de prueba la genera GRIFO** (escalón, rampa, seno, cuadrada o manual) y sale a la **misma tasa que la telemetría** (5 Hz o 1 Hz). La Zynq **retiene** cada consigna hasta la siguiente (retenedor de orden cero). Un escalón llega limpio; un seno llega "en escalera": para senos usar periodos ≥ 10 veces el periodo del enlace (≥ 2 s a 5 Hz).
+- **Watchdog:** si no llega una consigna nueva en **3 periodos** (0.6 s a 5 Hz, 3 s a 1 Hz), el vehículo para (`STOPPED_WATCHDOG`) y queda en HOLD.
+- **Límites:** el vehículo recorta la consigna a `VELMAX` (ruedas), `ANGULOMAX`/`DIROMAX` (dirección) y a los límites del quad, y responde en `GRIFO_TUNING_STATUS.reference` con lo que aplicó.
+- **Pruebas de rumbo o guiñada:** necesitan que el UGV avance: `aux` = velocidad de avance; los PID de los motores la mantienen durante la prueba. Con las ruedas en el aire solo tiene sentido `DIRVARIABLE = 2` (ángulo de ruedas).
+- **`test_id`:** cada prueba de GRIFO tiene un número único (también en el CSV que exporta GRIFO). La Zynq lo escribe en el **log de la SD** junto con el tick: así cada gráfica de GRIFO se encuentra después en el log para el **ajuste fino** (MATLAB), con la respuesta completa a 100 Hz.
+- **Métricas en GRIFO** (sobrepaso, subida 10–90 %, establecimiento ±2 %, error permanente; RMS en señales que no son escalón): con el vehículo real salen de `GRIFO_TUNING_STATUS` a 5 Hz y son **aproximadas**. El tiempo del escalón se cuenta desde que la Zynq **aplica** la consigna (`seq` del eco), no desde que GRIFO la envía.
+
+- **Rumbo del UGV = fusión IMU + GPS** (en la Zynq, a 100 Hz). Con `DIRVARIABLE = 0`, la variable medida es el rumbo **fusionado**:
+  - **corto plazo, giróscopo** de la BNO085: integra la velocidad de guiñada en cada tick (rápido y suave, pero se desvía);
+  - **largo plazo, rumbo de avance del GPS** (M9N, o ZED-F9P con RTK): corrige el rumbo y el sesgo del giróscopo solo cuando la velocidad supera un umbral (~0.3–0.5 m/s); parado no hay rumbo del GPS y se sigue con el giróscopo (o el magnetómetro como respaldo, con `DECLINACION`, porque el GPS da norte verdadero);
+  - por eso **el lazo de rumbo se sintoniza en el suelo, avanzando** (`aux`), nunca en el banco;
+  - el estimador forma parte de la planta: un salto cuando llega una corrección del GPS el PID lo ve como una perturbación. El **log de la SD** debe guardar, a 100 Hz y con el `test_id`: rumbo fusionado, rumbo de avance del GPS crudo (y su velocidad), velocidad de guiñada del giróscopo y sesgo estimado. Así en MATLAB se separa lo que es del controlador y lo que es del estimador;
+  - si el rumbo oscila o va lento: control en **cascada** (rumbo → consigna de guiñada → PID interno con el giróscopo, `DIRVARIABLE = 1`), sintonizando primero el lazo interno.
+
+**PID de referencia** (el que simula GRIFO; conviene que el de la Zynq/Simulink tenga la misma forma para que las ganancias signifiquen lo mismo): paralelo, discreto a 100 Hz, `u = Kp·e + Ki·∫e dt + Kd·d(−y)/dt`, derivada **sobre la medida** con filtro de 1.er orden (N = 20 rad/s), integral limitada a ±`IMAX` (anti-windup) y salida limitada a ±`OMAX`.
+
+## 5. Reglas que debe cumplir el vehículo (seguridad)
+
+GRIFO **avisa**; el vehículo **decide**. Lo crítico no puede depender de la GCS:
+
+1. **Failsafe de enlace:** sin HEARTBEAT de la GCS durante `FSDATALINK` (UGV) / `FSUAV` (quad) → HOLD (UGV) o la acción `ACCIONFS` (quad).
+2. **Failsafe de radio:** sin tramas PWM válidas, **o con el canal de failsafe en su valor F/S** (ver 4.5), durante `FSRC` → detener.
+3. **Manual por hardware:** la conmutación a la radio Futaba la decide la **PL**, independiente del software del PS.
+4. **Parámetros:** rechazar `PARAM_SET` desconocido o fuera de rango (tabla de la sección 7) y responder con el valor que quedó.
+5. **Ganancias:** con estado LOCKED, rechazar cambios de ganancias. `UNLOCK` solo con el vehículo desarmado.
+6. **AUTO** solo si: ganancias LOCKED, misión cargada, GPS con fix 3D y todos los sensores de `present` vivos.
+7. **Armar** prohibido con `CRC_MISMATCH` (memoria corrupta o cambio no autorizado).
+8. Guardar parámetros, misión y estado del bloqueo en memoria no volátil (QSPI flash o SD) con su CRC.
+9. **TUNING** solo con las ganancias UNLOCKED y nunca desde AUTO con la misión en curso. En TUNING: watchdog de 3 periodos sin `GRIFO_TUNING_SETPOINT` → HOLD; consignas recortadas a los límites; la radio Futaba (PL) puede tomar el control en cualquier momento (`STOPPED_RC`).
+
+## 6. Presupuesto de ancho de banda
+
+Bytes = tamaño máximo en el enlace (payload completo + 12 de cabecera/CRC de MAVLink 2). Con el truncado de ceros, el real es igual o menor.
+
+**UGV** (bajada, vehículo → GCS)
+
+| Mensaje | Bytes | MÍNIMO (Hz) | B/s | NORMAL (Hz) | B/s | AJUSTE EN MESA (Hz) | B/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| HEARTBEAT | 21 | 1 | 21 | 1 | 21 | 1 | 21 |
+| SYS_STATUS | 55 | 1 | 55 | 1 | 55 | 1 | 55 |
+| GPS_RAW_INT | 64 | 1 | 64 | 1 | 64 | 1 | 64 |
+| GPS2_RAW | 69 | 1 | 69 | 1 | 69 | 1 | 69 |
+| GRIFO_GNSS_SELECT | 21 | 1 | 21 | 1 | 21 | 1 | 21 |
+| GLOBAL_POSITION_INT | 40 | 1 | 40 | 5 | 200 | 5 | 200 |
+| ATTITUDE | 40 | — | — | 5 | 200 | 5 | 200 |
+| VFR_HUD | 32 | — | — | 1 | 32 | 1 | 32 |
+| NAV_CONTROLLER_OUTPUT | 38 | — | — | 1 | 38 | 1 | 38 |
+| MISSION_CURRENT | 30 | 1 | 30 | 1 | 30 | 1 | 30 |
+| SERVO_OUTPUT_RAW | 49 | — | — | 1 | 49 | 5 | 245 |
+| UGV_CONTROL_STATUS | 58 | — | — | 5 | 290 | 5 | 290 |
+| GRIFO_SENSOR_HEALTH | 49 | 1 | 49 | 5 | 245 | 5 | 245 |
+| GRIFO_TIME_SYNC | 32 | 1 | 32 | 1 | 32 | 1 | 32 |
+| GRIFO_LINK_STATS | 31 | 1 | 31 | 1 | 31 | 1 | 31 |
+| GRIFO_GAIN_LOCK_STATUS | 41 | 1 | 41 | 1 | 41 | 1 | 41 |
+| TIMESYNC (respuesta) | 30 | 0.2 | 6 | 0.2 | 6 | 0.2 | 6 |
+| **Total** | | | **459** | | **1 424** | | **1 620** |
+| **% de la UART a 115200 (11 520 B/s)** | | | **4.0 %** | | **12.4 %** | | **14.1 %** |
+
+**Durante una prueba de sintonización** (modo TUNING) se suma `GRIFO_TUNING_STATUS` 46 B × 5 Hz = **+230 B/s** de bajada (+2 %) y `GRIFO_TUNING_SETPOINT` 27 B × 5 Hz = **135 B/s** de subida. A 1 Hz: +46 B/s y 27 B/s.
+
+**Quadcopter** (bajada, vehículo → GCS)
+
+| Mensaje | Bytes | MÍNIMO (Hz) | B/s | NORMAL (Hz) | B/s | AJUSTE EN MESA (Hz) | B/s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| HEARTBEAT | 21 | 1 | 21 | 1 | 21 | 1 | 21 |
+| SYS_STATUS | 55 | 1 | 55 | 1 | 55 | 1 | 55 |
+| GPS_RAW_INT | 64 | 1 | 64 | 1 | 64 | 1 | 64 |
+| GPS2_RAW | 69 | 1 | 69 | 1 | 69 | 1 | 69 |
+| GRIFO_GNSS_SELECT | 21 | 1 | 21 | 1 | 21 | 1 | 21 |
+| GLOBAL_POSITION_INT | 40 | 1 | 40 | 5 | 200 | 5 | 200 |
+| ATTITUDE | 40 | 1 | 40 | 5 | 200 | 5 | 200 |
+| VFR_HUD | 32 | — | — | 1 | 32 | 1 | 32 |
+| NAV_CONTROLLER_OUTPUT | 38 | — | — | 1 | 38 | 1 | 38 |
+| MISSION_CURRENT | 30 | 1 | 30 | 1 | 30 | 1 | 30 |
+| SERVO_OUTPUT_RAW | 49 | — | — | 1 | 49 | 5 | 245 |
+| UAV_ATTITUDE_CONTROL_STATUS | 72 | — | — | 5 | 360 | 5 | 360 |
+| GRIFO_SENSOR_HEALTH | 49 | 1 | 49 | 5 | 245 | 5 | 245 |
+| GRIFO_TIME_SYNC | 32 | 1 | 32 | 1 | 32 | 1 | 32 |
+| GRIFO_LINK_STATS | 31 | 1 | 31 | 1 | 31 | 1 | 31 |
+| GRIFO_GAIN_LOCK_STATUS | 41 | 1 | 41 | 1 | 41 | 1 | 41 |
+| TIMESYNC (respuesta) | 30 | 0.2 | 6 | 0.2 | 6 | 0.2 | 6 |
+| **Total** | | | **499** | | **1 494** | | **1 690** |
+| **% de la UART a 115200 (11 520 B/s)** | | | **4.3 %** | | **13.0 %** | | **14.7 %** |
+
+Todas las frecuencias son 5 Hz o 1 Hz (contadores de 20 o 100 ticks). TIMESYNC no es periódico: es la respuesta a la petición de GRIFO cada 5 s. Los mensajes GPS2_RAW y GRIFO_GNSS_SELECT solo se envían si el ZED-F9P está instalado (sin él: −90 B/s). Los datos a 50 Hz para afinar controladores van al datalogger, no al XBee.
+
+**Opcional con SLAM (UGV, se suma a NORMAL):** LOCAL_POSITION_NED 40 B × 1 Hz + OBSTACLE_DISTANCE 179 B × 1 Hz = +219 B/s (+1.9 %).
+
+**Subida (GRIFO → vehículo):** HEARTBEAT 21 B/s + TIMESYNC ~6 B/s en reposo. Con base RTK (futuro): + ≈ 0.7–1.2 kB/s de `GPS_RTCM_DATA` (6–10 % de la UART), **en la dirección contraria a la telemetría**, así que no le quita espacio a la bajada en la UART, aunque sí comparte el aire del XBee (es half-duplex). Ráfagas: misión de 20 WP ≈ 2.8 kB (ida + relectura); todos los parámetros del UGV ≈ 1.3 kB de ida + 1.4 kB de eco.
+
+**Ojo:** el porcentaje es de la UART (115200). El caudal **real** del XBee por radio puede ser bastante menor (depende de `BR`, `RO`, distancia y reintentos). Regla práctica: mantener el perfil de operación por debajo del **50 % del caudal medido** del XBee. Ese número sale de la prueba de líneas numeradas.
+
+## 7. Parámetros
+
+El `param_id` es el nombre de la casilla en la pestaña de plataforma sin el prefijo (`spn`, `chk`, `cmb`), en mayúsculas y con 16 caracteres como máximo. Una casilla nueva en la interfaz genera su parámetro sola. Las casillas de ayuda de la interfaz ("PID derecho igual al izquierdo", "Pitch igual a Roll") **no** son parámetros. Todos viajan como `MAV_PARAM_TYPE_REAL32`; booleanos = 0/1 y listas = índice.
+
+Además, en los dos vehículos: `TELEMPROFILE` (Comunicaciones), entero 0..2, defecto 1.
+
+### UGV
+
+| param_id | Bloque | Descripción | Unidad | Rango | Defecto |
+|---|---|---|---|---|---:|
+| `ALTO` | Plataforma | Alto total | mm | 50..2000 | 160 |
+| `ANCHO` | Plataforma | Ancho total | mm | 50..2000 | 285 |
+| `LARGO` | Plataforma | Largo total | mm | 50..2000 | 450 |
+| `BATALLA` | Plataforma | Batalla (entre ejes) | m | 0.05..3 | 0.34 |
+| `ENCODERCPR` | Plataforma | Encoder (CPR) | pulsos/vuelta | 1..100000 | 2048 |
+| `RADIORUEDA` | Plataforma | Radio de rueda | m | 0.01..1 | 0.055 |
+| `REDUCCION` | Plataforma | Reducción del motor | : 1 | 1..1000 | 30 |
+| `VIA` | Plataforma | Ancho de vía trasero | m | 0.05..3 | 0.233 |
+| `ANGULOMAX` | Plataforma | Ángulo máximo | ° | 1..60 | 30 |
+| `BIAS` | Plataforma | Bias / trim | ° | -15..15 | 0 |
+| `INVERTIRSERVO` | Plataforma | Invertir sentido del servo | booleano | 0..1 | 0 |
+| `PWMCENTRO` | Plataforma | PWM centro | µs | 500..2500 | 1500 |
+| `PWMMAX` | Plataforma | PWM máximo | µs | 500..2500 | 2000 |
+| `PWMMIN` | Plataforma | PWM mínimo | µs | 500..2500 | 1000 |
+| `VELSERVO` | Plataforma | Velocidad de giro | °/s | 10..1000 | 180 |
+| `ACELMAX` | Plataforma | Aceleración máxima | m/s² | 0.1..20 | 1 |
+| `FRENADOMAX` | Plataforma | Frenado máximo | m/s² | 0.1..20 | 2 |
+| `INVERTIRMOTORDER` | Plataforma | Invertir motor derecho | booleano | 0..1 | 0 |
+| `INVERTIRMOTORIZQ` | Plataforma | Invertir motor izquierdo | booleano | 0..1 | 0 |
+| `VELMAX` | Plataforma | Velocidad máxima | m/s | 0.1..20 | 2 |
+| `PIDLIMAX` | Ganancias | PID motor izquierdo · límite integral | % | 0..100 | 50 |
+| `PIDLKD` | Ganancias | PID motor izquierdo · Kd | %·s/m | 0..100 | 0 |
+| `PIDLKI` | Ganancias | PID motor izquierdo · Ki | %/m | 0..5000 | 300 |
+| `PIDLKP` | Ganancias | PID motor izquierdo · Kp | %/(m/s) | 0..1000 | 60 |
+| `PIDLOMAX` | Ganancias | PID motor izquierdo · límite de salida | % | 0..100 | 100 |
+| `PIDRIMAX` | Ganancias | PID motor derecho · límite integral | % | 0..100 | 50 |
+| `PIDRKD` | Ganancias | PID motor derecho · Kd | %·s/m | 0..100 | 0 |
+| `PIDRKI` | Ganancias | PID motor derecho · Ki | %/m | 0..5000 | 300 |
+| `PIDRKP` | Ganancias | PID motor derecho · Kp | %/(m/s) | 0..1000 | 60 |
+| `PIDROMAX` | Ganancias | PID motor derecho · límite de salida | % | 0..100 | 100 |
+| `DIRIMAX` | Ganancias | PID de dirección · límite integral | ° de rueda | 0..60 | 10 |
+| `DIRKD` | Ganancias | PID de dirección · Kd (sobre la medida) | ° de rueda por unidad/s | 0..10 | 0.1 |
+| `DIRKI` | Ganancias | PID de dirección · Ki | ° de rueda por unidad·s | 0..50 | 0.2 |
+| `DIRKP` | Ganancias | PID de dirección · Kp | ° de rueda por unidad de error | 0..50 | 1.5 |
+| `DIROMAX` | Ganancias | PID de dirección · ángulo de rueda máximo que puede pedir | ° | 1..60 | 30 |
+| `DIRVARIABLE` | Ganancias | Variable del PID de dirección | índice: 0=rumbo ψ fusionado IMU + GPS (°) / 1=guiñada r, giróscopo (°/s) / 2=ángulo de ruedas δ (°) | 0..2 | 0 |
+| `DECLINACION` | Límites y failsafe | Declinación magnética | ° | -30..30 | -7.5 |
+| `LOOKAHEAD` | Límites y failsafe | Distancia de anticipación | m | 0.2..50 | 2 |
+| `RADIOWP` | Límites y failsafe | Radio de llegada al waypoint | m | 0.2..50 | 2 |
+| `VELCRUCERO` | Límites y failsafe | Velocidad de crucero | m/s | 0.1..20 | 1 |
+| `FSDATALINK` | Límites y failsafe | Sin datalink → detener tras | s | 0.5..30 | 2 |
+| `FSRC` | Límites y failsafe | Sin radio Futaba → detener tras | s | 0.2..30 | 1 |
+| `VOLTMIN` | Límites y failsafe | Voltaje mínimo de batería | V | 3..60 | 10.5 |
+
+### Quadcopter
+
+| param_id | Bloque | Descripción | Unidad | Rango | Defecto |
+|---|---|---|---|---|---:|
+| `CONFIGUAV` | Plataforma | Configuración | índice: 0=Quad X / 1=Quad + | 0..1 | 0 |
+| `DISTMOTORES` | Plataforma | Distancia entre motores (diagonal) | mm | 100..2000 | 450 |
+| `MASAUAV` | Plataforma | Masa al despegue | kg | 0.1..30 | 1.2 |
+| `EMPUJEMAX` | Plataforma | Empuje máximo por motor | g | 50..10000 | 1000 |
+| `HELICE` | Plataforma | Diámetro de hélice | in | 3..30 | 10 |
+| `KV` | Plataforma | Constante del motor | KV | 100..5000 | 920 |
+| `ANGULOPITCHKP` | Ganancias | Ángulo pitch · Kp |  | 0..20 | 4.5 |
+| `ANGULOROLLKP` | Ganancias | Ángulo roll · Kp |  | 0..20 | 4.5 |
+| `ANGULOYAWKP` | Ganancias | Ángulo yaw · Kp |  | 0..20 | 4 |
+| `RATEPITCHKD` | Ganancias | Rate pitch · Kd |  | 0..10 | 0.004 |
+| `RATEPITCHKI` | Ganancias | Rate pitch · Ki |  | 0..10 | 0.1 |
+| `RATEPITCHKP` | Ganancias | Rate pitch · Kp |  | 0..10 | 0.15 |
+| `RATEROLLKD` | Ganancias | Rate roll · Kd |  | 0..10 | 0.004 |
+| `RATEROLLKI` | Ganancias | Rate roll · Ki |  | 0..10 | 0.1 |
+| `RATEROLLKP` | Ganancias | Rate roll · Kp |  | 0..10 | 0.15 |
+| `RATEYAWKD` | Ganancias | Rate yaw · Kd |  | 0..10 | 0 |
+| `RATEYAWKI` | Ganancias | Rate yaw · Ki |  | 0..10 | 0.02 |
+| `RATEYAWKP` | Ganancias | Rate yaw · Kp |  | 0..10 | 0.2 |
+| `ALTMAX` | Límites y failsafe | Altura máxima | m | 5..500 | 120 |
+| `INCLINACIONMAX` | Límites y failsafe | Inclinación máxima | ° | 5..60 | 30 |
+| `VELASCENSO` | Límites y failsafe | Velocidad de ascenso | m/s | 0.5..10 | 3 |
+| `VELDESCENSO` | Límites y failsafe | Velocidad de descenso | m/s | 0.3..10 | 1.5 |
+| `ACCIONFS` | Límites y failsafe | Acción | índice: 0=Volver a casa (RTL) / 1=Aterrizar / 2=Mantener posición | 0..2 | 0 |
+| `FSUAV` | Límites y failsafe | Sin datalink → acción tras | s | 0.5..30 | 2 |
+| `VOLTMINUAV` | Límites y failsafe | Voltaje mínimo de batería | V | 3..60 | 14 |
+
+## 8. Uso de la librería en la Zynq (C, bare-metal)
+
+Copiar la carpeta `c/` al proyecto de Vitis/SDK e incluir `grifo/mavlink.h` (son solo cabeceras: no hay que compilar nada aparte).
+
+```c
+#include "grifo/mavlink.h"
+#define MI_SYSID 1                       /* UGV */
+
+static mavlink_message_t rx;
+static mavlink_status_t  rx_estado;
+
+/* Llamar por CADA byte que llega de la UART del XBee (desde la interrupción o un buffer circular) */
+void datalink_byte(uint8_t c) {
+    if (mavlink_parse_char(MAVLINK_COMM_0, c, &rx, &rx_estado)) {
+        switch (rx.msgid) {
+        case MAVLINK_MSG_ID_PARAM_SET: {
+            mavlink_param_set_t p;
+            mavlink_msg_param_set_decode(&rx, &p);
+            int i = buscar_parametro(p.param_id);             /* tu tabla de parámetros */
+            if (i >= 0 && parametro_permitido(i, p.param_value))
+                param_valor[i] = p.param_value;
+            if (i >= 0) enviar_param_value(i);                /* eco: SIEMPRE lo que quedó */
+            break;
+        }
+        case MAVLINK_MSG_ID_HEARTBEAT:
+            ultimo_heartbeat_gcs_ms = ms_desde_arranque();    /* para el failsafe de enlace */
+            break;
+        /* … MISSION_*, COMMAND_LONG, GRIFO_GAIN_LOCK … */
+        }
+    }
+}
+
+/* Enviar System Health (llamar a 5 Hz: cada 20 ticks del contador de 100 Hz) */
+void enviar_salud(void) {
+    mavlink_message_t m;
+    uint8_t buf[MAVLINK_MAX_PACKET_LEN];
+    mavlink_msg_grifo_sensor_health_pack(MI_SYSID, 1, &m, ms_desde_arranque(),
+                                         frames_ok, frames_err, 0x0F /* GPS, IMU, RC, RPi */);
+    uart_datalink_escribir(buf, mavlink_msg_to_send_buffer(buf, &m));
+}
+```
+
+Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de la librería (inofensivos).
+
+**Verificado:** mensajes empaquetados en C se decodifican en Python y al revés, con bytes idénticos en los dos lenguajes; la librería compila en C99 y en C++17 (Qt).
+
+## 9. Decisiones abiertas
+
+- Radio Futaba en PWM: programar el failsafe (F/S) de un canal fuera del rango normal y decidir qué canal usa la PL para detectar "radio perdida".
+- Base RTK ZED-F9P: medir si el XBee aguanta telemetría + RTCM a la vez.
+- Separación entre las antenas del M9N y del ZED-F9P en cada vehículo (para corregir la diferencia entre receptores).
+- Medir el caudal real del XBee y ajustar las frecuencias de la sección 6.
+- Confirmar el bus del barómetro del quad y su frecuencia.
+- Definir los modos propios del quad (despegue, aterrizaje) cuando se desarrolle su autopiloto.
+- Decidir si la RPi4 hablará MAVLink (compid 191) o un protocolo propio hacia la Zynq.
+- Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
+- Fusión del rumbo del UGV (IMU + GPS): tipo de filtro (complementario o EKF), umbral de velocidad para usar el rumbo del GPS, constante de corrección y si se usa el magnetómetro parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.

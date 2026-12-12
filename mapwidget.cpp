@@ -5,8 +5,19 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPainter>
+#include <QPainterPath>
 #include <QWheelEvent>
+#include <QtMath>   // garantiza M_PI también en Windows (MSVC)
 #include <cmath>
+#if QT_CONFIG(ssl)
+#include <QSslError>
+#include <algorithm>
+#endif
+
+namespace {
+constexpr int kCacheTeselasKB = 128 * 1024;   // ≈ 500 teselas de 256 × 256 en memoria
+constexpr int kTiempoMaxRedMs = 15000;
+}
 
 MapWidget::MapWidget(QWidget *parent)
     : QWidget{parent}
@@ -14,6 +25,14 @@ MapWidget::MapWidget(QWidget *parent)
     setCursor(Qt::OpenHandCursor);   // manita abierta: "puedes arrastrarme"
     setMouseTracking(true);          // ⭐ NUEVO: recibir mouseMoveEvent aunque no haya botón pulsado
     m_red = new QNetworkAccessManager(this);
+    m_teselas.setMaxCost(kCacheTeselasKB);
+#if QT_CONFIG(ssl)
+    // Errores de certificado: se registran y la tesela falla. Nunca se ignoran.
+    connect(m_red, &QNetworkAccessManager::sslErrors, this, [](QNetworkReply *r, const QList<QSslError> &errores) {
+        for (const QSslError &e : errores)
+            qWarning("Mapa: error SSL en %s: %s", qPrintable(r->url().host()), qPrintable(e.errorString()));
+    });
+#endif
 }
 
 // ---------- Coordenadas ----------
@@ -45,6 +64,13 @@ QPointF MapWidget::mundoAPantalla(QPointF pixel) const
 QPointF MapWidget::pantallaAPixelMundo(QPointF pantalla) const
 {
     return pantalla + m_centro - QPointF(width() / 2.0, height() / 2.0);
+}
+
+QRectF MapWidget::limitesGeo() const
+{
+    const QPointF noroeste = pixelMundoALatLon(m_centro - QPointF(width() / 2.0, height() / 2.0));   // x = lon, y = lat
+    const QPointF sureste = pixelMundoALatLon(m_centro + QPointF(width() / 2.0, height() / 2.0));
+    return QRectF(noroeste, sureste);
 }
 
 // ---------- Navegación ----------
@@ -83,6 +109,35 @@ void MapWidget::cambiarZoom(int nuevoZoom)
 }
 
 
+void MapWidget::setHome(bool activo, double lat, double lon)
+{
+    m_hayHome = activo;
+    m_homeLat = lat;
+    m_homeLon = lon;
+    update();
+}
+
+void MapWidget::dibujarCasita(QPainter &p, QPointF c)
+{
+    // Una casita: tejado (triángulo) + cuerpo (rectángulo) + puerta, centrada en el punto
+    QPainterPath casa;
+    casa.moveTo(c + QPointF(-13, -1));
+    casa.lineTo(c + QPointF(0, -14));
+    casa.lineTo(c + QPointF(13, -1));
+    casa.lineTo(c + QPointF(9, -1));
+    casa.lineTo(c + QPointF(9, 11));
+    casa.lineTo(c + QPointF(-9, 11));
+    casa.lineTo(c + QPointF(-9, -1));
+    casa.closeSubpath();
+    p.setPen(QPen(Qt::white, 2));
+    p.setBrush(QColor(30, 140, 60));
+    p.drawPath(casa);
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::white);
+    p.drawRect(QRectF(c + QPointF(-3, 3), QSizeF(6, 8)));   // puerta
+    p.setBrush(Qt::NoBrush);
+}
+
 void MapWidget::setPuntos(const QList<PuntoMision> &puntos)
 {
     m_puntos = puntos;
@@ -115,7 +170,8 @@ void MapWidget::pedirTesela(int z, int x, int y)
     url.replace("{z}", QString::number(z));
     url.replace("{x}", QString::number(x));
     url.replace("{y}", QString::number(y));
-    QNetworkRequest peticion{QUrl(url)};
+    QNetworkRequest peticion((QUrl(url)));
+    peticion.setTransferTimeout(kTiempoMaxRedMs);   // sin respuesta en 15 s: falla, no se queda colgada
     // OpenStreetMap exige que cada aplicación se identifique
     peticion.setHeader(QNetworkRequest::UserAgentHeader, "miniGcs-GRIFO/0.1 (Qt)");
     QNetworkReply *respuesta = m_red->get(peticion);
@@ -132,7 +188,7 @@ void MapWidget::pedirTesela(int z, int x, int y)
         }
         QPixmap imagen;
         if (respuesta->error() == QNetworkReply::NoError && imagen.loadFromData(respuesta->readAll()))
-            m_teselas.insert(clave, imagen);
+            m_teselas.insert(clave, new QPixmap(imagen), (std::max)(1, imagen.width() * imagen.height() * 4 / 1024));
         else
             m_fallidas.insert(clave);
         respuesta->deleteLater();   // liberar la memoria de la respuesta
@@ -141,6 +197,110 @@ void MapWidget::pedirTesela(int z, int x, int y)
 }
 
 // ---------- Dibujo ----------
+
+void MapWidget::mostrarBotonesZoom()
+{
+    if (m_btnAcercar)
+        return;
+    auto crear = [this](const QString &texto, const QString &ayuda) {
+        auto *b = new QToolButton(this);
+        b->setText(texto);
+        b->setToolTip(ayuda);
+        b->setFixedSize(34, 34);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setStyleSheet("QToolButton { background: rgba(255,255,255,230); border: 1px solid #888; border-radius: 4px;"
+                         " font-size: 20px; font-weight: bold; color: #333; }"
+                         "QToolButton:hover { background: white; }");
+        b->show();
+        return b;
+    };
+    m_btnAcercar = crear("+", "Acercar (también con la rueda del ratón)");
+    m_btnAlejar = crear("−", "Alejar");
+    connect(m_btnAcercar, &QToolButton::clicked, this, &MapWidget::acercar);
+    connect(m_btnAlejar, &QToolButton::clicked, this, &MapWidget::alejar);
+    resizeEvent(nullptr);   // colocarlos ya
+}
+
+void MapWidget::resizeEvent(QResizeEvent *event)
+{
+    if (event)
+        QWidget::resizeEvent(event);
+    // Esquina superior derecha (arriba a la izquierda está el recuadro de zoom y centro)
+    if (m_btnAcercar) {
+        m_btnAcercar->move(width() - 44, 10);
+        m_btnAlejar->move(width() - 44, 48);
+    }
+}
+
+void MapWidget::setVehiculo(const Vehiculo &v)
+{
+    m_vehiculo = v;
+    update();
+}
+
+void MapWidget::setTramoActivo(int objetivo)
+{
+    if (objetivo == m_tramoActivo)
+        return;
+    m_tramoActivo = objetivo;
+    update();
+}
+
+void MapWidget::dibujarVehiculo(QPainter &p)
+{
+    const Vehiculo &v = m_vehiculo;
+    const QPointF centro = mundoAPantalla(latLonAPixelMundo(v.lat, v.lon));
+
+    // Escala real (metros por píxel de Web Mercator); con poco zoom, un tamaño mínimo para que se vea
+    const double metrosPorPixel = 156543.03392 * std::cos(qDegreesToRadians(v.lat)) / (1 << m_zoom);
+    const double proporcion = v.anchoM / std::max(v.largoM, 0.01);
+    const double largo = (std::max)(v.largoM / metrosPorPixel, 34.0);
+    const double ancho = largo * proporcion;
+
+    const QColor cuerpo = v.viejo ? QColor(150, 150, 150) : QColor(11, 110, 153);
+    p.save();
+    p.translate(centro);
+    p.rotate(v.rumboDeg);   // 0° = norte (arriba), sentido horario: igual que el rumbo NED
+
+    // Ruedas: traseras fijas, delanteras giradas con la dirección (Ackermann)
+    const double rLargo = largo * 0.26, rAncho = ancho * 0.22;
+    auto rueda = [&](double x, double y, double giroDeg) {
+        p.save();
+        p.translate(x, y);
+        p.rotate(giroDeg);
+        p.setPen(QPen(Qt::white, 1));
+        p.setBrush(QColor(30, 30, 30));
+        p.drawRoundedRect(QRectF(-rAncho / 2, -rLargo / 2, rAncho, rLargo), 2, 2);
+        p.restore();
+    };
+    const double xr = ancho / 2, yDel = -largo * 0.30, yTras = largo * 0.30;
+    rueda(-xr, yDel, v.direccionDeg);
+    rueda(xr, yDel, v.direccionDeg);
+    rueda(-xr, yTras, 0);
+    rueda(xr, yTras, 0);
+
+    // Chasis con contorno blanco (se ve sobre satélite y sobre calles)
+    p.setPen(QPen(Qt::white, 2));
+    p.setBrush(cuerpo);
+    p.drawRoundedRect(QRectF(-ancho * 0.38, -largo / 2, ancho * 0.76, largo), 4, 4);
+
+    // Flecha hacia el frente
+    QPolygonF flecha;
+    flecha << QPointF(0, -largo * 0.42) << QPointF(ancho * 0.24, -largo * 0.08) << QPointF(-ancho * 0.24, -largo * 0.08);
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::white);
+    p.drawPolygon(flecha);
+    p.restore();
+
+    // Posición vieja: decirlo, para no confundirla con la actual
+    if (v.viejo) {
+        const QString texto = QString("última posición hace %1 s").arg(v.edadS, 0, 'f', 0);
+        const QRectF caja(centro.x() - 80, centro.y() + largo / 2 + 6, 160, 18);
+        p.fillRect(caja, QColor(255, 255, 255, 220));
+        p.setPen(QColor(198, 40, 40));
+        p.drawText(caja, Qt::AlignCenter, texto);
+    }
+}
 
 void MapWidget::paintEvent(QPaintEvent *)
 {
@@ -163,9 +323,9 @@ void MapWidget::paintEvent(QPaintEvent *)
             const QPointF posicion = mundoAPantalla(QPointF(tx * kTesela, ty * kTesela));
             const QString clave = QString("%1/%2/%3").arg(m_zoom).arg(tx).arg(ty);
 
-            if (m_teselas.contains(clave)) {
+            if (const QPixmap *tesela = m_teselas.object(clave)) {
                 // Ya la tenemos: dibujar la imagen
-                p.drawPixmap(posicion, m_teselas.value(clave));
+                p.drawPixmap(posicion, *tesela);
             } else {
                 // Aún no: dibujar el cuadro gris y pedirla a internet
                 const QRectF r(posicion, QSizeF(kTesela, kTesela));
@@ -191,6 +351,29 @@ void MapWidget::paintEvent(QPaintEvent *)
     p.setPen(QPen(QColor(0, 160, 255), 2, Qt::DashLine));
     p.drawPolyline(ruta);
 
+    // b2) Home: tramo de despegue Home → punto 1 (punteado) y la casita
+    if (m_hayHome) {
+        const QPointF home = mundoAPantalla(latLonAPixelMundo(m_homeLat, m_homeLon));
+        if (!ruta.isEmpty()) {
+            p.setPen(QPen(QColor(30, 140, 60), 2, Qt::DotLine));
+            p.drawLine(home, ruta.first());
+        }
+        dibujarCasita(p, home);
+    }
+
+    // b3) Tramo activo (el que está recorriendo el vehículo): punteado naranja, encima de la ruta
+    if (m_tramoActivo >= 0 && m_tramoActivo < ruta.size()) {
+        const bool desdeHome = m_tramoActivo == 0;
+        if (!desdeHome || m_hayHome) {
+            const QPointF inicio = desdeHome ? mundoAPantalla(latLonAPixelMundo(m_homeLat, m_homeLon))
+                                             : ruta[m_tramoActivo - 1];
+            p.setPen(QPen(QColor(255, 255, 255, 200), 7, Qt::SolidLine, Qt::RoundCap));   // halo para que se vea sobre satélite
+            p.drawLine(inicio, ruta[m_tramoActivo]);
+            p.setPen(QPen(QColor(255, 143, 0), 4, Qt::DashLine, Qt::RoundCap));
+            p.drawLine(inicio, ruta[m_tramoActivo]);
+        }
+    }
+
     // c) Un círculo rojo numerado en cada punto
     for (int i = 0; i < ruta.size(); ++i) {
         p.setPen(QPen(Qt::white, 2));
@@ -200,11 +383,16 @@ void MapWidget::paintEvent(QPaintEvent *)
     }
     p.setBrush(Qt::NoBrush);   // dejar el pincel sin relleno para lo que viene después
 
+
     // 3) Cruz en el centro
     const QPointF c(width() / 2.0, height() / 2.0);
     p.setPen(QPen(Qt::red, 2));
     p.drawLine(c - QPointF(10, 0), c + QPointF(10, 0));
     p.drawLine(c - QPointF(0, 10), c + QPointF(0, 10));
+
+    // 3b) El vehículo, encima de todo (también de la cruz del centro)
+    if (m_vehiculo.visible)
+        dibujarVehiculo(p);
 
     // 4) Coordenadas del centro
     const QPointF geo = pixelMundoALatLon(m_centro);   // x = lon, y = lat
@@ -228,6 +416,8 @@ void MapWidget::paintEvent(QPaintEvent *)
 
 void MapWidget::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::RightButton)
+        m_inicioClicDerecho = event->position().toPoint();
     if (event->button() == Qt::LeftButton) {
         m_arrastrando = true;
         m_ultimoMouse = event->position().toPoint();
@@ -256,6 +446,12 @@ void MapWidget::mouseMoveEvent(QMouseEvent *event)
 // ⭐ CAMBIADA: ahora distingue clic de arrastre
 void MapWidget::mouseReleaseEvent(QMouseEvent *event)
 {
+    // Clic derecho (sin arrastrar) = poner Home
+    if (event->button() == Qt::RightButton
+        && (event->position().toPoint() - m_inicioClicDerecho).manhattanLength() < 5) {
+        const QPointF geo = pixelMundoALatLon(pantallaAPixelMundo(event->position()));
+        emit homeSeleccionado(geo.y(), geo.x());
+    }
     if (event->button() == Qt::LeftButton) {
         m_arrastrando = false;
         setCursor(Qt::OpenHandCursor);

@@ -1,74 +1,81 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(miniGcs VERSION 0.1 LANGUAGES CXX)
+project(miniGcs VERSION 0.12.0 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTORCC ON)
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
+# Opcional: si está instalado, la pestaña Comunicaciones lista los puertos serie
+find_package(Qt6 QUIET COMPONENTS SerialPort)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets Network)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets Network)
-
-set(PROJECT_SOURCES
-        main.cpp
-        mainwindow.cpp
-        mainwindow.h
-        mainwindow.ui
-        mapwidget.cpp
-        mapwidget.h
-        fuentesmapa.h
-        puntomision.h
+qt_add_executable(miniGcs
+    MANUAL_FINALIZATION
+    main.cpp
+    mainwindow.h mainwindow.cpp mainwindow.ui
+    mapwidget.h mapwidget.cpp
+    fuentesmapa.h
+    puntomision.h
+    modeloelevacion.h modeloelevacion.cpp
+    figuraugvwidget.h figuraugvwidget.cpp
+    comunicacioneswidget.h comunicacioneswidget.cpp
+    pruebaxbee.h pruebaxbee.cpp
+    estilocompacto.h
+    plataformawidget.h plataformawidget.cpp plataformawidget.ui
+    plataformauavwidget.h plataformauavwidget.cpp plataformauavwidget.ui
+    operacionwidget.h operacionwidget.cpp operacionwidget.ui
+    camarawidget.h camarawidget.cpp camarawidget.ui
+    logindialog.h logindialog.cpp
+    muestracontrol.h
+    scopewidget.h scopewidget.cpp
+    graficaswidget.h graficaswidget.cpp graficaswidget.ui
+    mapaslamwidget.h mapaslamwidget.cpp
+    slamwidget.h slamwidget.cpp slamwidget.ui
+    saludsistema.h saludsistema.cpp
+    checklistmision.h checklistmision.cpp
+    sintonizacionganancias.h sintonizacionganancias.cpp
+    semaforowidget.h semaforowidget.cpp
+    saludsistemawidget.h saludsistemawidget.cpp
+    checklistwidget.h checklistwidget.cpp
+    telemetriavehiculo.h
+    simuladorugv.h simuladorugv.cpp
+    simuladorsintonizacion.h simuladorsintonizacion.cpp
+    graficarespuesta.h graficarespuesta.cpp
+    sintonizacionwidget.h sintonizacionwidget.cpp
 )
 
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(miniGcs
-        MANUAL_FINALIZATION
-        ${PROJECT_SOURCES}
-        mapwidget.h
-        mapwidget.cpp
-        fuentesmapa.h
-        puntomision.h
-        plataformawidget.h
-        plataformawidget.cpp
-        plataformawidget.ui
-    )
-# Define target properties for Android with Qt 6 as:
-#    set_property(TARGET miniGcs APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
-#                 ${CMAKE_CURRENT_SOURCE_DIR}/android)
-# For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
+# Imágenes incluidas dentro del programa (sistema de recursos de Qt)
+qt_add_resources(miniGcs "imagenes"
+    PREFIX "/"
+    FILES
+        imagenes/presentacion.png
+        imagenes/ugv_plano.png
+        imagenes/ugv_geometria.png
+)
+
+target_link_libraries(miniGcs PRIVATE Qt6::Widgets Qt6::Network)
+
+# Windows con MSVC: los archivos del proyecto están en UTF-8 (tildes, °, →, ●...).
+# Sin /utf-8, MSVC los lee como Windows-1252 y los textos salen mal ("MisiÃ³n").
+# MinGW, GCC y Clang ya usan UTF-8 por defecto.
+if(MSVC)
+    target_compile_options(miniGcs PRIVATE /utf-8)
+endif()
+
+if(TARGET Qt6::SerialPort)
+    target_link_libraries(miniGcs PRIVATE Qt6::SerialPort)
+    target_compile_definitions(miniGcs PRIVATE GRIFO_SERIAL)
+    message(STATUS "GRIFO: Qt Serial Port encontrado, se listarán los puertos serie")
 else()
-    if(ANDROID)
-        add_library(miniGcs SHARED
-            ${PROJECT_SOURCES}
-        )
-# Define properties for Android with Qt 5 after find_package() calls as:
-#    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
-    else()
-        add_executable(miniGcs
-            ${PROJECT_SOURCES}
-        )
-    endif()
+    message(STATUS "GRIFO: Qt Serial Port no instalado, la lista de puertos quedará vacía")
 endif()
 
-target_link_libraries(miniGcs PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
-
-target_link_libraries(miniGcs PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Network)
-
-# Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
-# If you are developing for iOS or macOS you should consider setting an
-# explicit, fixed bundle identifier manually though.
-if(${QT_VERSION} VERSION_LESS 6.1.0)
-  set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.miniGcs)
-endif()
 set_target_properties(miniGcs PROPERTIES
-    ${BUNDLE_ID_OPTION}
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE TRUE
@@ -82,6 +89,4 @@ install(TARGETS miniGcs
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(miniGcs)
-endif()
+qt_finalize_executable(miniGcs)
