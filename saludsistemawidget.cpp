@@ -260,7 +260,8 @@ void SaludSistemaWidget::construirSensores()
 
     for (int s = 0; s < m_salud->numSensores(); ++s) {
         const auto &info = m_salud->info(s);
-        const bool esNavegacion = info.clave == "gps" || info.clave == "gps2" || info.clave == "imu" || info.clave == "baro";
+        const bool esNavegacion = info.clave == "gps" || info.clave == "gps2" || info.clave == "imu" || info.clave == "baro"
+                                  || info.clave == "encr" || info.clave == "encl";
         QGridLayout *rejilla = esNavegacion ? navegacion : resto;
         const int fila = esNavegacion ? filaNav++ : filaResto++;
 
@@ -373,22 +374,22 @@ void SaludSistemaWidget::pasoSimulador()
     if (m_chkCortarEnlace->isChecked())
         return;   // con el enlace cortado no llega nada a la GCS
 
-    // ¿Qué sensores "tiene" el vehículo simulado? (campo present: bit i = sensor i+1)
+    // ¿Qué sensores "tiene" el vehículo simulado? (campo present: bit n = sensor n; el 0 es el XBee)
     int indiceGps1 = -1, indiceGps2 = -1;
-    int presentes = 0;
+    int presentes = 1;
     const bool f9pInstalado = m_cmbFix2Sim->currentIndex() > 0;
     for (int s = 1; s < m_salud->numSensores(); ++s) {
         const QString clave = m_salud->info(s).clave;
         if (clave == "gps") indiceGps1 = s;
         if (clave == "gps2") indiceGps2 = s;
         if (clave != "gps2" || f9pInstalado)
-            presentes |= 1 << (s - 1);
+            presentes |= 1 << s;
     }
 
     // Cada 0,5 s: los sensores instalados que no fallan suben su contador según su frecuencia
-    QVector<quint16> contadores;
+    QVector<quint16> contadores{0};   // [0] = XBee: la subida, que GRIFO no simula
     for (int s = 1; s < m_salud->numSensores(); ++s) {
-        const bool instalado = (presentes >> (s - 1)) & 1;
+        const bool instalado = (presentes >> s) & 1;
         if (instalado && !m_chkFalla[s]->isChecked())
             m_simContador[s] += m_salud->info(s).hzEsperados * kPeriodoSaludMs / 1000.0;
         contadores.append(quint16(qint64(m_simContador[s]) & 0xFFFF));

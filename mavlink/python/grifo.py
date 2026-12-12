@@ -377,34 +377,42 @@ enums["GRIFO_MODE"][5] = EnumEntry("GRIFO_MODE_ENUM_END", """""")
 # GRIFO_UGV_SENSOR
 enums["GRIFO_UGV_SENSOR"] = Enum()
 enums["GRIFO_UGV_SENSOR"].bitmask = False
-GRIFO_UGV_SENSOR_GPS = 0
-enums["GRIFO_UGV_SENSOR"][0] = EnumEntry("GRIFO_UGV_SENSOR_GPS", """GPS u-blox M9N (UART).""")
-GRIFO_UGV_SENSOR_IMU = 1
-enums["GRIFO_UGV_SENSOR"][1] = EnumEntry("GRIFO_UGV_SENSOR_IMU", """IMU BNO085 (UART-RVC).""")
-GRIFO_UGV_SENSOR_RC = 2
-enums["GRIFO_UGV_SENSOR"][2] = EnumEntry("GRIFO_UGV_SENSOR_RC", """Radio Futaba: PWM por canal medido en la PL (sin S.BUS). Trama válida = un periodo de 20 ms con todos los canales entre 900 y 2100 us.""")
-GRIFO_UGV_SENSOR_RPI = 3
-enums["GRIFO_UGV_SENSOR"][3] = EnumEntry("GRIFO_UGV_SENSOR_RPI", """RPi4 de SLAM (UART).""")
-GRIFO_UGV_SENSOR_GPS2 = 4
-enums["GRIFO_UGV_SENSOR"][4] = EnumEntry("GRIFO_UGV_SENSOR_GPS2", """GNSS RTK u-blox ZED-F9P, rover (UART). Opcional.""")
-GRIFO_UGV_SENSOR_ENUM_END = 5
-enums["GRIFO_UGV_SENSOR"][5] = EnumEntry("GRIFO_UGV_SENSOR_ENUM_END", """""")
+GRIFO_UGV_SENSOR_XBEE = 0
+enums["GRIFO_UGV_SENSOR"][0] = EnumEntry("GRIFO_UGV_SENSOR_XBEE", """Recepción de datos del XBee (paquetes MAVLink válidos de la GCS).""")
+GRIFO_UGV_SENSOR_GPS = 1
+enums["GRIFO_UGV_SENSOR"][1] = EnumEntry("GRIFO_UGV_SENSOR_GPS", """Recepción UART del GPS u-blox M9N (frases NMEA válidas).""")
+GRIFO_UGV_SENSOR_IMU = 2
+enums["GRIFO_UGV_SENSOR"][2] = EnumEntry("GRIFO_UGV_SENSOR_IMU", """Recepción UART de la IMU BNO085 (tramas válidas).""")
+GRIFO_UGV_SENSOR_RC = 3
+enums["GRIFO_UGV_SENSOR"][3] = EnumEntry("GRIFO_UGV_SENSOR_RC", """Recepción del canal de modo de la radio Futaba (PWM medido en la PL, sin failsafe).""")
+GRIFO_UGV_SENSOR_DGPS = 4
+enums["GRIFO_UGV_SENSOR"][4] = EnumEntry("GRIFO_UGV_SENSOR_DGPS", """Recepción UART del DGPS u-blox ZED-F9P (RTK). Opcional.""")
+GRIFO_UGV_SENSOR_RPI = 5
+enums["GRIFO_UGV_SENSOR"][5] = EnumEntry("GRIFO_UGV_SENSOR_RPI", """Recepción UART de la Raspberry Pi 4 (HEARTBEAT MAVLink).""")
+GRIFO_UGV_SENSOR_ENC_R = 6
+enums["GRIFO_UGV_SENSOR"][6] = EnumEntry("GRIFO_UGV_SENSOR_ENC_R", """Recepción de datos del encoder de la rueda derecha (PL).""")
+GRIFO_UGV_SENSOR_ENC_L = 7
+enums["GRIFO_UGV_SENSOR"][7] = EnumEntry("GRIFO_UGV_SENSOR_ENC_L", """Recepción de datos del encoder de la rueda izquierda (PL).""")
+GRIFO_UGV_SENSOR_ENUM_END = 8
+enums["GRIFO_UGV_SENSOR"][8] = EnumEntry("GRIFO_UGV_SENSOR_ENUM_END", """""")
 
 # GRIFO_UAV_SENSOR
 enums["GRIFO_UAV_SENSOR"] = Enum()
 enums["GRIFO_UAV_SENSOR"].bitmask = False
-GRIFO_UAV_SENSOR_GPS = 0
-enums["GRIFO_UAV_SENSOR"][0] = EnumEntry("GRIFO_UAV_SENSOR_GPS", """GPS u-blox M9N (UART).""")
-GRIFO_UAV_SENSOR_IMU = 1
-enums["GRIFO_UAV_SENSOR"][1] = EnumEntry("GRIFO_UAV_SENSOR_IMU", """IMU BNO085 (UART-RVC).""")
-GRIFO_UAV_SENSOR_BARO = 2
-enums["GRIFO_UAV_SENSOR"][2] = EnumEntry("GRIFO_UAV_SENSOR_BARO", """Barómetro (I2C).""")
+GRIFO_UAV_SENSOR_XBEE = 0
+enums["GRIFO_UAV_SENSOR"][0] = EnumEntry("GRIFO_UAV_SENSOR_XBEE", """Recepción de datos del XBee.""")
+GRIFO_UAV_SENSOR_GPS = 1
+enums["GRIFO_UAV_SENSOR"][1] = EnumEntry("GRIFO_UAV_SENSOR_GPS", """GPS u-blox M9N (UART).""")
+GRIFO_UAV_SENSOR_IMU = 2
+enums["GRIFO_UAV_SENSOR"][2] = EnumEntry("GRIFO_UAV_SENSOR_IMU", """IMU BNO085 (UART).""")
 GRIFO_UAV_SENSOR_RC = 3
-enums["GRIFO_UAV_SENSOR"][3] = EnumEntry("GRIFO_UAV_SENSOR_RC", """Radio Futaba: PWM por canal medido en la PL (sin S.BUS). Trama válida = un periodo de 20 ms con todos los canales entre 900 y 2100 us.""")
-GRIFO_UAV_SENSOR_GPS2 = 4
-enums["GRIFO_UAV_SENSOR"][4] = EnumEntry("GRIFO_UAV_SENSOR_GPS2", """GNSS RTK u-blox ZED-F9P, rover (UART). Opcional.""")
-GRIFO_UAV_SENSOR_ENUM_END = 5
-enums["GRIFO_UAV_SENSOR"][5] = EnumEntry("GRIFO_UAV_SENSOR_ENUM_END", """""")
+enums["GRIFO_UAV_SENSOR"][3] = EnumEntry("GRIFO_UAV_SENSOR_RC", """Radio Futaba (PWM por canal en la PL).""")
+GRIFO_UAV_SENSOR_DGPS = 4
+enums["GRIFO_UAV_SENSOR"][4] = EnumEntry("GRIFO_UAV_SENSOR_DGPS", """DGPS u-blox ZED-F9P (RTK). Opcional.""")
+GRIFO_UAV_SENSOR_BARO = 5
+enums["GRIFO_UAV_SENSOR"][5] = EnumEntry("GRIFO_UAV_SENSOR_BARO", """Barómetro (I2C).""")
+GRIFO_UAV_SENSOR_ENUM_END = 6
+enums["GRIFO_UAV_SENSOR"][6] = EnumEntry("GRIFO_UAV_SENSOR_ENUM_END", """""")
 
 # GRIFO_GNSS_SOURCE
 enums["GRIFO_GNSS_SOURCE"] = Enum()
@@ -511,6 +519,36 @@ GRIFO_REF_SOURCE_TUNING = 3
 enums["GRIFO_REF_SOURCE"][3] = EnumEntry("GRIFO_REF_SOURCE_TUNING", """Consignas de GRIFO (TUNING, bypass del guiado).""")
 GRIFO_REF_SOURCE_ENUM_END = 4
 enums["GRIFO_REF_SOURCE"][4] = EnumEntry("GRIFO_REF_SOURCE_ENUM_END", """""")
+
+# GRIFO_CONFIG_RESULT
+enums["GRIFO_CONFIG_RESULT"] = Enum()
+enums["GRIFO_CONFIG_RESULT"].bitmask = False
+GRIFO_CONFIG_RESULT_ACCEPTED = 0
+enums["GRIFO_CONFIG_RESULT"][0] = EnumEntry("GRIFO_CONFIG_RESULT_ACCEPTED", """Configuración aplicada y guardada: los campos son los que quedaron.""")
+GRIFO_CONFIG_RESULT_REJECTED_RANGE = 1
+enums["GRIFO_CONFIG_RESULT"][1] = EnumEntry("GRIFO_CONFIG_RESULT_REJECTED_RANGE", """Rechazada: algún valor fuera de rango (ver STATUSTEXT). Los campos son la configuración ANTERIOR.""")
+GRIFO_CONFIG_RESULT_REJECTED_STATE = 2
+enums["GRIFO_CONFIG_RESULT"][2] = EnumEntry("GRIFO_CONFIG_RESULT_REJECTED_STATE", """Rechazada: el vehículo no está en HOLD y desarmado. Los campos son la configuración ANTERIOR.""")
+GRIFO_CONFIG_RESULT_REPORT = 3
+enums["GRIFO_CONFIG_RESULT"][3] = EnumEntry("GRIFO_CONFIG_RESULT_REPORT", """Respuesta a MAV_CMD_REQUEST_MESSAGE: configuración actual, sin cambios. En GCS → vehículo, la GCS pone 3 y el valor se ignora.""")
+GRIFO_CONFIG_RESULT_ENUM_END = 4
+enums["GRIFO_CONFIG_RESULT"][4] = EnumEntry("GRIFO_CONFIG_RESULT_ENUM_END", """""")
+
+# GRIFO_UGV_CONFIG_FLAGS
+enums["GRIFO_UGV_CONFIG_FLAGS"] = Enum()
+enums["GRIFO_UGV_CONFIG_FLAGS"].bitmask = True
+GRIFO_UGV_CONFIG_INVERT_SERVO = 1
+enums["GRIFO_UGV_CONFIG_FLAGS"][1] = EnumEntry("GRIFO_UGV_CONFIG_INVERT_SERVO", """Invertir el sentido del servo (INVERTIRSERVO).""")
+GRIFO_UGV_CONFIG_INVERT_MOTOR_L = 2
+enums["GRIFO_UGV_CONFIG_FLAGS"][2] = EnumEntry("GRIFO_UGV_CONFIG_INVERT_MOTOR_L", """Invertir el motor (y encoder) izquierdo (INVERTIRMOTORIZQ).""")
+GRIFO_UGV_CONFIG_INVERT_MOTOR_R = 4
+enums["GRIFO_UGV_CONFIG_FLAGS"][4] = EnumEntry("GRIFO_UGV_CONFIG_INVERT_MOTOR_R", """Invertir el motor (y encoder) derecho (INVERTIRMOTORDER).""")
+GRIFO_UGV_CONFIG_DIFFERENTIAL = 8
+enums["GRIFO_UGV_CONFIG_FLAGS"][8] = EnumEntry("GRIFO_UGV_CONFIG_DIFFERENTIAL", """Diferencial electrónico encendido (DIFERENCIAL).""")
+GRIFO_UGV_CONFIG_MANUAL_PID = 16
+enums["GRIFO_UGV_CONFIG_FLAGS"][16] = EnumEntry("GRIFO_UGV_CONFIG_MANUAL_PID", """MANUAL a través del PID de velocidad (MANUALPID = 1).""")
+GRIFO_UGV_CONFIG_FLAGS_ENUM_END = 17
+enums["GRIFO_UGV_CONFIG_FLAGS"][17] = EnumEntry("GRIFO_UGV_CONFIG_FLAGS_ENUM_END", """""")
 
 # HL_FAILURE_FLAG
 enums["HL_FAILURE_FLAG"] = Enum()
@@ -6861,6 +6899,8 @@ MAVLINK_MSG_ID_UAV_ATTITUDE_CONTROL_STATUS = 42506
 MAVLINK_MSG_ID_GRIFO_GNSS_SELECT = 42507
 MAVLINK_MSG_ID_GRIFO_TUNING_SETPOINT = 42508
 MAVLINK_MSG_ID_GRIFO_TUNING_STATUS = 42509
+MAVLINK_MSG_ID_UGV_CONFIG_PLATFORM = 42510
+MAVLINK_MSG_ID_QUADROTOR_CONFIG_PLATFORM = 42511
 MAVLINK_MSG_ID_SYS_STATUS = 1
 MAVLINK_MSG_ID_SYSTEM_TIME = 2
 MAVLINK_MSG_ID_PING = 4
@@ -7203,30 +7243,30 @@ setattr(MAVLink_grifo_time_sync_message, "name", mavlink_msg_deprecated_name_pro
 
 class MAVLink_grifo_sensor_health_message(MAVLink_message):
     """
-    System Health: contadores de tramas recibidas por la Zynq en cada
-    bus de sensor. La GCS marca un sensor en rojo si su contador
-    frames_ok no cambia durante su timeout. 5 Hz (1 Hz en el perfil
-    MÍNIMO).
+    System Health: byte SENSOR STATUS (bit n = sensor n recibiendo
+    datos) y contadores de tramas por sensor. GRIFO también marca un
+    sensor en rojo si su contador frames_ok no cambia durante su
+    timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
     """
 
     id = MAVLINK_MSG_ID_GRIFO_SENSOR_HEALTH
     msgname = "GRIFO_SENSOR_HEALTH"
-    fieldnames = ["time_boot_ms", "frames_ok", "frames_err", "present"]
-    ordered_fieldnames = ["time_boot_ms", "frames_ok", "frames_err", "present"]
-    fieldtypes = ["uint32_t", "uint16_t", "uint16_t", "uint8_t"]
-    fielddisplays_by_name: Dict[str, str] = {"present": "bitmask"}
+    fieldnames = ["time_boot_ms", "frames_ok", "frames_err", "present", "status"]
+    ordered_fieldnames = ["time_boot_ms", "frames_ok", "frames_err", "present", "status"]
+    fieldtypes = ["uint32_t", "uint16_t", "uint16_t", "uint8_t", "uint8_t"]
+    fielddisplays_by_name: Dict[str, str] = {"present": "bitmask", "status": "bitmask"}
     fieldenums_by_name: Dict[str, str] = {}
     fieldunits_by_name: Dict[str, str] = {"time_boot_ms": "ms"}
-    native_format = bytearray(b"<IHHB")
-    orders = [0, 1, 2, 3]
-    lengths = [1, 8, 8, 1]
-    array_lengths = [0, 8, 8, 0]
-    crc_extra = 161
-    unpacker = struct.Struct("<I8H8HB")
+    native_format = bytearray(b"<IHHBB")
+    orders = [0, 1, 2, 3, 4]
+    lengths = [1, 8, 8, 1, 1]
+    array_lengths = [0, 8, 8, 0, 0]
+    crc_extra = 135
+    unpacker = struct.Struct("<I8H8HBB")
     instance_field = None
     instance_offset = -1
 
-    def __init__(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int):
+    def __init__(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int, status: int):
         MAVLink_message.__init__(self, MAVLink_grifo_sensor_health_message.id, MAVLink_grifo_sensor_health_message.msgname)
         self._fieldnames = MAVLink_grifo_sensor_health_message.fieldnames
         self._instance_field = MAVLink_grifo_sensor_health_message.instance_field
@@ -7235,9 +7275,10 @@ class MAVLink_grifo_sensor_health_message(MAVLink_message):
         self.frames_ok = frames_ok
         self.frames_err = frames_err
         self.present = present
+        self.status = status
 
     def pack(self, mav: "MAVLink", force_mavlink1: bool = False) -> bytes:
-        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.time_boot_ms, self.frames_ok[0], self.frames_ok[1], self.frames_ok[2], self.frames_ok[3], self.frames_ok[4], self.frames_ok[5], self.frames_ok[6], self.frames_ok[7], self.frames_err[0], self.frames_err[1], self.frames_err[2], self.frames_err[3], self.frames_err[4], self.frames_err[5], self.frames_err[6], self.frames_err[7], self.present), force_mavlink1=force_mavlink1)
+        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.time_boot_ms, self.frames_ok[0], self.frames_ok[1], self.frames_ok[2], self.frames_ok[3], self.frames_ok[4], self.frames_ok[5], self.frames_ok[6], self.frames_ok[7], self.frames_err[0], self.frames_err[1], self.frames_err[2], self.frames_err[3], self.frames_err[4], self.frames_err[5], self.frames_err[6], self.frames_err[7], self.present, self.status), force_mavlink1=force_mavlink1)
 
 
 # Define name on the class for backwards compatibility (it is now msgname).
@@ -7562,6 +7603,143 @@ class MAVLink_grifo_tuning_status_message(MAVLink_message):
 # Define name on the class for backwards compatibility (it is now msgname).
 # Done with setattr to hide the class variable from mypy.
 setattr(MAVLink_grifo_tuning_status_message, "name", mavlink_msg_deprecated_name_property())
+
+
+class MAVLink_ugv_config_platform_message(MAVLink_message):
+    """
+    Configuración completa de la plataforma UGV (Ackermann) en un solo
+    paquete, con eco. GCS → vehículo: aplicar (solo en HOLD y
+    desarmado; todo o nada). Vehículo → GCS: eco con lo que quedó
+    guardado y el resultado; también como respuesta a
+    MAV_CMD_REQUEST_MESSAGE (param1 = 42510). Los mismos valores
+    existen como parámetros sueltos (sección 7 del ICD).
+    """
+
+    id = MAVLINK_MSG_ID_UGV_CONFIG_PLATFORM
+    msgname = "UGV_CONFIG_PLATFORM"
+    fieldnames = ["target_system", "target_component", "result", "largo", "ancho", "alto", "radio_rueda", "batalla", "via", "encoder_cpr", "reduccion", "angulo_max", "angulo_izq", "angulo_der", "bias", "vel_servo", "pwm_min", "pwm_centro", "pwm_max", "vel_max", "acel_max", "frenado_max", "vel_crucero", "radio_wp", "lookahead", "declinacion", "fs_datalink", "fs_rc", "celdas", "capacidad", "vcelda_aviso", "vcelda_crit", "vcelda_hold", "motor_vnom", "manual_max", "flags"]
+    ordered_fieldnames = ["radio_rueda", "batalla", "via", "encoder_cpr", "reduccion", "angulo_max", "angulo_izq", "angulo_der", "bias", "vel_servo", "vel_max", "acel_max", "frenado_max", "vel_crucero", "radio_wp", "lookahead", "declinacion", "fs_datalink", "fs_rc", "vcelda_aviso", "vcelda_crit", "vcelda_hold", "motor_vnom", "largo", "ancho", "alto", "pwm_min", "pwm_centro", "pwm_max", "capacidad", "target_system", "target_component", "result", "celdas", "manual_max", "flags"]
+    fieldtypes = ["uint8_t", "uint8_t", "uint8_t", "uint16_t", "uint16_t", "uint16_t", "float", "float", "float", "uint32_t", "float", "float", "float", "float", "float", "float", "uint16_t", "uint16_t", "uint16_t", "float", "float", "float", "float", "float", "float", "float", "float", "float", "uint8_t", "uint16_t", "float", "float", "float", "float", "uint8_t", "uint8_t"]
+    fielddisplays_by_name: Dict[str, str] = {"flags": "bitmask"}
+    fieldenums_by_name: Dict[str, str] = {"result": "GRIFO_CONFIG_RESULT", "flags": "GRIFO_UGV_CONFIG_FLAGS"}
+    fieldunits_by_name: Dict[str, str] = {"largo": "mm", "ancho": "mm", "alto": "mm", "radio_rueda": "m", "batalla": "m", "via": "m", "angulo_max": "deg", "angulo_izq": "deg", "angulo_der": "deg", "bias": "deg", "vel_servo": "deg/s", "pwm_min": "us", "pwm_centro": "us", "pwm_max": "us", "vel_max": "m/s", "acel_max": "m/s/s", "frenado_max": "m/s/s", "vel_crucero": "m/s", "radio_wp": "m", "lookahead": "m", "declinacion": "deg", "fs_datalink": "s", "fs_rc": "s", "capacidad": "mAh", "vcelda_aviso": "V", "vcelda_crit": "V", "vcelda_hold": "V", "motor_vnom": "V", "manual_max": "%"}
+    native_format = bytearray(b"<fffIfffffffffffffffffffHHHHHHHBBBBBB")
+    orders = [30, 31, 32, 23, 24, 25, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 26, 27, 28, 10, 11, 12, 13, 14, 15, 16, 17, 18, 33, 29, 19, 20, 21, 22, 34, 35]
+    lengths = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    array_lengths = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    crc_extra = 133
+    unpacker = struct.Struct("<fffIfffffffffffffffffffHHHHHHHBBBBBB")
+    instance_field = None
+    instance_offset = -1
+
+    def __init__(self, target_system: int, target_component: int, result: int, largo: int, ancho: int, alto: int, radio_rueda: float, batalla: float, via: float, encoder_cpr: int, reduccion: float, angulo_max: float, angulo_izq: float, angulo_der: float, bias: float, vel_servo: float, pwm_min: int, pwm_centro: int, pwm_max: int, vel_max: float, acel_max: float, frenado_max: float, vel_crucero: float, radio_wp: float, lookahead: float, declinacion: float, fs_datalink: float, fs_rc: float, celdas: int, capacidad: int, vcelda_aviso: float, vcelda_crit: float, vcelda_hold: float, motor_vnom: float, manual_max: int, flags: int):
+        MAVLink_message.__init__(self, MAVLink_ugv_config_platform_message.id, MAVLink_ugv_config_platform_message.msgname)
+        self._fieldnames = MAVLink_ugv_config_platform_message.fieldnames
+        self._instance_field = MAVLink_ugv_config_platform_message.instance_field
+        self._instance_offset = MAVLink_ugv_config_platform_message.instance_offset
+        self.target_system = target_system
+        self.target_component = target_component
+        self.result = result
+        self.largo = largo
+        self.ancho = ancho
+        self.alto = alto
+        self.radio_rueda = radio_rueda
+        self.batalla = batalla
+        self.via = via
+        self.encoder_cpr = encoder_cpr
+        self.reduccion = reduccion
+        self.angulo_max = angulo_max
+        self.angulo_izq = angulo_izq
+        self.angulo_der = angulo_der
+        self.bias = bias
+        self.vel_servo = vel_servo
+        self.pwm_min = pwm_min
+        self.pwm_centro = pwm_centro
+        self.pwm_max = pwm_max
+        self.vel_max = vel_max
+        self.acel_max = acel_max
+        self.frenado_max = frenado_max
+        self.vel_crucero = vel_crucero
+        self.radio_wp = radio_wp
+        self.lookahead = lookahead
+        self.declinacion = declinacion
+        self.fs_datalink = fs_datalink
+        self.fs_rc = fs_rc
+        self.celdas = celdas
+        self.capacidad = capacidad
+        self.vcelda_aviso = vcelda_aviso
+        self.vcelda_crit = vcelda_crit
+        self.vcelda_hold = vcelda_hold
+        self.motor_vnom = motor_vnom
+        self.manual_max = manual_max
+        self.flags = flags
+
+    def pack(self, mav: "MAVLink", force_mavlink1: bool = False) -> bytes:
+        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.radio_rueda, self.batalla, self.via, self.encoder_cpr, self.reduccion, self.angulo_max, self.angulo_izq, self.angulo_der, self.bias, self.vel_servo, self.vel_max, self.acel_max, self.frenado_max, self.vel_crucero, self.radio_wp, self.lookahead, self.declinacion, self.fs_datalink, self.fs_rc, self.vcelda_aviso, self.vcelda_crit, self.vcelda_hold, self.motor_vnom, self.largo, self.ancho, self.alto, self.pwm_min, self.pwm_centro, self.pwm_max, self.capacidad, self.target_system, self.target_component, self.result, self.celdas, self.manual_max, self.flags), force_mavlink1=force_mavlink1)
+
+
+# Define name on the class for backwards compatibility (it is now msgname).
+# Done with setattr to hide the class variable from mypy.
+setattr(MAVLink_ugv_config_platform_message, "name", mavlink_msg_deprecated_name_property())
+
+
+class MAVLink_quadrotor_config_platform_message(MAVLink_message):
+    """
+    Configuración completa de la plataforma Quadcopter en un solo
+    paquete, con eco (igual que UGV_CONFIG_PLATFORM).
+    MAV_CMD_REQUEST_MESSAGE param1 = 42511 para leerla.
+    """
+
+    id = MAVLINK_MSG_ID_QUADROTOR_CONFIG_PLATFORM
+    msgname = "QUADROTOR_CONFIG_PLATFORM"
+    fieldnames = ["target_system", "target_component", "result", "configuracion", "masa", "dist_motores", "kv", "helice", "empuje_max", "inclinacion_max", "vel_ascenso", "vel_descenso", "alt_max", "fs_datalink", "accion_fs", "celdas", "capacidad", "vcelda_aviso", "vcelda_crit", "vcelda_hold"]
+    ordered_fieldnames = ["masa", "helice", "inclinacion_max", "vel_ascenso", "vel_descenso", "alt_max", "fs_datalink", "vcelda_aviso", "vcelda_crit", "vcelda_hold", "dist_motores", "kv", "empuje_max", "capacidad", "target_system", "target_component", "result", "configuracion", "accion_fs", "celdas"]
+    fieldtypes = ["uint8_t", "uint8_t", "uint8_t", "uint8_t", "float", "uint16_t", "uint16_t", "float", "uint16_t", "float", "float", "float", "float", "float", "uint8_t", "uint8_t", "uint16_t", "float", "float", "float"]
+    fielddisplays_by_name: Dict[str, str] = {}
+    fieldenums_by_name: Dict[str, str] = {"result": "GRIFO_CONFIG_RESULT"}
+    fieldunits_by_name: Dict[str, str] = {"masa": "kg", "dist_motores": "mm", "helice": "in", "empuje_max": "g", "inclinacion_max": "deg", "vel_ascenso": "m/s", "vel_descenso": "m/s", "alt_max": "m", "fs_datalink": "s", "capacidad": "mAh", "vcelda_aviso": "V", "vcelda_crit": "V", "vcelda_hold": "V"}
+    native_format = bytearray(b"<ffffffffffHHHHBBBBBB")
+    orders = [14, 15, 16, 17, 0, 10, 11, 1, 12, 2, 3, 4, 5, 6, 18, 19, 13, 7, 8, 9]
+    lengths = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    array_lengths = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    crc_extra = 166
+    unpacker = struct.Struct("<ffffffffffHHHHBBBBBB")
+    instance_field = None
+    instance_offset = -1
+
+    def __init__(self, target_system: int, target_component: int, result: int, configuracion: int, masa: float, dist_motores: int, kv: int, helice: float, empuje_max: int, inclinacion_max: float, vel_ascenso: float, vel_descenso: float, alt_max: float, fs_datalink: float, accion_fs: int, celdas: int, capacidad: int, vcelda_aviso: float, vcelda_crit: float, vcelda_hold: float):
+        MAVLink_message.__init__(self, MAVLink_quadrotor_config_platform_message.id, MAVLink_quadrotor_config_platform_message.msgname)
+        self._fieldnames = MAVLink_quadrotor_config_platform_message.fieldnames
+        self._instance_field = MAVLink_quadrotor_config_platform_message.instance_field
+        self._instance_offset = MAVLink_quadrotor_config_platform_message.instance_offset
+        self.target_system = target_system
+        self.target_component = target_component
+        self.result = result
+        self.configuracion = configuracion
+        self.masa = masa
+        self.dist_motores = dist_motores
+        self.kv = kv
+        self.helice = helice
+        self.empuje_max = empuje_max
+        self.inclinacion_max = inclinacion_max
+        self.vel_ascenso = vel_ascenso
+        self.vel_descenso = vel_descenso
+        self.alt_max = alt_max
+        self.fs_datalink = fs_datalink
+        self.accion_fs = accion_fs
+        self.celdas = celdas
+        self.capacidad = capacidad
+        self.vcelda_aviso = vcelda_aviso
+        self.vcelda_crit = vcelda_crit
+        self.vcelda_hold = vcelda_hold
+
+    def pack(self, mav: "MAVLink", force_mavlink1: bool = False) -> bytes:
+        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.masa, self.helice, self.inclinacion_max, self.vel_ascenso, self.vel_descenso, self.alt_max, self.fs_datalink, self.vcelda_aviso, self.vcelda_crit, self.vcelda_hold, self.dist_motores, self.kv, self.empuje_max, self.capacidad, self.target_system, self.target_component, self.result, self.configuracion, self.accion_fs, self.celdas), force_mavlink1=force_mavlink1)
+
+
+# Define name on the class for backwards compatibility (it is now msgname).
+# Done with setattr to hide the class variable from mypy.
+setattr(MAVLink_quadrotor_config_platform_message, "name", mavlink_msg_deprecated_name_property())
 
 
 class MAVLink_sys_status_message(MAVLink_message):
@@ -18922,6 +19100,8 @@ mavlink_map: Dict[int, Type[MAVLink_message]] = {
     MAVLINK_MSG_ID_GRIFO_GNSS_SELECT: MAVLink_grifo_gnss_select_message,
     MAVLINK_MSG_ID_GRIFO_TUNING_SETPOINT: MAVLink_grifo_tuning_setpoint_message,
     MAVLINK_MSG_ID_GRIFO_TUNING_STATUS: MAVLink_grifo_tuning_status_message,
+    MAVLINK_MSG_ID_UGV_CONFIG_PLATFORM: MAVLink_ugv_config_platform_message,
+    MAVLINK_MSG_ID_QUADROTOR_CONFIG_PLATFORM: MAVLink_quadrotor_config_platform_message,
     MAVLINK_MSG_ID_SYS_STATUS: MAVLink_sys_status_message,
     MAVLINK_MSG_ID_SYSTEM_TIME: MAVLink_system_time_message,
     MAVLINK_MSG_ID_PING: MAVLink_ping_message,
@@ -19643,35 +19823,37 @@ class MAVLink(object):
         """
         self.send(self.grifo_time_sync_encode(time_unix_usec, ticks_pps, subticks_pps, clk_hz), force_mavlink1=force_mavlink1)
 
-    def grifo_sensor_health_encode(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int) -> MAVLink_grifo_sensor_health_message:
+    def grifo_sensor_health_encode(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int, status: int) -> MAVLink_grifo_sensor_health_message:
         """
-        System Health: contadores de tramas recibidas por la Zynq en cada bus
-        de sensor. La GCS marca un sensor en rojo si su contador
-        frames_ok no cambia durante su timeout. 5 Hz (1 Hz en el
-        perfil MÍNIMO).
+        System Health: byte SENSOR STATUS (bit n = sensor n recibiendo datos)
+        y contadores de tramas por sensor. GRIFO también marca un
+        sensor en rojo si su contador frames_ok no cambia durante su
+        timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
-        frames_ok                 : Tramas válidas (checksum OK) por sensor. Índice = GRIFO_UGV_SENSOR o GRIFO_UAV_SENSOR (4 = ZED-F9P en los dos). Dan la vuelta en 65535. (type:uint16_t)
-        frames_err                : Tramas con error (checksum, formato) por sensor. Dan la vuelta en 65535. (type:uint16_t)
-        present                   : Bit n = 1 si el sensor n está instalado en este vehículo. (type:uint8_t)
+        frames_ok                 : Tramas válidas (checksum OK) por sensor. Índice = bit de GRIFO_UGV_SENSOR / GRIFO_UAV_SENSOR. Encoders: ticks de 10 ms con datos válidos. Dan la vuelta en 65535. (type:uint16_t)
+        frames_err                : Tramas con error (checksum, formato; encoders: errores de cuadratura) por sensor. Dan la vuelta en 65535. (type:uint16_t)
+        present                   : INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo. (type:uint8_t)
+        status                    : SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq). (type:uint8_t)
 
         """
-        return MAVLink_grifo_sensor_health_message(time_boot_ms, frames_ok, frames_err, present)
+        return MAVLink_grifo_sensor_health_message(time_boot_ms, frames_ok, frames_err, present, status)
 
-    def grifo_sensor_health_send(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int, force_mavlink1: bool = False) -> None:
+    def grifo_sensor_health_send(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int, status: int, force_mavlink1: bool = False) -> None:
         """
-        System Health: contadores de tramas recibidas por la Zynq en cada bus
-        de sensor. La GCS marca un sensor en rojo si su contador
-        frames_ok no cambia durante su timeout. 5 Hz (1 Hz en el
-        perfil MÍNIMO).
+        System Health: byte SENSOR STATUS (bit n = sensor n recibiendo datos)
+        y contadores de tramas por sensor. GRIFO también marca un
+        sensor en rojo si su contador frames_ok no cambia durante su
+        timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
-        frames_ok                 : Tramas válidas (checksum OK) por sensor. Índice = GRIFO_UGV_SENSOR o GRIFO_UAV_SENSOR (4 = ZED-F9P en los dos). Dan la vuelta en 65535. (type:uint16_t)
-        frames_err                : Tramas con error (checksum, formato) por sensor. Dan la vuelta en 65535. (type:uint16_t)
-        present                   : Bit n = 1 si el sensor n está instalado en este vehículo. (type:uint8_t)
+        frames_ok                 : Tramas válidas (checksum OK) por sensor. Índice = bit de GRIFO_UGV_SENSOR / GRIFO_UAV_SENSOR. Encoders: ticks de 10 ms con datos válidos. Dan la vuelta en 65535. (type:uint16_t)
+        frames_err                : Tramas con error (checksum, formato; encoders: errores de cuadratura) por sensor. Dan la vuelta en 65535. (type:uint16_t)
+        present                   : INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo. (type:uint8_t)
+        status                    : SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq). (type:uint8_t)
 
         """
-        self.send(self.grifo_sensor_health_encode(time_boot_ms, frames_ok, frames_err, present), force_mavlink1=force_mavlink1)
+        self.send(self.grifo_sensor_health_encode(time_boot_ms, frames_ok, frames_err, present, status), force_mavlink1=force_mavlink1)
 
     def grifo_gain_lock_encode(self, target_system: int, target_component: int, action: int, crc32: int, platform_id: bytes) -> MAVLink_grifo_gain_lock_message:
         """
@@ -19904,6 +20086,164 @@ class MAVLink(object):
 
         """
         self.send(self.grifo_tuning_status_encode(time_boot_ms, ticks, test_id, seq, loop, state, reference, measured, measured2, output, output2), force_mavlink1=force_mavlink1)
+
+    def ugv_config_platform_encode(self, target_system: int, target_component: int, result: int, largo: int, ancho: int, alto: int, radio_rueda: float, batalla: float, via: float, encoder_cpr: int, reduccion: float, angulo_max: float, angulo_izq: float, angulo_der: float, bias: float, vel_servo: float, pwm_min: int, pwm_centro: int, pwm_max: int, vel_max: float, acel_max: float, frenado_max: float, vel_crucero: float, radio_wp: float, lookahead: float, declinacion: float, fs_datalink: float, fs_rc: float, celdas: int, capacidad: int, vcelda_aviso: float, vcelda_crit: float, vcelda_hold: float, motor_vnom: float, manual_max: int, flags: int) -> MAVLink_ugv_config_platform_message:
+        """
+        Configuración completa de la plataforma UGV (Ackermann) en un solo
+        paquete, con eco. GCS → vehículo: aplicar (solo en HOLD y
+        desarmado; todo o nada). Vehículo → GCS: eco con lo que quedó
+        guardado y el resultado; también como respuesta a
+        MAV_CMD_REQUEST_MESSAGE (param1 = 42510). Los mismos valores
+        existen como parámetros sueltos (sección 7 del ICD).
+
+        target_system             : Destino: ID de sistema (vehículo, o 255 = GCS en el eco). (type:uint8_t)
+        target_component          : Destino: ID de componente. (type:uint8_t)
+        result                    : Solo en el eco. La GCS envía 3 (se ignora). (type:uint8_t, values:GRIFO_CONFIG_RESULT)
+        largo                     : Largo total (LARGO). [mm] (type:uint16_t)
+        ancho                     : Ancho total (ANCHO). [mm] (type:uint16_t)
+        alto                      : Alto total (ALTO). [mm] (type:uint16_t)
+        radio_rueda               : Radio de las ruedas de tracción (RADIORUEDA). [m] (type:float)
+        batalla                   : Batalla: distancia entre ejes (BATALLA). [m] (type:float)
+        via                       : Ancho de vía trasero (VIA). [m] (type:float)
+        encoder_cpr               : Pulsos por vuelta del eje del motor, por canal (ENCODERCPR). (type:uint32_t)
+        reduccion                 : Reducción motor:rueda (REDUCCION). (type:float)
+        angulo_max                : Ángulo de dirección máximo que puede pedir el guiado (ANGULOMAX). [deg] (type:float)
+        angulo_izq                : Ángulo de las ruedas con PWMMIN (ANGIZQ). [deg] (type:float)
+        angulo_der                : Ángulo de las ruedas con PWMMAX (ANGDER). [deg] (type:float)
+        bias                      : Trim de la dirección (BIAS). [deg] (type:float)
+        vel_servo                 : Velocidad de giro del servo (VELSERVO). [deg/s] (type:float)
+        pwm_min                   : Pulso del servo a tope izquierdo (PWMMIN). [us] (type:uint16_t)
+        pwm_centro                : Pulso del servo recto (PWMCENTRO). [us] (type:uint16_t)
+        pwm_max                   : Pulso del servo a tope derecho (PWMMAX). [us] (type:uint16_t)
+        vel_max                   : Velocidad máxima (VELMAX). [m/s] (type:float)
+        acel_max                  : Aceleración máxima (ACELMAX). [m/s/s] (type:float)
+        frenado_max               : Frenado máximo (FRENADOMAX). [m/s/s] (type:float)
+        vel_crucero               : Velocidad de crucero en AUTO (VELCRUCERO). [m/s] (type:float)
+        radio_wp                  : Radio de llegada al waypoint (RADIOWP). [m] (type:float)
+        lookahead                 : Distancia de anticipación del guiado (LOOKAHEAD). [m] (type:float)
+        declinacion               : Declinación magnética (DECLINACION). [deg] (type:float)
+        fs_datalink               : Sin datalink → HOLD tras (FSDATALINK). [s] (type:float)
+        fs_rc                     : Sin radio → acción tras (FSRC). [s] (type:float)
+        celdas                    : Celdas de la batería: 0 = detectar al arrancar, 3 o 6 (CELDAS). (type:uint8_t)
+        capacidad                 : Capacidad de la batería (CAPACIDAD). [mAh] (type:uint16_t)
+        vcelda_aviso              : Aviso de batería, por celda (VCELDAAVISO). [V] (type:float)
+        vcelda_crit               : Batería crítica → volver a Home, por celda (VCELDACRIT). [V] (type:float)
+        vcelda_hold               : Protección → HOLD, por celda (VCELDAHOLD). [V] (type:float)
+        motor_vnom                : Voltaje nominal de los motores, compensación de voltaje (MOTORVNOM). [V] (type:float)
+        manual_max                : PWM máximo en MANUAL directo (MANUALMAX). [%] (type:uint8_t)
+        flags                     : Inversiones, diferencial y MANUAL con PID. (type:uint8_t, values:GRIFO_UGV_CONFIG_FLAGS)
+
+        """
+        return MAVLink_ugv_config_platform_message(target_system, target_component, result, largo, ancho, alto, radio_rueda, batalla, via, encoder_cpr, reduccion, angulo_max, angulo_izq, angulo_der, bias, vel_servo, pwm_min, pwm_centro, pwm_max, vel_max, acel_max, frenado_max, vel_crucero, radio_wp, lookahead, declinacion, fs_datalink, fs_rc, celdas, capacidad, vcelda_aviso, vcelda_crit, vcelda_hold, motor_vnom, manual_max, flags)
+
+    def ugv_config_platform_send(self, target_system: int, target_component: int, result: int, largo: int, ancho: int, alto: int, radio_rueda: float, batalla: float, via: float, encoder_cpr: int, reduccion: float, angulo_max: float, angulo_izq: float, angulo_der: float, bias: float, vel_servo: float, pwm_min: int, pwm_centro: int, pwm_max: int, vel_max: float, acel_max: float, frenado_max: float, vel_crucero: float, radio_wp: float, lookahead: float, declinacion: float, fs_datalink: float, fs_rc: float, celdas: int, capacidad: int, vcelda_aviso: float, vcelda_crit: float, vcelda_hold: float, motor_vnom: float, manual_max: int, flags: int, force_mavlink1: bool = False) -> None:
+        """
+        Configuración completa de la plataforma UGV (Ackermann) en un solo
+        paquete, con eco. GCS → vehículo: aplicar (solo en HOLD y
+        desarmado; todo o nada). Vehículo → GCS: eco con lo que quedó
+        guardado y el resultado; también como respuesta a
+        MAV_CMD_REQUEST_MESSAGE (param1 = 42510). Los mismos valores
+        existen como parámetros sueltos (sección 7 del ICD).
+
+        target_system             : Destino: ID de sistema (vehículo, o 255 = GCS en el eco). (type:uint8_t)
+        target_component          : Destino: ID de componente. (type:uint8_t)
+        result                    : Solo en el eco. La GCS envía 3 (se ignora). (type:uint8_t, values:GRIFO_CONFIG_RESULT)
+        largo                     : Largo total (LARGO). [mm] (type:uint16_t)
+        ancho                     : Ancho total (ANCHO). [mm] (type:uint16_t)
+        alto                      : Alto total (ALTO). [mm] (type:uint16_t)
+        radio_rueda               : Radio de las ruedas de tracción (RADIORUEDA). [m] (type:float)
+        batalla                   : Batalla: distancia entre ejes (BATALLA). [m] (type:float)
+        via                       : Ancho de vía trasero (VIA). [m] (type:float)
+        encoder_cpr               : Pulsos por vuelta del eje del motor, por canal (ENCODERCPR). (type:uint32_t)
+        reduccion                 : Reducción motor:rueda (REDUCCION). (type:float)
+        angulo_max                : Ángulo de dirección máximo que puede pedir el guiado (ANGULOMAX). [deg] (type:float)
+        angulo_izq                : Ángulo de las ruedas con PWMMIN (ANGIZQ). [deg] (type:float)
+        angulo_der                : Ángulo de las ruedas con PWMMAX (ANGDER). [deg] (type:float)
+        bias                      : Trim de la dirección (BIAS). [deg] (type:float)
+        vel_servo                 : Velocidad de giro del servo (VELSERVO). [deg/s] (type:float)
+        pwm_min                   : Pulso del servo a tope izquierdo (PWMMIN). [us] (type:uint16_t)
+        pwm_centro                : Pulso del servo recto (PWMCENTRO). [us] (type:uint16_t)
+        pwm_max                   : Pulso del servo a tope derecho (PWMMAX). [us] (type:uint16_t)
+        vel_max                   : Velocidad máxima (VELMAX). [m/s] (type:float)
+        acel_max                  : Aceleración máxima (ACELMAX). [m/s/s] (type:float)
+        frenado_max               : Frenado máximo (FRENADOMAX). [m/s/s] (type:float)
+        vel_crucero               : Velocidad de crucero en AUTO (VELCRUCERO). [m/s] (type:float)
+        radio_wp                  : Radio de llegada al waypoint (RADIOWP). [m] (type:float)
+        lookahead                 : Distancia de anticipación del guiado (LOOKAHEAD). [m] (type:float)
+        declinacion               : Declinación magnética (DECLINACION). [deg] (type:float)
+        fs_datalink               : Sin datalink → HOLD tras (FSDATALINK). [s] (type:float)
+        fs_rc                     : Sin radio → acción tras (FSRC). [s] (type:float)
+        celdas                    : Celdas de la batería: 0 = detectar al arrancar, 3 o 6 (CELDAS). (type:uint8_t)
+        capacidad                 : Capacidad de la batería (CAPACIDAD). [mAh] (type:uint16_t)
+        vcelda_aviso              : Aviso de batería, por celda (VCELDAAVISO). [V] (type:float)
+        vcelda_crit               : Batería crítica → volver a Home, por celda (VCELDACRIT). [V] (type:float)
+        vcelda_hold               : Protección → HOLD, por celda (VCELDAHOLD). [V] (type:float)
+        motor_vnom                : Voltaje nominal de los motores, compensación de voltaje (MOTORVNOM). [V] (type:float)
+        manual_max                : PWM máximo en MANUAL directo (MANUALMAX). [%] (type:uint8_t)
+        flags                     : Inversiones, diferencial y MANUAL con PID. (type:uint8_t, values:GRIFO_UGV_CONFIG_FLAGS)
+
+        """
+        self.send(self.ugv_config_platform_encode(target_system, target_component, result, largo, ancho, alto, radio_rueda, batalla, via, encoder_cpr, reduccion, angulo_max, angulo_izq, angulo_der, bias, vel_servo, pwm_min, pwm_centro, pwm_max, vel_max, acel_max, frenado_max, vel_crucero, radio_wp, lookahead, declinacion, fs_datalink, fs_rc, celdas, capacidad, vcelda_aviso, vcelda_crit, vcelda_hold, motor_vnom, manual_max, flags), force_mavlink1=force_mavlink1)
+
+    def quadrotor_config_platform_encode(self, target_system: int, target_component: int, result: int, configuracion: int, masa: float, dist_motores: int, kv: int, helice: float, empuje_max: int, inclinacion_max: float, vel_ascenso: float, vel_descenso: float, alt_max: float, fs_datalink: float, accion_fs: int, celdas: int, capacidad: int, vcelda_aviso: float, vcelda_crit: float, vcelda_hold: float) -> MAVLink_quadrotor_config_platform_message:
+        """
+        Configuración completa de la plataforma Quadcopter en un solo paquete,
+        con eco (igual que UGV_CONFIG_PLATFORM).
+        MAV_CMD_REQUEST_MESSAGE param1 = 42511 para leerla.
+
+        target_system             : Destino: ID de sistema (vehículo, o 255 = GCS en el eco). (type:uint8_t)
+        target_component          : Destino: ID de componente. (type:uint8_t)
+        result                    : Solo en el eco. La GCS envía 3 (se ignora). (type:uint8_t, values:GRIFO_CONFIG_RESULT)
+        configuracion             : 0 = Quad X, 1 = Quad + (CONFIGUAV). (type:uint8_t)
+        masa                      : Masa al despegue (MASAUAV). [kg] (type:float)
+        dist_motores              : Distancia entre motores en diagonal (DISTMOTORES). [mm] (type:uint16_t)
+        kv                        : Constante KV de los motores (KV). (type:uint16_t)
+        helice                    : Diámetro de la hélice (HELICE). [in] (type:float)
+        empuje_max                : Empuje máximo por motor (EMPUJEMAX). [g] (type:uint16_t)
+        inclinacion_max           : Inclinación máxima (INCLINACIONMAX). [deg] (type:float)
+        vel_ascenso               : Velocidad de ascenso (VELASCENSO). [m/s] (type:float)
+        vel_descenso              : Velocidad de descenso (VELDESCENSO). [m/s] (type:float)
+        alt_max                   : Altura máxima (ALTMAX). [m] (type:float)
+        fs_datalink               : Sin datalink → acción tras (FSUAV). [s] (type:float)
+        accion_fs                 : 0 = RTL, 1 = aterrizar, 2 = mantener posición (ACCIONFS). (type:uint8_t)
+        celdas                    : Celdas de la batería: 0 = detectar, 3..6. (type:uint8_t)
+        capacidad                 : Capacidad de la batería. [mAh] (type:uint16_t)
+        vcelda_aviso              : Aviso de batería, por celda. [V] (type:float)
+        vcelda_crit               : Batería crítica → RTL, por celda. [V] (type:float)
+        vcelda_hold               : Protección → aterrizar, por celda. [V] (type:float)
+
+        """
+        return MAVLink_quadrotor_config_platform_message(target_system, target_component, result, configuracion, masa, dist_motores, kv, helice, empuje_max, inclinacion_max, vel_ascenso, vel_descenso, alt_max, fs_datalink, accion_fs, celdas, capacidad, vcelda_aviso, vcelda_crit, vcelda_hold)
+
+    def quadrotor_config_platform_send(self, target_system: int, target_component: int, result: int, configuracion: int, masa: float, dist_motores: int, kv: int, helice: float, empuje_max: int, inclinacion_max: float, vel_ascenso: float, vel_descenso: float, alt_max: float, fs_datalink: float, accion_fs: int, celdas: int, capacidad: int, vcelda_aviso: float, vcelda_crit: float, vcelda_hold: float, force_mavlink1: bool = False) -> None:
+        """
+        Configuración completa de la plataforma Quadcopter en un solo paquete,
+        con eco (igual que UGV_CONFIG_PLATFORM).
+        MAV_CMD_REQUEST_MESSAGE param1 = 42511 para leerla.
+
+        target_system             : Destino: ID de sistema (vehículo, o 255 = GCS en el eco). (type:uint8_t)
+        target_component          : Destino: ID de componente. (type:uint8_t)
+        result                    : Solo en el eco. La GCS envía 3 (se ignora). (type:uint8_t, values:GRIFO_CONFIG_RESULT)
+        configuracion             : 0 = Quad X, 1 = Quad + (CONFIGUAV). (type:uint8_t)
+        masa                      : Masa al despegue (MASAUAV). [kg] (type:float)
+        dist_motores              : Distancia entre motores en diagonal (DISTMOTORES). [mm] (type:uint16_t)
+        kv                        : Constante KV de los motores (KV). (type:uint16_t)
+        helice                    : Diámetro de la hélice (HELICE). [in] (type:float)
+        empuje_max                : Empuje máximo por motor (EMPUJEMAX). [g] (type:uint16_t)
+        inclinacion_max           : Inclinación máxima (INCLINACIONMAX). [deg] (type:float)
+        vel_ascenso               : Velocidad de ascenso (VELASCENSO). [m/s] (type:float)
+        vel_descenso              : Velocidad de descenso (VELDESCENSO). [m/s] (type:float)
+        alt_max                   : Altura máxima (ALTMAX). [m] (type:float)
+        fs_datalink               : Sin datalink → acción tras (FSUAV). [s] (type:float)
+        accion_fs                 : 0 = RTL, 1 = aterrizar, 2 = mantener posición (ACCIONFS). (type:uint8_t)
+        celdas                    : Celdas de la batería: 0 = detectar, 3..6. (type:uint8_t)
+        capacidad                 : Capacidad de la batería. [mAh] (type:uint16_t)
+        vcelda_aviso              : Aviso de batería, por celda. [V] (type:float)
+        vcelda_crit               : Batería crítica → RTL, por celda. [V] (type:float)
+        vcelda_hold               : Protección → aterrizar, por celda. [V] (type:float)
+
+        """
+        self.send(self.quadrotor_config_platform_encode(target_system, target_component, result, configuracion, masa, dist_motores, kv, helice, empuje_max, inclinacion_max, vel_ascenso, vel_descenso, alt_max, fs_datalink, accion_fs, celdas, capacidad, vcelda_aviso, vcelda_crit, vcelda_hold), force_mavlink1=force_mavlink1)
 
     def sys_status_encode(self, onboard_control_sensors_present: int, onboard_control_sensors_enabled: int, onboard_control_sensors_health: int, load: int, voltage_battery: int, current_battery: int, battery_remaining: int, drop_rate_comm: int, errors_comm: int, errors_count1: int, errors_count2: int, errors_count3: int, errors_count4: int, onboard_control_sensors_present_extended: int = 0, onboard_control_sensors_enabled_extended: int = 0, onboard_control_sensors_health_extended: int = 0) -> MAVLink_sys_status_message:
         """

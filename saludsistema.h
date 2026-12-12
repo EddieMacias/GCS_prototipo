@@ -34,7 +34,7 @@ public:
     };
 
     // La lista de sensores de cada vehículo. Para añadir uno, se añade aquí una línea.
-    // El orden es el bit en systemHealth y (desde el 1) el índice del contador en el mensaje.
+    // El orden es el bit en systemHealth (byte SENSOR STATUS) y el índice del contador en el mensaje.
     static QVector<InfoSensor> perfilSensores(Vehiculo v);
 
     explicit SaludSistema(QObject *parent = nullptr);
@@ -62,7 +62,7 @@ public slots:
     void enlaceRecibido();
     // Llegaron 'cuantos' datos nuevos de un sensor
     void datoRecibido(int sensor, int cuantos = 1);
-    // Contenido de GRIFO_SENSOR_HEALTH: contadores[0] = sensor 1, contadores[1] = sensor 2, ...
+    // Contenido de GRIFO_SENSOR_HEALTH: contadores[n] y bit n de presentes = sensor n (0 = XBee)
     void contadoresRecibidos(const QVector<quint16> &contadores, int presentes = -1);
 
 signals:

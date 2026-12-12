@@ -16,22 +16,27 @@ QVector<SaludSistema::InfoSensor> SaludSistema::perfilSensores(Vehiculo v)
     // ser como mínimo 2 periodos (0,4 s a 5 Hz; 2 s a 1 Hz) para que el semáforo no parpadee.
     // Radio Futaba: SIN S.BUS. La PL mide el ancho de pulso de cada canal; una "trama" válida
     // = un periodo de 20 ms en el que todos los canales tienen un pulso dentro de 900–2100 µs.
+    //
+    // El orden ES el byte SENSOR STATUS del vehículo (bit n = sensor n) y el índice de los
+    // contadores de GRIFO_SENSOR_HEALTH (ICD 4.5): no cambiarlo sin cambiar grifo.xml.
     if (v == Quadcopter)
         return {
             {"enlace", "Enlace XBee (MAVLink)", "XBee-PRO 900HP · 115200", 3000, 2},
-            {"gps",    "GPS1 u-blox M9N",       "UART Zynq · UBX",          1500, 10},
+            {"gps",    "GPS1 u-blox M9N",       "UART Zynq · NMEA",         1500, 10},
             {"imu",    "IMU BNO085",            "UART Zynq · UART-RVC",     1000, 100},
-            {"baro",   "Barómetro",             "I²C Zynq",                 1000, 50},
             {"rc",     "Radio Futaba",          "PWM por canal · PL",       1000, 50},
-            {"gps2",   "GPS2 u-blox ZED-F9P (RTK)", "UART Zynq · UBX",      1500, 10, true},
+            {"gps2",   "DGPS u-blox ZED-F9P (RTK)", "UART Zynq · NMEA",     1500, 10, true},
+            {"baro",   "Barómetro",             "I²C Zynq",                 1000, 50},
         };
     return {
-        {"enlace", "Enlace XBee (MAVLink)", "XBee-PRO 900HP · 115200", 3000, 2},
-        {"gps",    "GPS1 u-blox M9N",       "UART Zynq · NMEA/UBX",     1500, 10},
-        {"imu",    "IMU BNO085",            "UART Zynq · UART-RVC",     1000, 100},
-        {"rc",     "Radio Futaba",          "PWM por canal · PL",       1000, 50},
-        {"rpi",    "RPi4 (SLAM + lidar)",   "UART Zynq ↔ RPi4",         2000, 10},
-        {"gps2",   "GPS2 u-blox ZED-F9P (RTK)", "UART Zynq · UBX",          1500, 10, true},
+        {"enlace", "Enlace XBee (MAVLink)", "XBee-PRO 900HP · 115200", 3000, 2},       // bit 0
+        {"gps",    "GPS1 u-blox M9N",       "UART Zynq · NMEA",         1500, 10},       // bit 1
+        {"imu",    "IMU BNO085",            "UART Zynq · UART-RVC",     1000, 100},      // bit 2
+        {"rc",     "Radio Futaba",          "PWM por canal · PL",       1000, 50},       // bit 3
+        {"gps2",   "DGPS u-blox ZED-F9P (RTK)", "UART Zynq · NMEA",     1500, 10, true}, // bit 4
+        {"rpi",    "Raspberry Pi 4",        "UART Zynq ↔ RPi4",         2000, 1},        // bit 5
+        {"encr",   "Encoder rueda R",       "Cuadratura · PL",          500, 100},       // bit 6
+        {"encl",   "Encoder rueda L",       "Cuadratura · PL",          500, 100},       // bit 7
     };
 }
 
@@ -144,16 +149,18 @@ void SaludSistema::contadoresRecibidos(const QVector<quint16> &contadores, int p
 {
     enlaceRecibido();          // si llegó el mensaje, el enlace funciona
 
+    // Índice = bit del byte SENSOR STATUS. El 0 (XBee) lo evalúa GRIFO por su cuenta: cualquier
+    // mensaje del vehículo demuestra que la bajada funciona (su contador cuenta la subida).
     if (presentes >= 0)        // el vehículo dice qué sensores tiene instalados
         for (int s = 1; s < m_estado.size(); ++s)
-            m_estado[s].presente = (presentes >> (s - 1)) & 1;
+            m_estado[s].presente = (presentes >> s) & 1;
 
-    for (int i = 0; i < contadores.size() && i + 1 < m_estado.size(); ++i) {
-        Estado &e = m_estado[i + 1];   // contador 0 → sensor 1, etc.
+    for (int i = 1; i < contadores.size() && i < m_estado.size(); ++i) {
+        Estado &e = m_estado[i];
         if (e.tieneContador) {
             // Resta en 16 bits: funciona aunque el contador dé la vuelta (65535 → 0)
             const quint16 nuevos = quint16(contadores[i] - e.contador);
-            datoRecibido(i + 1, nuevos);
+            datoRecibido(i, nuevos);
         }
         // El primer mensaje solo sirve de referencia: un contador quieto no es un dato nuevo
         e.tieneContador = true;

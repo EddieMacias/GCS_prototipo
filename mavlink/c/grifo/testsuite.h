@@ -176,12 +176,13 @@ static void mavlink_test_grifo_sensor_health(uint8_t system_id, uint8_t componen
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
         uint16_t i;
     mavlink_grifo_sensor_health_t packet_in = {
-        963497464,{ 17443, 17444, 17445, 17446, 17447, 17448, 17449, 17450 },{ 18275, 18276, 18277, 18278, 18279, 18280, 18281, 18282 },113
+        963497464,{ 17443, 17444, 17445, 17446, 17447, 17448, 17449, 17450 },{ 18275, 18276, 18277, 18278, 18279, 18280, 18281, 18282 },113,180
     };
     mavlink_grifo_sensor_health_t packet1, packet2;
         memset(&packet1, 0, sizeof(packet1));
         packet1.time_boot_ms = packet_in.time_boot_ms;
         packet1.present = packet_in.present;
+        packet1.status = packet_in.status;
         
         mav_array_memcpy(packet1.frames_ok, packet_in.frames_ok, sizeof(uint16_t)*8);
         mav_array_memcpy(packet1.frames_err, packet_in.frames_err, sizeof(uint16_t)*8);
@@ -198,12 +199,12 @@ static void mavlink_test_grifo_sensor_health(uint8_t system_id, uint8_t componen
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_grifo_sensor_health_pack(system_id, component_id, &msg , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present );
+    mavlink_msg_grifo_sensor_health_pack(system_id, component_id, &msg , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present , packet1.status );
     mavlink_msg_grifo_sensor_health_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_grifo_sensor_health_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present );
+    mavlink_msg_grifo_sensor_health_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present , packet1.status );
     mavlink_msg_grifo_sensor_health_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
@@ -216,7 +217,7 @@ static void mavlink_test_grifo_sensor_health(uint8_t system_id, uint8_t componen
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
         
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_grifo_sensor_health_send(MAVLINK_COMM_1 , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present );
+    mavlink_msg_grifo_sensor_health_send(MAVLINK_COMM_1 , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present , packet1.status );
     mavlink_msg_grifo_sensor_health_decode(last_msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
@@ -677,6 +678,178 @@ static void mavlink_test_grifo_tuning_status(uint8_t system_id, uint8_t componen
 #endif
 }
 
+static void mavlink_test_ugv_config_platform(uint8_t system_id, uint8_t component_id, mavlink_message_t *last_msg)
+{
+#ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
+    mavlink_status_t *status = mavlink_get_channel_status(MAVLINK_COMM_0);
+        if ((status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) && MAVLINK_MSG_ID_UGV_CONFIG_PLATFORM >= 256) {
+            return;
+        }
+#endif
+    mavlink_message_t msg;
+        uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
+        uint16_t i;
+    mavlink_ugv_config_platform_t packet_in = {
+        17.0,45.0,73.0,963498088,129.0,157.0,185.0,213.0,241.0,269.0,297.0,325.0,353.0,381.0,409.0,437.0,465.0,493.0,521.0,549.0,577.0,605.0,633.0,22019,22123,22227,22331,22435,22539,22643,195,6,73,140,207,18
+    };
+    mavlink_ugv_config_platform_t packet1, packet2;
+        memset(&packet1, 0, sizeof(packet1));
+        packet1.radio_rueda = packet_in.radio_rueda;
+        packet1.batalla = packet_in.batalla;
+        packet1.via = packet_in.via;
+        packet1.encoder_cpr = packet_in.encoder_cpr;
+        packet1.reduccion = packet_in.reduccion;
+        packet1.angulo_max = packet_in.angulo_max;
+        packet1.angulo_izq = packet_in.angulo_izq;
+        packet1.angulo_der = packet_in.angulo_der;
+        packet1.bias = packet_in.bias;
+        packet1.vel_servo = packet_in.vel_servo;
+        packet1.vel_max = packet_in.vel_max;
+        packet1.acel_max = packet_in.acel_max;
+        packet1.frenado_max = packet_in.frenado_max;
+        packet1.vel_crucero = packet_in.vel_crucero;
+        packet1.radio_wp = packet_in.radio_wp;
+        packet1.lookahead = packet_in.lookahead;
+        packet1.declinacion = packet_in.declinacion;
+        packet1.fs_datalink = packet_in.fs_datalink;
+        packet1.fs_rc = packet_in.fs_rc;
+        packet1.vcelda_aviso = packet_in.vcelda_aviso;
+        packet1.vcelda_crit = packet_in.vcelda_crit;
+        packet1.vcelda_hold = packet_in.vcelda_hold;
+        packet1.motor_vnom = packet_in.motor_vnom;
+        packet1.largo = packet_in.largo;
+        packet1.ancho = packet_in.ancho;
+        packet1.alto = packet_in.alto;
+        packet1.pwm_min = packet_in.pwm_min;
+        packet1.pwm_centro = packet_in.pwm_centro;
+        packet1.pwm_max = packet_in.pwm_max;
+        packet1.capacidad = packet_in.capacidad;
+        packet1.target_system = packet_in.target_system;
+        packet1.target_component = packet_in.target_component;
+        packet1.result = packet_in.result;
+        packet1.celdas = packet_in.celdas;
+        packet1.manual_max = packet_in.manual_max;
+        packet1.flags = packet_in.flags;
+        
+        
+#ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
+        if (status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) {
+           // cope with extensions
+           memset(MAVLINK_MSG_ID_UGV_CONFIG_PLATFORM_MIN_LEN + (char *)&packet1, 0, sizeof(packet1)-MAVLINK_MSG_ID_UGV_CONFIG_PLATFORM_MIN_LEN);
+        }
+#endif
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_ugv_config_platform_encode(system_id, component_id, &msg, &packet1);
+    mavlink_msg_ugv_config_platform_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_ugv_config_platform_pack(system_id, component_id, &msg , packet1.target_system , packet1.target_component , packet1.result , packet1.largo , packet1.ancho , packet1.alto , packet1.radio_rueda , packet1.batalla , packet1.via , packet1.encoder_cpr , packet1.reduccion , packet1.angulo_max , packet1.angulo_izq , packet1.angulo_der , packet1.bias , packet1.vel_servo , packet1.pwm_min , packet1.pwm_centro , packet1.pwm_max , packet1.vel_max , packet1.acel_max , packet1.frenado_max , packet1.vel_crucero , packet1.radio_wp , packet1.lookahead , packet1.declinacion , packet1.fs_datalink , packet1.fs_rc , packet1.celdas , packet1.capacidad , packet1.vcelda_aviso , packet1.vcelda_crit , packet1.vcelda_hold , packet1.motor_vnom , packet1.manual_max , packet1.flags );
+    mavlink_msg_ugv_config_platform_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_ugv_config_platform_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.target_system , packet1.target_component , packet1.result , packet1.largo , packet1.ancho , packet1.alto , packet1.radio_rueda , packet1.batalla , packet1.via , packet1.encoder_cpr , packet1.reduccion , packet1.angulo_max , packet1.angulo_izq , packet1.angulo_der , packet1.bias , packet1.vel_servo , packet1.pwm_min , packet1.pwm_centro , packet1.pwm_max , packet1.vel_max , packet1.acel_max , packet1.frenado_max , packet1.vel_crucero , packet1.radio_wp , packet1.lookahead , packet1.declinacion , packet1.fs_datalink , packet1.fs_rc , packet1.celdas , packet1.capacidad , packet1.vcelda_aviso , packet1.vcelda_crit , packet1.vcelda_hold , packet1.motor_vnom , packet1.manual_max , packet1.flags );
+    mavlink_msg_ugv_config_platform_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+        mavlink_msg_to_send_buffer(buffer, &msg);
+        for (i=0; i<mavlink_msg_get_send_buffer_length(&msg); i++) {
+            comm_send_ch(MAVLINK_COMM_0, buffer[i]);
+        }
+    mavlink_msg_ugv_config_platform_decode(last_msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+        
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_ugv_config_platform_send(MAVLINK_COMM_1 , packet1.target_system , packet1.target_component , packet1.result , packet1.largo , packet1.ancho , packet1.alto , packet1.radio_rueda , packet1.batalla , packet1.via , packet1.encoder_cpr , packet1.reduccion , packet1.angulo_max , packet1.angulo_izq , packet1.angulo_der , packet1.bias , packet1.vel_servo , packet1.pwm_min , packet1.pwm_centro , packet1.pwm_max , packet1.vel_max , packet1.acel_max , packet1.frenado_max , packet1.vel_crucero , packet1.radio_wp , packet1.lookahead , packet1.declinacion , packet1.fs_datalink , packet1.fs_rc , packet1.celdas , packet1.capacidad , packet1.vcelda_aviso , packet1.vcelda_crit , packet1.vcelda_hold , packet1.motor_vnom , packet1.manual_max , packet1.flags );
+    mavlink_msg_ugv_config_platform_decode(last_msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+#ifdef MAVLINK_HAVE_GET_MESSAGE_INFO
+    MAVLINK_ASSERT(mavlink_get_message_info_by_name("UGV_CONFIG_PLATFORM") != NULL);
+    MAVLINK_ASSERT(mavlink_get_message_info_by_id(MAVLINK_MSG_ID_UGV_CONFIG_PLATFORM) != NULL);
+#endif
+}
+
+static void mavlink_test_quadrotor_config_platform(uint8_t system_id, uint8_t component_id, mavlink_message_t *last_msg)
+{
+#ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
+    mavlink_status_t *status = mavlink_get_channel_status(MAVLINK_COMM_0);
+        if ((status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) && MAVLINK_MSG_ID_QUADROTOR_CONFIG_PLATFORM >= 256) {
+            return;
+        }
+#endif
+    mavlink_message_t msg;
+        uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
+        uint16_t i;
+    mavlink_quadrotor_config_platform_t packet_in = {
+        17.0,45.0,73.0,101.0,129.0,157.0,185.0,213.0,241.0,269.0,19315,19419,19523,19627,149,216,27,94,161,228
+    };
+    mavlink_quadrotor_config_platform_t packet1, packet2;
+        memset(&packet1, 0, sizeof(packet1));
+        packet1.masa = packet_in.masa;
+        packet1.helice = packet_in.helice;
+        packet1.inclinacion_max = packet_in.inclinacion_max;
+        packet1.vel_ascenso = packet_in.vel_ascenso;
+        packet1.vel_descenso = packet_in.vel_descenso;
+        packet1.alt_max = packet_in.alt_max;
+        packet1.fs_datalink = packet_in.fs_datalink;
+        packet1.vcelda_aviso = packet_in.vcelda_aviso;
+        packet1.vcelda_crit = packet_in.vcelda_crit;
+        packet1.vcelda_hold = packet_in.vcelda_hold;
+        packet1.dist_motores = packet_in.dist_motores;
+        packet1.kv = packet_in.kv;
+        packet1.empuje_max = packet_in.empuje_max;
+        packet1.capacidad = packet_in.capacidad;
+        packet1.target_system = packet_in.target_system;
+        packet1.target_component = packet_in.target_component;
+        packet1.result = packet_in.result;
+        packet1.configuracion = packet_in.configuracion;
+        packet1.accion_fs = packet_in.accion_fs;
+        packet1.celdas = packet_in.celdas;
+        
+        
+#ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
+        if (status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) {
+           // cope with extensions
+           memset(MAVLINK_MSG_ID_QUADROTOR_CONFIG_PLATFORM_MIN_LEN + (char *)&packet1, 0, sizeof(packet1)-MAVLINK_MSG_ID_QUADROTOR_CONFIG_PLATFORM_MIN_LEN);
+        }
+#endif
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_quadrotor_config_platform_encode(system_id, component_id, &msg, &packet1);
+    mavlink_msg_quadrotor_config_platform_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_quadrotor_config_platform_pack(system_id, component_id, &msg , packet1.target_system , packet1.target_component , packet1.result , packet1.configuracion , packet1.masa , packet1.dist_motores , packet1.kv , packet1.helice , packet1.empuje_max , packet1.inclinacion_max , packet1.vel_ascenso , packet1.vel_descenso , packet1.alt_max , packet1.fs_datalink , packet1.accion_fs , packet1.celdas , packet1.capacidad , packet1.vcelda_aviso , packet1.vcelda_crit , packet1.vcelda_hold );
+    mavlink_msg_quadrotor_config_platform_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_quadrotor_config_platform_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.target_system , packet1.target_component , packet1.result , packet1.configuracion , packet1.masa , packet1.dist_motores , packet1.kv , packet1.helice , packet1.empuje_max , packet1.inclinacion_max , packet1.vel_ascenso , packet1.vel_descenso , packet1.alt_max , packet1.fs_datalink , packet1.accion_fs , packet1.celdas , packet1.capacidad , packet1.vcelda_aviso , packet1.vcelda_crit , packet1.vcelda_hold );
+    mavlink_msg_quadrotor_config_platform_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+        mavlink_msg_to_send_buffer(buffer, &msg);
+        for (i=0; i<mavlink_msg_get_send_buffer_length(&msg); i++) {
+            comm_send_ch(MAVLINK_COMM_0, buffer[i]);
+        }
+    mavlink_msg_quadrotor_config_platform_decode(last_msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+        
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_quadrotor_config_platform_send(MAVLINK_COMM_1 , packet1.target_system , packet1.target_component , packet1.result , packet1.configuracion , packet1.masa , packet1.dist_motores , packet1.kv , packet1.helice , packet1.empuje_max , packet1.inclinacion_max , packet1.vel_ascenso , packet1.vel_descenso , packet1.alt_max , packet1.fs_datalink , packet1.accion_fs , packet1.celdas , packet1.capacidad , packet1.vcelda_aviso , packet1.vcelda_crit , packet1.vcelda_hold );
+    mavlink_msg_quadrotor_config_platform_decode(last_msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+#ifdef MAVLINK_HAVE_GET_MESSAGE_INFO
+    MAVLINK_ASSERT(mavlink_get_message_info_by_name("QUADROTOR_CONFIG_PLATFORM") != NULL);
+    MAVLINK_ASSERT(mavlink_get_message_info_by_id(MAVLINK_MSG_ID_QUADROTOR_CONFIG_PLATFORM) != NULL);
+#endif
+}
+
 static void mavlink_test_grifo(uint8_t system_id, uint8_t component_id, mavlink_message_t *last_msg)
 {
     mavlink_test_ugv_control_status(system_id, component_id, last_msg);
@@ -689,6 +862,8 @@ static void mavlink_test_grifo(uint8_t system_id, uint8_t component_id, mavlink_
     mavlink_test_grifo_gnss_select(system_id, component_id, last_msg);
     mavlink_test_grifo_tuning_setpoint(system_id, component_id, last_msg);
     mavlink_test_grifo_tuning_status(system_id, component_id, last_msg);
+    mavlink_test_ugv_config_platform(system_id, component_id, last_msg);
+    mavlink_test_quadrotor_config_platform(system_id, component_id, last_msg);
 }
 
 #ifdef __cplusplus
