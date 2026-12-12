@@ -466,23 +466,25 @@ Una ficha por sensor: cómo llega a la Zynq, qué entrega, qué calcula la Zynq,
 
 | | |
 |---|---|
-| Conexión | UART al **PS** · **38400** 8N1 |
+| Conexión | UART al **PS** · **115200** 8N1 (`CFG-UART1-BAUDRATE` = 115200 en el M9N, guardado en Flash; antes 38400) |
 | Protocolo | **NMEA** (texto) |
 | Frecuencia de navegación | **5 Hz** (`CFG-RATE-MEAS` = 200 ms) |
 | Parser | C en el PS, por interrupciones |
 | PPS | **No se usa** (de momento). La hora se toma del NMEA (ver "Tiempo sin PPS") |
 | Índice en System Health | 0 (`gps`) · timeout 1.5 s |
 
-**Frases que debe sacar el M9N.** A 38400 caben ~3 840 B/s. Con las frases por defecto a 5 Hz (sobre todo las GSV, que son 10–12 por época con 4 constelaciones) salen ~6–7 kB/s: **la UART se satura** y se pierden frases. Configuración recomendada (u-center → `CFG-MSGOUT-NMEA_ID_*_UART1`, guardar en RAM + BBR + Flash):
+**Frases que debe sacar el M9N.** A 115200 caben ~11 520 B/s. Con las frases por defecto a 5 Hz (sobre todo las GSV, que son 10–12 por época con 4 constelaciones) salen ~6–7 kB/s: cabrían (~60 %), pero a 38400 saturaban la UART. Aun así se apagan las que no se usan, para que el PS atienda menos interrupciones y el parser sea más simple. Configuración recomendada (u-center → `CFG-MSGOUT-NMEA_ID_*_UART1`, guardar en RAM + BBR + Flash):
 
 | Frase | Para qué | Cada | B aprox. | B/s |
 |---|---|---|---:|---:|
 | `GGA` | hora, lat/lon, calidad del fix, satélites, HDOP, altitud, ondulación del geoide | 1 (5 Hz) | 75 | 375 |
 | `RMC` | fecha, velocidad sobre el suelo, rumbo de avance, estado A/V | 1 (5 Hz) | 70 | 350 |
 | `GST` | desviación típica de lat, lon y altitud (m) → `h_acc`, `v_acc` | 1 (5 Hz) | 60 | 300 |
-| `GSA` | modo 2D/3D, VDOP (una por constelación, ~4) | 5 (1 Hz) | 260 | 260 |
+| `GSA` | modo 2D/3D, VDOP (una por constelación, ~4) | 1 (5 Hz) | 260 | 1 300 |
 | `GSV`, `GLL`, `VTG` | no se usan | **0 (apagadas)** | — | — |
-| **Total** | | | | **≈ 1 300 B/s (34 % de 38400)** |
+| **Total** | | | | **≈ 2 300 B/s (20 % de 115200)** |
+
+Con este margen se podría subir el M9N a 10 Hz (~4.6 kB/s, 40 %) si el guiado lo necesitara.
 
 **De NMEA a `GPS_RAW_INT`** (1 Hz hacia GRIFO; 5 Hz al log):
 
@@ -516,6 +518,6 @@ Una ficha por sensor: cómo llega a la Zynq, qué entrega, qué calcula la Zynq,
 - `ticks_pps` / `subticks_pps` = tick capturado en el `$` de la **primera frase** de esa época;
 - `clk_hz` = **0** (indica a GRIFO y al datalogger que la referencia es NMEA, no PPS).
 
-Error esperado: el M9N saca el NMEA unos decenas de ms después de la época, y una frase tarda ~20 ms en llegar a 38400. Queda un retraso casi fijo de ~30–80 ms con ~10 ms de variación: suficiente para alinear el log con la hora UTC, no para medir tiempos finos. Con el PPS en la PL se baja a < 1 µs.
+Error esperado: el M9N saca el NMEA unos decenas de ms después de la época, y una frase tarda ~7 ms en llegar a 115200. Queda un retraso casi fijo de ~20–60 ms con unos ms de variación: suficiente para alinear el log con la hora UTC, no para medir tiempos finos. Con el PPS en la PL se baja a < 1 µs.
 
-**Log de la SD.** Todas las frases NMEA crudas, cada una con el tick de su `$` (≈ 1.3 kB/s). Así se puede reprocesar el GPS en MATLAB sin depender del parser.
+**Log de la SD.** Todas las frases NMEA crudas, cada una con el tick de su `$` (≈ 2.3 kB/s). Así se puede reprocesar el GPS en MATLAB sin depender del parser.

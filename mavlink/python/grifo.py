@@ -19585,7 +19585,7 @@ class MAVLink(object):
         time_unix_usec            : Hora UTC del pulso PPS (0 = sin fix). [us] (type:uint64_t)
         ticks_pps                 : Tick (100 Hz) capturado en el flanco del PPS. (type:uint32_t)
         subticks_pps              : Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS. (type:uint32_t)
-        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso). [Hz] (type:uint32_t)
+        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~20-60 ms de retraso). [Hz] (type:uint32_t)
 
         """
         return MAVLink_grifo_time_sync_message(time_unix_usec, ticks_pps, subticks_pps, clk_hz)
@@ -19600,7 +19600,7 @@ class MAVLink(object):
         time_unix_usec            : Hora UTC del pulso PPS (0 = sin fix). [us] (type:uint64_t)
         ticks_pps                 : Tick (100 Hz) capturado en el flanco del PPS. (type:uint32_t)
         subticks_pps              : Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS. (type:uint32_t)
-        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso). [Hz] (type:uint32_t)
+        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~20-60 ms de retraso). [Hz] (type:uint32_t)
 
         """
         self.send(self.grifo_time_sync_encode(time_unix_usec, ticks_pps, subticks_pps, clk_hz), force_mavlink1=force_mavlink1)
