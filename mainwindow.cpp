@@ -41,6 +41,7 @@
 #include <QFile>
 #include <QSaveFile>
 #include <QFileInfo>
+#include <QFrame>
 #include <QtMath>   // M_PI también en Windows (MSVC)
 #include <cmath>
 #include <QScrollArea>
@@ -85,6 +86,7 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    organizarMision();
     crearPestanas();
 
     // Punto inicial de los dos mapas (Misión y Operación)
@@ -146,10 +148,13 @@ MainWindow::MainWindow(QWidget *parent)
     for (int col = 0; col < NumColumnas; ++col)
         ui->tblPuntos->horizontalHeaderItem(col)->setToolTip(ayudas[col]);
     ui->tblPuntos->verticalHeader()->hide();                              // ocultar los números de fila de Qt
+    ui->tblPuntos->verticalHeader()->setDefaultSectionSize(ui->tblPuntos->fontMetrics().height() + 8);   // filas compactas
     ui->tblPuntos->setSelectionBehavior(QAbstractItemView::SelectRows);   // un clic selecciona la fila entera
     ui->tblPuntos->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+    // Columnas al ancho de su contenido; latitud y longitud se reparten el espacio que sobra
     ui->tblPuntos->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    ui->tblPuntos->horizontalHeader()->setStretchLastSection(true);       // la última columna ocupa el resto
+    for (int col : {ColLat, ColLon})
+        ui->tblPuntos->horizontalHeader()->setSectionResizeMode(col, QHeaderView::Stretch);
     connect(ui->tblPuntos, &QTableWidget::cellChanged, this, &MainWindow::celdaEditada);
 
     // Modelo de elevación (DEM): archivos .hgt propios (opcional) + AWS Terrain Tiles por internet
@@ -207,6 +212,125 @@ MainWindow::MainWindow(QWidget *parent)
 MainWindow::~MainWindow()
 {
     delete ui;
+}
+
+// ---------- Pestaña Misión: el mapa ocupa todo y los controles flotan encima ----------
+
+namespace {
+// Mantiene un control flotante pegado a una esquina de su padre (el mapa) cuando este cambia de tamaño
+class AnclaEsquina : public QObject
+{
+public:
+    AnclaEsquina(QWidget *flotante, Qt::Alignment esquina, int margen = 10)
+        : QObject(flotante), m_flotante(flotante), m_esquina(esquina), m_margen(margen)
+    {
+        flotante->parentWidget()->installEventFilter(this);
+        colocar();
+    }
+    bool eventFilter(QObject *, QEvent *e) override
+    {
+        if (e->type() == QEvent::Resize || e->type() == QEvent::Show)
+            colocar();
+        return false;
+    }
+    void colocar()
+    {
+        m_flotante->adjustSize();
+        const QSize p = m_flotante->parentWidget()->size(), t = m_flotante->size();
+        const int x = (m_esquina & Qt::AlignRight) ? p.width() - t.width() - m_margen : m_margen;
+        const int y = (m_esquina & Qt::AlignBottom) ? p.height() - t.height() - m_margen : m_margen;
+        m_flotante->move(x, y);
+        m_flotante->raise();
+    }
+
+private:
+    QWidget *m_flotante;
+    Qt::Alignment m_esquina;
+    int m_margen;
+};
+
+// Estilo de los paneles flotantes: oscuros y semitransparentes, para que el mapa siga siendo el centro
+const char *kEstiloFlotante =
+    "QFrame#flotante { background: rgba(17, 24, 32, 215); border: 1px solid rgba(52, 67, 79, 230); border-radius: 6px; }"
+    "QFrame#flotante QLabel { color: #E6EDF2; }"
+    "QFrame#flotante QPushButton { background: transparent; color: #E6EDF2; border: none; font-size: 18px;"
+    " font-weight: bold; min-width: 30px; min-height: 30px; }"
+    "QFrame#flotante QPushButton:hover { background: rgba(54, 184, 196, 70); border-radius: 4px; }";
+
+QFrame *panelFlotante(QWidget *mapa, QBoxLayout::Direction direccion, QBoxLayout **capa)
+{
+    auto *panel = new QFrame(mapa);
+    panel->setObjectName("flotante");
+    panel->setStyleSheet(kEstiloFlotante);
+    *capa = new QBoxLayout(direccion, panel);
+    (*capa)->setContentsMargins(4, 4, 4, 4);
+    (*capa)->setSpacing(2);
+    return panel;
+}
+} // namespace
+
+void MainWindow::organizarMision()
+{
+    // 1) El mapa ocupa toda la columna izquierda: fuera la rejilla con las flechas de desplazamiento
+    //    (el mapa ya se mueve arrastrándolo con el ratón) y la fila "ZOOM"
+    ui->gridMapa->removeWidget(ui->mapa);
+    ui->layoutMision->removeItem(ui->gridMapa);
+    for (QWidget *w : {static_cast<QWidget *>(ui->btnArriba), static_cast<QWidget *>(ui->btnAbajo),
+                       static_cast<QWidget *>(ui->btnIzquierda), static_cast<QWidget *>(ui->btnDerecha),
+                       static_cast<QWidget *>(ui->label_3)})
+        w->hide();
+    delete ui->gridMapa;   // borra solo la rejilla y sus espaciadores (los widgets siguen vivos)
+    ui->gridMapa = nullptr;
+    ui->layoutMision->insertWidget(0, ui->mapa, 1);
+
+    // 2) Controles flotantes sobre el mapa
+    QBoxLayout *capa = nullptr;
+    // Capa del mapa (arriba a la derecha)
+    QFrame *capaMapa = panelFlotante(ui->mapa, QBoxLayout::LeftToRight, &capa);
+    capa->addWidget(new QLabel(" Capa", capaMapa));
+    ui->cmbFuente->setParent(capaMapa);
+    capa->addWidget(ui->cmbFuente);
+    new AnclaEsquina(capaMapa, Qt::AlignTop | Qt::AlignRight);
+    // Zoom + / − (abajo a la derecha, encima del aviso de © OpenStreetMap)
+    QFrame *zoom = panelFlotante(ui->mapa, QBoxLayout::TopToBottom, &capa);
+    for (QPushButton *b : {ui->btnZoomMas, ui->btnZoomMenos}) {
+        b->setParent(zoom);
+        capa->addWidget(b);
+    }
+    ui->btnZoomMas->setText("+");
+    ui->btnZoomMenos->setText("−");
+    ui->btnZoomMas->setToolTip("Acercar (también con la rueda del ratón)");
+    ui->btnZoomMenos->setToolTip("Alejar");
+    new AnclaEsquina(zoom, Qt::AlignBottom | Qt::AlignRight, 28);
+    // Coordenadas del cursor (abajo a la izquierda)
+    QFrame *cursor = panelFlotante(ui->mapa, QBoxLayout::LeftToRight, &capa);
+    ui->lblCursor->setParent(cursor);
+    capa->addWidget(ui->lblCursor);
+    auto *anclaCursor = new AnclaEsquina(cursor, Qt::AlignBottom | Qt::AlignLeft);
+    // El texto del cursor cambia de largo: recolocar el panel
+    connect(ui->mapa, &MapWidget::cursorMovido, anclaCursor, [anclaCursor] { anclaCursor->colocar(); },
+            Qt::QueuedConnection);
+
+    // 3) Panel derecho: "Waypoints", más estrecho, con los botones dentro
+    ui->grpCoordenadas->setTitle("Waypoints");
+    ui->colDerecha->removeItem(ui->filaBotonesWp);
+    auto *filaEdicion = new QHBoxLayout;
+    auto *filaArchivo = new QHBoxLayout;
+    for (QPushButton *b : {ui->btnBorrarPunto, ui->btnLimpiar})
+        filaEdicion->addWidget(b);
+    for (QPushButton *b : {ui->btnAbrirMision, ui->btnGuardarMision})
+        filaArchivo->addWidget(b);
+    delete ui->filaBotonesWp;
+    ui->filaBotonesWp = nullptr;
+    // Debajo de la tabla: recorrido, edición y archivo; al final, estado del envío y "Enviar al vehículo"
+    const int iResumen = ui->layoutCoordenadas->indexOf(ui->lblResumenRuta);
+    ui->layoutCoordenadas->insertLayout(iResumen + 1, filaEdicion);
+    ui->layoutCoordenadas->insertLayout(iResumen + 2, filaArchivo);
+    ui->btnEnviarVehiculo->setMinimumHeight(32);
+    ui->btnEnviarVehiculo->setStyleSheet("QPushButton { font-weight: bold; }");
+    ui->layoutCoordenadas->insertWidget(ui->layoutCoordenadas->indexOf(ui->lblLeyendaAlturas),
+                                        ui->btnEnviarVehiculo);
+    ui->lblLeyendaAlturas->setStyleSheet("color: gray");
 }
 
 // ---------- Pestañas ----------
@@ -728,6 +852,8 @@ void MainWindow::aplicarModoVehiculo(int indice)
 
     // UGV: ocultar todo lo de alturas. Quadcopter: mostrarlo
     ui->panelAlturas->setVisible(m_modoAereo);
+    // Panel de waypoints: estrecho para el UGV (4 columnas), más ancho para el dron (9 columnas)
+    ui->grpCoordenadas->setMaximumWidth(m_modoAereo ? 600 : 400);
     for (int col : {ColTerreno, ColAgl, ColAmsl, ColRelativa, ColLibramiento})
         ui->tblPuntos->setColumnHidden(col, !m_modoAereo);
 

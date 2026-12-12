@@ -280,6 +280,15 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - Gráficas: título y leyenda en la misma línea si caben, y menos marcas en el eje Y cuando la gráfica es baja.
 - Detalle técnico: un texto con ajuste de línea dentro de una pestaña con scroll hace que Qt use el alto *preferido* y no el mínimo; por eso las métricas ya no ajustan línea.
 
+## v0.12.5 · Orden de la interfaz (5): Misión
+
+- **El mapa ocupa toda la columna izquierda.** Se quitan las flechas ▲▼◀▶ (el mapa se mueve arrastrándolo) y la fila «ZOOM».
+- **Controles flotantes sobre el mapa**, oscuros y semitransparentes (ya con la paleta del tema oscuro):
+  capa del mapa arriba a la derecha, zoom **+ / −** abajo a la derecha y coordenadas del cursor abajo a la izquierda.
+- Panel derecho **«Waypoints»** más estrecho (400 px con el UGV, 600 px con el dron, que tiene más columnas).
+- Tabla: latitud y longitud se reparten el ancho (antes la última columna ocupaba casi todo) y filas más compactas.
+- Botones dentro del panel: *Borrar / Limpiar*, *Abrir / Guardar* y, al final, junto al estado del envío, **Enviar al vehículo** destacado.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |

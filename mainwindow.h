@@ -54,6 +54,7 @@ private slots:
     void abrirMision();
 
 private:
+    void organizarMision();
     void crearPestanas();
     void actualizarTabla();           // reescribe la tabla entera (al añadir o borrar puntos)
     void actualizarAlturas();         // recalcula solo las columnas calculadas, sin rehacer la tabla
