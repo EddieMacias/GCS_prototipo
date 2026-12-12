@@ -253,7 +253,7 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - Tres columnas, sin desplazamiento: **figura** | dimensiones, geometría y servo | tracción, navegación, seguridad y valores calculados.
 - Antes la columna de parámetros tenía scroll y "Seguridad (failsafe)" quedaba oculta; ahora todo se ve a la vez (cabe desde unos 980 × 560 px).
 - Las casillas tienen ancho fijo y las etiquetas van alineadas a la derecha: los números quedan juntos a su nombre.
-- La figura queda arriba, alineada con los recuadros, y el botón **?** va en la esquina de la imagen.
+- **v0.12.2:** la figura ocupa todo el alto de la columna izquierda: el resto del recuadro se pinta del azul del plano, con su cuadrícula. En pantallas más bajas (p. ej. 1280 × 720) se reduce sola, sin scroll.
 - Los valores calculados y la nota de los PID pasan a la columna derecha.
 - No cambia ningún parámetro: los archivos `.json` guardados se cargan igual.
 

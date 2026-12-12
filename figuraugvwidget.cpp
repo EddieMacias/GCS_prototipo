@@ -64,9 +64,7 @@ void FiguraUgvWidget::setDimensiones(double largoMm, double anchoMm, double alto
 void FiguraUgvWidget::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    // El botón "?" va en la esquina superior derecha de la imagen (no del recuadro)
-    const QRectF z = zonaImagen();
-    m_btnAyuda->move(int(z.right()) - m_btnAyuda->width() - 8, int(z.top()) + 8);
+    m_btnAyuda->move(width() - m_btnAyuda->width() - 8, 8);   // esquina superior derecha
 }
 
 void FiguraUgvWidget::mostrarGeometria(QWidget *padre)
@@ -89,13 +87,14 @@ void FiguraUgvWidget::mostrarGeometria(QWidget *padre)
     d.exec();
 }
 
-// Rectángulo donde cabe la imagen sin deformarla: centrada a lo ancho y pegada arriba,
-// para que quede alineada con los recuadros de parámetros de las otras columnas
+// Rectángulo donde cabe la imagen sin deformarla, centrada en el recuadro.
+// El resto del recuadro se pinta del mismo azul que el borde del plano, así la figura
+// ocupa toda la columna (todo el alto disponible) sin franjas vacías.
 QRectF FiguraUgvWidget::zonaImagen() const
 {
     const double escala = (std::min)(width() / double(m_plano.width()), height() / double(m_plano.height()));
     const QSizeF tam(m_plano.width() * escala, m_plano.height() * escala);
-    return QRectF(QPointF((width() - tam.width()) / 2.0, 0.0), tam);
+    return QRectF(QPointF((width() - tam.width()) / 2.0, (height() - tam.height()) / 2.0), tam);
 }
 
 void FiguraUgvWidget::paintEvent(QPaintEvent *)
@@ -104,13 +103,23 @@ void FiguraUgvWidget::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
 
-    // 1) El rectángulo donde cabe la imagen sin deformarla
+    // 1) Fondo azul del plano en todo el recuadro, con una cuadrícula suave como la del plano
+    static const QColor kAzulPlano(0, 24, 62);
+    p.fillRect(rect(), kAzulPlano);
+    p.setPen(QPen(QColor(255, 255, 255, 14), 1));
+    const int paso = 24;
+    for (int x = width() / 2 % paso; x < width(); x += paso)
+        p.drawLine(x, 0, x, height());
+    for (int y = height() / 2 % paso; y < height(); y += paso)
+        p.drawLine(0, y, width(), y);
+
+    // 2) El rectángulo donde cabe la imagen sin deformarla
     const QRectF zona = zonaImagen();
 
-    // 2) La imagen del plano (se le borraron los textos de las medidas)
+    // 3) La imagen del plano (se le borraron los textos de las medidas)
     p.drawPixmap(zona, m_plano, m_plano.rect());
 
-    // 3) Las cotas, en el mismo lugar donde estaban en el plano original: así siempre muestran
+    // 4) Las cotas, en el mismo lugar donde estaban en el plano original: así siempre muestran
     //    las medidas del formulario. Posición en fracciones de la imagen (0..1) y ángulo del texto.
     dibujarCota(p, zona, 0.0807, 0.4910, -90.0, m_alto);   // alto  (vertical, a la izquierda)
     dibujarCota(p, zona, 0.2440, 0.8502, 0.0, m_ancho);    // ancho (cota delantera)
