@@ -97,7 +97,11 @@ void SlamWidget::pasoDemostracion()
     }
     const double rumboDeseado = qRadiansToDegrees(std::atan2(d.x(), d.y()));   // 0° = Norte (+y)
     double error = std::remainder(rumboDeseado - m_rumbo, 360.0);
-    m_rumbo += std::clamp(error, -12.0, 12.0);                                 // gira poco a poco
+    const double giro = std::clamp(error, -12.0, 12.0);                        // gira poco a poco
+    m_rumbo += giro;
+    // Ángulo de las ruedas delanteras que produce ese giro (Ackermann: δ = atan(L·ω / v)), para dibujarlo
+    const double omega = qDegreesToRadians(giro) / kDt;
+    const double direccion = std::clamp(qRadiansToDegrees(std::atan(0.34 * omega / kVelocidad)), -30.0, 30.0);
     const double r = qDegreesToRadians(m_rumbo);
     m_pos += QPointF(std::sin(r), std::cos(r)) * kVelocidad * kDt;
 
@@ -117,7 +121,7 @@ void SlamWidget::pasoDemostracion()
         }
         ui->mapaSlam->marcarRayo(m_pos, impacto, mejor < kAlcanceLidar);
     }
-    ui->mapaSlam->setPose(m_pos, m_rumbo);
+    ui->mapaSlam->setPose(m_pos, m_rumbo, direccion);
     actualizarEtiquetas();
 }
 

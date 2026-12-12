@@ -1,4 +1,5 @@
 #include "mapaslamwidget.h"
+#include "iconougv.h"
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -8,6 +9,12 @@
 #include <QWheelEvent>
 #include <QtMath>
 #include <algorithm>
+
+namespace {
+// Tamaño del UGV (m): el mismo que usa por defecto la pestaña Plataforma UGV
+constexpr double kLargoUgv = 0.450;
+constexpr double kAnchoUgv = 0.285;
+}
 #include <cmath>
 
 namespace {
@@ -93,10 +100,11 @@ void MapaSlamWidget::marcarRayo(QPointF desde, QPointF hasta, bool impacto)
         actualizarCelda(b.x(), b.y(), kOcupado); // aquí chocó: obstáculo
 }
 
-void MapaSlamWidget::setPose(QPointF posicion, double rumboGrados)
+void MapaSlamWidget::setPose(QPointF posicion, double rumboGrados, double direccionGrados)
 {
     m_pose = posicion;
     m_rumbo = rumboGrados;
+    m_direccion = direccionGrados;
     if (m_trayectoria.isEmpty() || std::hypot(m_trayectoria.last().x() - posicion.x(),
                                               m_trayectoria.last().y() - posicion.y()) > 0.05)
         m_trayectoria.append(posicion);
@@ -171,14 +179,9 @@ void MapaSlamWidget::paintEvent(QPaintEvent *)
     p.setPen(QPen(QColor(255, 200, 0), 2));
     p.drawPolyline(camino);
 
-    const QPointF r = aPantalla(m_pose);
-    p.save();
-    p.translate(r);
-    p.rotate(m_rumbo);   // 0° = Norte (arriba)
-    p.setPen(QPen(Qt::black, 1.5));
-    p.setBrush(QColor(255, 120, 30));
-    p.drawPolygon(QPolygonF({QPointF(0, -12), QPointF(8, 9), QPointF(0, 4), QPointF(-8, 9)}));
-    p.restore();
+    // El mismo UGV que en el mapa de la misión, a escala real (con un tamaño mínimo para que se vea)
+    const double largoUgv = (std::max)(kLargoUgv * escala / m_resolucion, 34.0);
+    dibujarIconoUgv(p, aPantalla(m_pose), largoUgv, kAnchoUgv / kLargoUgv, m_rumbo, m_direccion);
 
     // 4) Paneles flotantes: escala (abajo a la izquierda) y leyenda (abajo a la derecha)
     const QFontMetrics fm = p.fontMetrics();
@@ -209,7 +212,7 @@ void MapaSlamWidget::paintEvent(QPaintEvent *)
     struct Item { QColor color; QString texto; bool linea; };
     const QList<Item> items = {{Qt::white, "Libre", false}, {Qt::black, "Obstáculo", false},
                                {QColor(128, 128, 128), "Sin explorar", false},
-                               {QColor(255, 200, 0), "Trayectoria", true}, {QColor(255, 120, 30), "UGV", false}};
+                               {QColor(255, 200, 0), "Trayectoria", true}, {QColor(11, 110, 153), "UGV", false}};
     qreal ancho = 12;
     for (const Item &it : items)
         ancho += 16 + fm.horizontalAdvance(it.texto) + 14;

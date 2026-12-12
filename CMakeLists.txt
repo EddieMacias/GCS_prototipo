@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(miniGcs VERSION 0.14.2 LANGUAGES CXX)
+project(miniGcs VERSION 0.14.3 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -20,6 +20,7 @@ qt_add_executable(miniGcs
     main.cpp
     mainwindow.h mainwindow.cpp mainwindow.ui
     mapwidget.h mapwidget.cpp
+    iconougv.h iconougv.cpp
     fuentesmapa.h
     puntomision.h
     modeloelevacion.h modeloelevacion.cpp

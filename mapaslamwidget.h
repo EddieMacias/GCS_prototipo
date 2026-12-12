@@ -17,7 +17,7 @@ public:
 
     void reiniciar(int celdasAncho, int celdasAlto, double resolucion);   // resolución en m/celda
     void marcarRayo(QPointF desde, QPointF hasta, bool impacto);          // un rayo del lidar
-    void setPose(QPointF posicion, double rumboGrados);
+    void setPose(QPointF posicion, double rumboGrados, double direccionGrados = 0.0);
     void setSeguirRobot(bool seguir);
 
     double resolucion() const { return m_resolucion; }
@@ -48,6 +48,7 @@ private:
     QImage m_imagen;              // una imagen en grises que se va pintando celda a celda
     QPointF m_pose;
     double m_rumbo = 0.0;
+    double m_direccion = 0.0;   // ángulo de las ruedas delanteras (°)
     QVector<QPointF> m_trayectoria;
 
     double m_zoom = 1.0;          // multiplicador sobre "que quepa entero"
