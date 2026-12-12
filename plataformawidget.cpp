@@ -1,4 +1,5 @@
 #include "plataformawidget.h"
+#include "formulariojson.h"
 #include "simuladorugv.h"
 #include "ui_plataformawidget.h"
 
@@ -10,11 +11,6 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QDoubleSpinBox>
-#include <QFile>
-#include <QSaveFile>
-#include <QFileDialog>
-#include <QJsonDocument>
-#include <QMessageBox>
 #include <QSpinBox>
 #include <QtMath>
 #include <algorithm>
@@ -166,73 +162,25 @@ QGroupBox *PlataformaWidget::sacarGrupo(const QString &nombre)
 
 QJsonObject PlataformaWidget::leerFormulario() const
 {
-    // Recorre TODAS las casillas de la pestaña (y de los grupos que se muestran en otra pestaña)
-    // y guarda su valor con su objectName como clave.
-    // Así, una casilla nueva en el diseñador se guarda sola, sin tocar este código.
-    QJsonObject datos;
-    for (const QWidget *raiz : raices()) {
-        for (const QDoubleSpinBox *c : raiz->findChildren<QDoubleSpinBox *>())
-            datos[c->objectName()] = c->value();
-        for (const QSpinBox *c : raiz->findChildren<QSpinBox *>())
-            datos[c->objectName()] = c->value();
-        for (const QCheckBox *c : raiz->findChildren<QCheckBox *>())
-            datos[c->objectName()] = c->isChecked();
-        for (const QComboBox *c : raiz->findChildren<QComboBox *>())
-            datos[c->objectName()] = c->currentIndex();
-    }
-    return datos;
+    // Esta pestaña y los grupos que se muestran en otra (los PID, en Sintonización)
+    return FormularioJson::leer(raices());
 }
 
 void PlataformaWidget::aplicarFormulario(const QJsonObject &datos)
 {
-    for (QWidget *raiz : raices()) {
-        for (QDoubleSpinBox *c : raiz->findChildren<QDoubleSpinBox *>())
-            if (datos.contains(c->objectName()))
-                c->setValue(datos[c->objectName()].toDouble());
-        for (QSpinBox *c : raiz->findChildren<QSpinBox *>())
-            if (datos.contains(c->objectName()))
-                c->setValue(datos[c->objectName()].toInt());
-        for (QCheckBox *c : raiz->findChildren<QCheckBox *>())
-            if (datos.contains(c->objectName()))
-                c->setChecked(datos[c->objectName()].toBool());
-        for (QComboBox *c : raiz->findChildren<QComboBox *>())
-            if (datos.contains(c->objectName()))
-                c->setCurrentIndex(std::clamp(datos[c->objectName()].toInt(), 0, c->count() - 1));
-    }
+    FormularioJson::aplicar(raices(), datos);
 }
 
 void PlataformaWidget::guardarArchivo()
 {
-    const QString ruta = QFileDialog::getSaveFileName(this, "Guardar configuración del UGV",
-                                                      "plataforma_ugv.json", "Configuración (*.json)");
-    if (ruta.isEmpty())
-        return;
-    // QSaveFile: o se guarda entero, o el archivo anterior queda intacto (disco lleno, pendrive...)
-    QSaveFile archivo(ruta);
-    const QByteArray datos = QJsonDocument(leerFormulario()).toJson(QJsonDocument::Indented);
-    if (!archivo.open(QIODevice::WriteOnly) || archivo.write(datos) != datos.size() || !archivo.commit()) {
-        QMessageBox::warning(this, "Error", "No se pudo guardar el archivo:\n" + archivo.errorString());
-        return;
-    }
+    FormularioJson::guardarConDialogo(this, "Guardar configuración del UGV", "plataforma_ugv.json", leerFormulario());
 }
 
 void PlataformaWidget::cargarArchivo()
 {
-    const QString ruta = QFileDialog::getOpenFileName(this, "Cargar configuración del UGV",
-                                                      QString(), "Configuración (*.json)");
-    if (ruta.isEmpty())
-        return;
-    QFile archivo(ruta);
-    if (!archivo.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, "Error", "No se pudo abrir el archivo:\n" + archivo.errorString());
-        return;
-    }
-    const QJsonDocument doc = QJsonDocument::fromJson(archivo.readAll());
-    if (!doc.isObject()) {
-        QMessageBox::warning(this, "Error", "El archivo no es una configuración válida de GRIFO.");
-        return;
-    }
-    aplicarFormulario(doc.object());
+    QJsonObject datos;
+    if (FormularioJson::cargarConDialogo(this, "Cargar configuración del UGV", datos))
+        aplicarFormulario(datos);
 }
 
 ParametrosUgv PlataformaWidget::parametrosUgv() const

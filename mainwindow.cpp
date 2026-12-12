@@ -252,13 +252,7 @@ void MainWindow::crearPestanas()
     // El UGV tiene dos bloques: control propulsivo (PID de los motores) y control de dirección.
     QGroupBox *pidMotores = plataformaUgv->sacarGrupo("grpPid");
     QGroupBox *pidDireccion = plataformaUgv->sacarGrupo("grpPidDireccion");
-    QGroupBox *pidUav = plataformaUav->findChild<QGroupBox *>("grpPidUav");
-    if (pidUav)
-        for (QBoxLayout *capa : plataformaUav->findChildren<QBoxLayout *>())
-            if (capa->indexOf(pidUav) >= 0) {
-                capa->removeWidget(pidUav);
-                break;
-            }
+    QGroupBox *pidUav = plataformaUav->sacarGrupo("grpPidUav");
 
     // Modo sintonización: una protección de ganancias por vehículo
     auto usuario = [this] { return m_usuario; };

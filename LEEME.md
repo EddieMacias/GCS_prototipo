@@ -257,6 +257,18 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - Los valores calculados y la nota de los PID pasan a la columna derecha.
 - No cambia ningún parámetro: los archivos `.json` guardados se cargan igual.
 
+## v0.12.3 · Orden de la interfaz (3): Plataforma Quadcopter
+
+- Misma distribución que el UGV, sin desplazamiento: **figura** | geometría, motores y límites de vuelo | seguridad y valores calculados.
+- **Figura nueva**, dibujada a escala con los valores del formulario (vista superior, estilo plano):
+  - brazos, motores numerados (orden PX4) y sentido de giro de cada hélice (azul horario, ámbar antihorario);
+  - cambia entre **Quad X** y **Quad +**;
+  - cota de la diagonal entre motores;
+  - si las hélices se tocan, se pintan en rojo y aparece un aviso con los milímetros que faltan.
+- **Valores calculados** (nuevo): relación empuje/peso (recomendado ≥ 2), gas aproximado en vuelo estacionario y separación entre puntas de hélices.
+- **Cargar… / Guardar…** ahora funcionan (antes no hacían nada) y hay **Valores por defecto**, que también restaura los PID de actitud de la pestaña Sintonización.
+- `formulariojson.h`: guardar/cargar compartido por las dos pestañas de plataforma.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |
