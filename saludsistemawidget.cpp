@@ -50,7 +50,6 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_lblGeneral = new QLabel(this);
     m_lblVariable = new QLabel(this);
     m_lblVariable->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_lblVariable->setWordWrap(true);
     auto *textos = new QVBoxLayout;
     textos->addWidget(m_lblGeneral);
     textos->addWidget(m_lblVariable);
@@ -70,17 +69,27 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_lblModoGnss = new QLabel(grupoGnss);
     m_lblModoGnss->setStyleSheet("font-size:14px");
     m_lblBaseRtk = new QLabel(grupoGnss);
-    m_lblBaseRtk->setWordWrap(true);
     m_lblBaseRtk->setStyleSheet("color: gray");
+    // Sin ajuste de línea (si no, la pestaña pide su alto "preferido" y aparece el scroll):
+    // la línea se recorta si no cabe y el texto completo queda en la ayuda
+    m_lblBaseRtk->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     capaGnss->addWidget(m_lblModoGnss);
     capaGnss->addSpacing(24);
     capaGnss->addWidget(m_lblBaseRtk, 1);
     raiz->addWidget(grupoGnss);
 
     // --- 3) Tabla de sensores ------------------------------------------------------------
-    m_grupoSensores = new QGroupBox("Sensores conectados (rojo = sin datos durante su timeout)", this);
+    m_grupoSensores = new QGroupBox("Sensores conectados (rojo = sin datos durante su timeout)  ⓘ", this);
+    m_grupoSensores->setToolTip("La Zynq cuenta las tramas válidas de cada sensor y las envía en GRIFO_SENSOR_HEALTH "
+                                "(5 Hz; 1 Hz en el perfil MÍNIMO).<br>Si el contador de un sensor no cambia durante su "
+                                "timeout, su semáforo pasa a rojo.<br>El timeout debe ser mayor que dos mensajes "
+                                "(0,4 s a 5 Hz; 2 s a 1 Hz).");
     new QVBoxLayout(m_grupoSensores);
     raiz->addWidget(m_grupoSensores);
+
+    // --- Abajo, en dos columnas: eventos (crecen con la ventana) | simulador ----------------
+    auto *filaAbajo = new QHBoxLayout;
+    raiz->addLayout(filaAbajo, 1);
 
     // --- 3) Eventos de los sensores ------------------------------------------------------
     auto *grupoReg = new QGroupBox("Eventos de los sensores", this);
@@ -88,26 +97,31 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_registro = new QPlainTextEdit(grupoReg);
     m_registro->setReadOnly(true);
     m_registro->setMaximumBlockCount(500);
-    m_registro->setMinimumHeight(60);
-    m_registro->setMaximumHeight(120);   // ~6 líneas: que toda la pestaña quepa en la ventana
+    m_registro->setMinimumHeight(60);   // crece con la ventana
     capaReg->addWidget(m_registro);
-    raiz->addWidget(grupoReg);
+    filaAbajo->addWidget(grupoReg, 1);
 
     // --- 4) Simulador: hace de vehículo para las dos pestañas (System Health y Checklist) ---
     auto *grupoSim = new QGroupBox("Simulador (prueba sin vehículo)", this);
     auto *capaSim = new QVBoxLayout(grupoSim);
+    // Columna compacta: una idea por fila
     auto *filaSim = new QHBoxLayout;
+    auto *filaFallas = new QHBoxLayout;
+    auto *filaFix = new QHBoxLayout;
     auto *filaEnlace = new QHBoxLayout;
+    m_chkSimular = new QCheckBox("Simular el vehículo", grupoSim);
+    m_chkSimular->setStyleSheet("font-weight: bold");
+    capaSim->addWidget(m_chkSimular);
+    capaSim->addLayout(filaFallas);
+    capaSim->addLayout(filaFix);
     capaSim->addLayout(filaSim);
     capaSim->addLayout(filaEnlace);
-    m_chkSimular = new QCheckBox("Simular el vehículo", grupoSim);
-    filaSim->addWidget(m_chkSimular);
-    filaSim->addSpacing(16);
-    filaSim->addWidget(new QLabel("Fallar:", grupoSim));
+    filaFallas->addWidget(new QLabel("Fallar:", grupoSim));
     m_cajaFallas = new QWidget(grupoSim);
     new QHBoxLayout(m_cajaFallas);
     m_cajaFallas->layout()->setContentsMargins(0, 0, 0, 0);
-    filaSim->addWidget(m_cajaFallas);
+    filaFallas->addWidget(m_cajaFallas);
+    filaFallas->addStretch();
     m_cmbFixSim = new QComboBox(grupoSim);
     m_cmbFixSim->addItems({"Sin fix", "GPS 3D", "DGPS (SBAS)"});
     m_cmbFixSim->setCurrentIndex(1);
@@ -115,12 +129,14 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_cmbFix2Sim->addItems({"No instalado", "Sin fix", "GPS 3D", "RTK float", "RTK fixed"});
     m_chkBateriaBaja = new QCheckBox("Batería baja", grupoSim);
     m_chkCortarEnlace = new QCheckBox("Cortar enlace", grupoSim);
-    m_chkEcoCorrupto = new QCheckBox("Eco corrupto (un dato vuelve distinto)", grupoSim);
+    m_chkEcoCorrupto = new QCheckBox("Eco corrupto", grupoSim);
+    m_chkEcoCorrupto->setToolTip("Un dato vuelve distinto en el eco de un envío");
     m_chkPerderEco = new QCheckBox("Perder un eco", grupoSim);
-    filaSim->addWidget(new QLabel("M9N:", grupoSim));
-    filaSim->addWidget(m_cmbFixSim);
-    filaSim->addWidget(new QLabel("F9P:", grupoSim));
-    filaSim->addWidget(m_cmbFix2Sim);
+    filaFix->addWidget(new QLabel("M9N:", grupoSim));
+    filaFix->addWidget(m_cmbFixSim);
+    filaFix->addWidget(new QLabel("F9P:", grupoSim));
+    filaFix->addWidget(m_cmbFix2Sim);
+    filaFix->addStretch();
     filaSim->addWidget(m_chkBateriaBaja);
     filaSim->addStretch();
     filaEnlace->addWidget(new QLabel("Enlace:", grupoSim));
@@ -142,17 +158,16 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_spnVelSim->setSuffix(" m/s");
     m_spnVelSim->setValue(std::clamp(ajustesSim.value("simulador/velocidad", 1.0).toDouble(), 0.1, 10.0));
     m_spnVelSim->setToolTip("Velocidad de crucero del UGV simulado; se puede cambiar mientras se mueve");
-    m_chkArranqueSim = new QCheckBox("Recorrer la misión al simular (sin checklist)", grupoSim);
+    m_chkArranqueSim = new QCheckBox("Recorrer la misión (sin checklist)", grupoSim);
     m_chkArranqueSim->setObjectName("arranqueAutomaticoSimulado");
     m_chkArranqueSim->setChecked(ajustesSim.value("simulador/arranqueAutomatico", true).toBool());
     m_chkArranqueSim->setToolTip("Solo en simulación: al marcar «Simular el vehículo», el UGV empieza a recorrer la misión cargada.\n"
                                  "Sin marcar, arranca con «Iniciar misión automática» del Checklist, como el vehículo real.");
     filaUgv->addWidget(new QLabel("UGV simulado:", grupoSim));
-    filaUgv->addWidget(new QLabel("velocidad", grupoSim));
     filaUgv->addWidget(m_spnVelSim);
-    filaUgv->addSpacing(12);
-    filaUgv->addWidget(m_chkArranqueSim);
     filaUgv->addStretch();
+    capaSim->addWidget(m_chkArranqueSim);
+    capaSim->addStretch();
     connect(m_spnVelSim, &QDoubleSpinBox::valueChanged, this, [this](double v) {
         QSettings().setValue("simulador/velocidad", v);
         emit velocidadSimuladaCambiada(v);
@@ -160,15 +175,7 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     connect(m_chkArranqueSim, &QCheckBox::toggled, this, [](bool marcado) {
         QSettings().setValue("simulador/arranqueAutomatico", marcado);
     });
-    raiz->addWidget(grupoSim);
-
-    auto *nota = new QLabel("La Zynq cuenta las tramas válidas de cada sensor y las envía en GRIFO_SENSOR_HEALTH (5 Hz; 1 Hz en el perfil "
-                            "MÍNIMO). Si el contador de un sensor no cambia durante su timeout, su semáforo pasa a rojo. "
-                            "El timeout debe ser mayor que dos mensajes (0,4 s a 5 Hz; 2 s a 1 Hz).", this);
-    nota->setWordWrap(true);
-    nota->setStyleSheet("color: gray");
-    raiz->addWidget(nota);
-    raiz->addStretch(1);   // lo que sobre de alto queda abajo, no repartido entre los grupos
+    filaAbajo->addWidget(grupoSim, 0);
 
     // --- Conexiones ------------------------------------------------------------------------
     m_simReloj = new QTimer(this);
@@ -313,6 +320,7 @@ void SaludSistemaWidget::setBaseRtkHabilitada(bool baseUsada)
                                   "el ZED-F9P del vehículo (GPS2) usa las correcciones de la base: "
                                   "RTK float ≈ decímetros · RTK fixed ≈ 1–2 cm.")
                               .arg(baseUsada ? "habilitada, pendiente de conectar (uso futuro)" : "sin usar"));
+    m_lblBaseRtk->setToolTip(m_lblBaseRtk->text());
 }
 
 // Cambia el estilo solo si es distinto: setStyleSheet recalcula fuentes y colores del widget

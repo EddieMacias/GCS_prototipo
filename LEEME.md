@@ -289,6 +289,13 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - Tabla: latitud y longitud se reparten el ancho (antes la última columna ocupaba casi todo) y filas más compactas.
 - Botones dentro del panel: *Borrar / Limpiar*, *Abrir / Guardar* y, al final, junto al estado del envío, **Enviar al vehículo** destacado.
 
+## v0.12.6 · Orden de la interfaz (6): System Health
+
+- Abajo, **dos columnas**: *Eventos de los sensores* (crece con la ventana; antes tenía un máximo de 6 líneas y sobraba espacio) | *Simulador* compacto, una idea por fila.
+- La nota sobre GRIFO_SENSOR_HEALTH y los timeouts pasa a la ayuda del icono **ⓘ** de «Sensores conectados».
+- La línea de la base RTK ya no ajusta línea (se recorta si no cabe; el texto completo, en su ayuda).
+- Sin scroll en 1512 × 945 ni en 1280 × 720.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |
