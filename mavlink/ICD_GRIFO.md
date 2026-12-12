@@ -458,7 +458,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el magnetómetro (fase 2) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
 - IMU (10.2): en la fase 1, comprobar si el yaw de UART-RVC es absoluto o relativo al arranque, y hacer la prueba de signos.
 - Encoders (10.3): medir las cuentas por vuelta de rueda (¿2048 u 11–16 pulsos por vuelta del motor?) y la reducción real.
-- Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; definir qué hace la posición central del interruptor de modo de la Futaba (propuesta: HOLD); añadir el parámetro `DIFERENCIAL`.
+- Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
 
 ## 10. Fichas de sensores
@@ -705,7 +705,7 @@ Con los valores actuales (T = 0.233 m, L = 0.340 m) y δ = 30°: k = 0.20, es de
 | Pulso del canal | Modo de la radio | Quién manda |
 |---|---|---|
 | < 1200 µs | **MANUAL** | La radio: v_ref y δ_ref salen de los sticks. GRIFO **no** puede cambiar el modo |
-| 1200–1700 µs | (central, por definir) | Propuesta: **HOLD**, el vehículo se detiene |
+| 1200–1700 µs | **HOLD** (central) | Nadie mueve el vehículo: motores a 0 y dirección al centro. GRIFO solo puede leer y enviar parámetros |
 | > 1700 µs | **AUTO** | GRIFO: misión, HOLD, TUNING… con `MAV_CMD_DO_SET_MODE` |
 
 - Usar **histéresis** (por ejemplo, entrar en MANUAL por debajo de 1200 µs y salir por encima de 1250 µs) para que el ruido del pulso no haga saltar el modo.
