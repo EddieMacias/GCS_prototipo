@@ -159,7 +159,7 @@ La Zynq suma 1 en `frames_ok[i]` por cada trama válida del sensor i, y en `fram
 - **Contador de ticks de la PL a 100 Hz** (suma 1 cada 10 ms desde el arranque; en uint32 tarda 497 días en dar la vuelta). Corre en la PL, independiente del PS.
 - **Se captura al armar cada mensaje**: cada contador de envío (el de cada mensaje periódico, a 5 Hz o 1 Hz) toma el valor del tick en el instante en que arma el mensaje y lo pone en `ticks`/`subticks` (mensajes propios). `subticks` es el valor del divisor de reloj dentro del tick, para separar eventos dentro de los 10 ms.
 - **`time_boot_ms = ticks × 10`** en **todos** los mensajes, también en los estándar (`ATTITUDE`, `GLOBAL_POSITION_INT`…). Así todo lo que llega a GRIFO y al datalogger comparte la misma base de tiempo de la PL.
-- `GRIFO_TIME_SYNC` (1 Hz) enlaza la hora UTC del PPS con el tick/subtick capturado en ese pulso: con eso, cualquier tick se convierte a hora UTC.
+- `GRIFO_TIME_SYNC` (1 Hz) enlaza la hora UTC del PPS con el tick/subtick capturado en ese pulso: con eso, cualquier tick se convierte a hora UTC. **Mientras el UGV no use el PPS**, se usa la hora de la época NMEA con el tick del `$` de su primera frase y `clk_hz = 0` (ver 10.1).
 - `TIMESYNC` (estándar; GRIFO lo pide cada 5 s y la Zynq responde) mide la latencia ida y vuelta del enlace.
 
 ### 4.7 Dos receptores GNSS en el vehículo
@@ -456,3 +456,66 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Decidir si la RPi4 hablará MAVLink (compid 191) o un protocolo propio hacia la Zynq.
 - Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
 - Fusión del rumbo del UGV (IMU + GPS): tipo de filtro (complementario o EKF), umbral de velocidad para usar el rumbo del GPS, constante de corrección y si se usa el magnetómetro parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
+- GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
+
+## 10. Fichas de sensores
+
+Una ficha por sensor: cómo llega a la Zynq, qué entrega, qué calcula la Zynq, qué va por el XBee a GRIFO y qué va solo al log de la SD.
+
+### 10.1 GPS1 · u-blox M9N
+
+| | |
+|---|---|
+| Conexión | UART al **PS** · **38400** 8N1 |
+| Protocolo | **NMEA** (texto) |
+| Frecuencia de navegación | **5 Hz** (`CFG-RATE-MEAS` = 200 ms) |
+| Parser | C en el PS, por interrupciones |
+| PPS | **No se usa** (de momento). La hora se toma del NMEA (ver "Tiempo sin PPS") |
+| Índice en System Health | 0 (`gps`) · timeout 1.5 s |
+
+**Frases que debe sacar el M9N.** A 38400 caben ~3 840 B/s. Con las frases por defecto a 5 Hz (sobre todo las GSV, que son 10–12 por época con 4 constelaciones) salen ~6–7 kB/s: **la UART se satura** y se pierden frases. Configuración recomendada (u-center → `CFG-MSGOUT-NMEA_ID_*_UART1`, guardar en RAM + BBR + Flash):
+
+| Frase | Para qué | Cada | B aprox. | B/s |
+|---|---|---|---:|---:|
+| `GGA` | hora, lat/lon, calidad del fix, satélites, HDOP, altitud, ondulación del geoide | 1 (5 Hz) | 75 | 375 |
+| `RMC` | fecha, velocidad sobre el suelo, rumbo de avance, estado A/V | 1 (5 Hz) | 70 | 350 |
+| `GST` | desviación típica de lat, lon y altitud (m) → `h_acc`, `v_acc` | 1 (5 Hz) | 60 | 300 |
+| `GSA` | modo 2D/3D, VDOP (una por constelación, ~4) | 5 (1 Hz) | 260 | 260 |
+| `GSV`, `GLL`, `VTG` | no se usan | **0 (apagadas)** | — | — |
+| **Total** | | | | **≈ 1 300 B/s (34 % de 38400)** |
+
+**De NMEA a `GPS_RAW_INT`** (1 Hz hacia GRIFO; 5 Hz al log):
+
+| Campo MAVLink | Origen NMEA | Conversión |
+|---|---|---|
+| `time_usec` | RMC fecha + GGA hora UTC | µs desde 1970 |
+| `fix_type` | GGA calidad + GSA modo | sin fix → 1; GSA modo 2 → 2 (2D); modo 3 → 3 (3D); GGA calidad 2 (SBAS/DGPS) → 4; 5 → 5 (RTK float); 4 → 6 (RTK fixed) |
+| `lat`, `lon` | GGA `ddmm.mmmmm` y N/S, E/W | grados × 10⁷ (entero: `gg·10⁷ + mm.mmmmm·10⁷/60`; en enteros de 64 bits, sin `float`) |
+| `alt` | GGA altitud MSL | mm |
+| `alt_ellipsoid` | GGA altitud + ondulación del geoide | mm |
+| `eph`, `epv` | GGA HDOP · GSA VDOP | × 100 (sin unidades) |
+| `vel` | RMC velocidad (nudos) | cm/s = nudos × 51.444 |
+| `cog` | RMC rumbo de avance (°) | cdeg (× 100). **Vacío** (parado) → 65535 |
+| `satellites_visible` | GGA satélites usados | tal cual (en NMEA 4.10 GGA llega como mucho a 12) |
+| `h_acc` | GST σ lat, σ lon | mm = √(σlat² + σlon²) × 1000 |
+| `v_acc` | GST σ alt | mm |
+| `vel_acc`, `hdg_acc` | — (NMEA no lo da) | 0 = desconocido |
+| `yaw` | — | 0 = no disponible |
+
+`GLOBAL_POSITION_INT` (5 Hz) **no** sale directo del GPS: sale de la fusión con la IMU (ficha 10.2).
+
+**Reglas del parser.**
+- La interrupción solo guarda bytes en un buffer circular y, al ver `$`, **captura el tick** de la PL. El análisis se hace fuera de la interrupción.
+- Comprobar el checksum `*hh` de cada frase: válida → `frames_ok[0]++`; checksum o formato mal → `frames_err[0]++`.
+- Ignorar el talker (`GP`, `GN`, `GL`…): mirar solo las tres letras de la frase.
+- Campos vacíos = dato no disponible (no 0). Sin fix, GGA trae lat/lon vacíos.
+- **Una época** = GGA + RMC (+ GST) con la misma hora `hhmmss.ss`. Solo cuando está completa se actualiza la posición que usan el guiado y la telemetría.
+
+**Tiempo sin PPS.** `GRIFO_TIME_SYNC` (1 Hz) se rellena así mientras no haya PPS:
+- `time_unix_usec` = hora UTC de la época (GGA + RMC);
+- `ticks_pps` / `subticks_pps` = tick capturado en el `$` de la **primera frase** de esa época;
+- `clk_hz` = **0** (indica a GRIFO y al datalogger que la referencia es NMEA, no PPS).
+
+Error esperado: el M9N saca el NMEA unos decenas de ms después de la época, y una frase tarda ~20 ms en llegar a 38400. Queda un retraso casi fijo de ~30–80 ms con ~10 ms de variación: suficiente para alinear el log con la hora UTC, no para medir tiempos finos. Con el PPS en la PL se baja a < 1 µs.
+
+**Log de la SD.** Todas las frases NMEA crudas, cada una con el tick de su `$` (≈ 1.3 kB/s). Así se puede reprocesar el GPS en MATLAB sin depender del parser.

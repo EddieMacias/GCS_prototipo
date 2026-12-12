@@ -10,7 +10,7 @@ typedef struct __mavlink_grifo_time_sync_t {
  uint64_t time_unix_usec; /*< [us] Hora UTC del pulso PPS (0 = sin fix).*/
  uint32_t ticks_pps; /*<  Tick (100 Hz) capturado en el flanco del PPS.*/
  uint32_t subticks_pps; /*<  Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS.*/
- uint32_t clk_hz; /*< [Hz] Frecuencia real del reloj, medida entre dos PPS.*/
+ uint32_t clk_hz; /*< [Hz] Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso).*/
 } mavlink_grifo_time_sync_t;
 
 #define MAVLINK_MSG_ID_GRIFO_TIME_SYNC_LEN 20
@@ -55,7 +55,7 @@ typedef struct __mavlink_grifo_time_sync_t {
  * @param time_unix_usec [us] Hora UTC del pulso PPS (0 = sin fix).
  * @param ticks_pps  Tick (100 Hz) capturado en el flanco del PPS.
  * @param subticks_pps  Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS.
- * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS.
+ * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso).
  * @return length of the message in bytes (excluding serial stream start sign)
  */
 static inline uint16_t mavlink_msg_grifo_time_sync_pack(uint8_t system_id, uint8_t component_id, mavlink_message_t* msg,
@@ -93,7 +93,7 @@ static inline uint16_t mavlink_msg_grifo_time_sync_pack(uint8_t system_id, uint8
  * @param time_unix_usec [us] Hora UTC del pulso PPS (0 = sin fix).
  * @param ticks_pps  Tick (100 Hz) capturado en el flanco del PPS.
  * @param subticks_pps  Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS.
- * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS.
+ * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso).
  * @return length of the message in bytes (excluding serial stream start sign)
  */
 static inline uint16_t mavlink_msg_grifo_time_sync_pack_status(uint8_t system_id, uint8_t component_id, mavlink_status_t *_status, mavlink_message_t* msg,
@@ -134,7 +134,7 @@ static inline uint16_t mavlink_msg_grifo_time_sync_pack_status(uint8_t system_id
  * @param time_unix_usec [us] Hora UTC del pulso PPS (0 = sin fix).
  * @param ticks_pps  Tick (100 Hz) capturado en el flanco del PPS.
  * @param subticks_pps  Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS.
- * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS.
+ * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso).
  * @return length of the message in bytes (excluding serial stream start sign)
  */
 static inline uint16_t mavlink_msg_grifo_time_sync_pack_chan(uint8_t system_id, uint8_t component_id, uint8_t chan,
@@ -211,7 +211,7 @@ static inline uint16_t mavlink_msg_grifo_time_sync_encode_status(uint8_t system_
  * @param time_unix_usec [us] Hora UTC del pulso PPS (0 = sin fix).
  * @param ticks_pps  Tick (100 Hz) capturado en el flanco del PPS.
  * @param subticks_pps  Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS.
- * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS.
+ * @param clk_hz [Hz] Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso).
  */
 #ifdef MAVLINK_USE_CONVENIENCE_FUNCTIONS
 
@@ -318,7 +318,7 @@ static inline uint32_t mavlink_msg_grifo_time_sync_get_subticks_pps(const mavlin
 /**
  * @brief Get field clk_hz from grifo_time_sync message
  *
- * @return [Hz] Frecuencia real del reloj, medida entre dos PPS.
+ * @return [Hz] Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso).
  */
 static inline uint32_t mavlink_msg_grifo_time_sync_get_clk_hz(const mavlink_message_t* msg)
 {

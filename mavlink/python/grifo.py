@@ -7139,7 +7139,8 @@ class MAVLink_grifo_time_sync_message(MAVLink_message):
     """
     Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA
     capturados en ese pulso. Permite alinear GCS, datalogger y
-    vehículo. 1 Hz.
+    vehículo. 1 Hz. Sin PPS: hora UTC de la época NMEA, tick capturado
+    en el $ de su primera frase y clk_hz = 0 (ver ICD 10.1).
     """
 
     id = MAVLINK_MSG_ID_GRIFO_TIME_SYNC
@@ -19578,11 +19579,13 @@ class MAVLink(object):
         """
         Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA capturados en
         ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz.
+        Sin PPS: hora UTC de la época NMEA, tick capturado en el $ de
+        su primera frase y clk_hz = 0 (ver ICD 10.1).
 
         time_unix_usec            : Hora UTC del pulso PPS (0 = sin fix). [us] (type:uint64_t)
         ticks_pps                 : Tick (100 Hz) capturado en el flanco del PPS. (type:uint32_t)
         subticks_pps              : Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS. (type:uint32_t)
-        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. [Hz] (type:uint32_t)
+        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso). [Hz] (type:uint32_t)
 
         """
         return MAVLink_grifo_time_sync_message(time_unix_usec, ticks_pps, subticks_pps, clk_hz)
@@ -19591,11 +19594,13 @@ class MAVLink(object):
         """
         Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA capturados en
         ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz.
+        Sin PPS: hora UTC de la época NMEA, tick capturado en el $ de
+        su primera frase y clk_hz = 0 (ver ICD 10.1).
 
         time_unix_usec            : Hora UTC del pulso PPS (0 = sin fix). [us] (type:uint64_t)
         ticks_pps                 : Tick (100 Hz) capturado en el flanco del PPS. (type:uint32_t)
         subticks_pps              : Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS. (type:uint32_t)
-        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. [Hz] (type:uint32_t)
+        clk_hz                    : Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso). [Hz] (type:uint32_t)
 
         """
         self.send(self.grifo_time_sync_encode(time_unix_usec, ticks_pps, subticks_pps, clk_hz), force_mavlink1=force_mavlink1)

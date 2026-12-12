@@ -128,11 +128,11 @@
     </message>
 
     <message id="42501" name="GRIFO_TIME_SYNC">
-      <description>Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA capturados en ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz.</description>
+      <description>Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA capturados en ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz. Sin PPS: hora UTC de la época NMEA, tick capturado en el $ de su primera frase y clk_hz = 0 (ver ICD 10.1).</description>
       <field type="uint64_t" name="time_unix_usec" units="us">Hora UTC del pulso PPS (0 = sin fix).</field>
       <field type="uint32_t" name="ticks_pps">Tick (100 Hz) capturado en el flanco del PPS.</field>
       <field type="uint32_t" name="subticks_pps">Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS.</field>
-      <field type="uint32_t" name="clk_hz" units="Hz">Frecuencia real del reloj, medida entre dos PPS.</field>
+      <field type="uint32_t" name="clk_hz" units="Hz">Frecuencia real del reloj, medida entre dos PPS. 0 = sin PPS (referencia NMEA, ~30-80 ms de retraso).</field>
     </message>
 
     <message id="42502" name="GRIFO_SENSOR_HEALTH">
