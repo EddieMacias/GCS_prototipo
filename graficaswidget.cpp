@@ -1,6 +1,7 @@
 #include "graficaswidget.h"
 #include "ui_graficaswidget.h"
 
+#include <QLabel>
 #include <QRandomGenerator>
 #include <QtMath>
 #include <algorithm>
@@ -38,6 +39,31 @@ GraficasWidget::GraficasWidget(QWidget *parent)
 
     const QList<ScopeWidget *> scopes = findChildren<ScopeWidget *>();
 
+    // Rejilla más compacta: las gráficas casi pegadas
+    ui->rejillaScopes->setSpacing(4);
+    ui->layoutGraficas->setSpacing(4);
+
+    // Doble clic sobre una gráfica: ocupa toda la pestaña; otro doble clic, vuelven todas
+    for (ScopeWidget *s : scopes) {
+        s->setToolTip("Doble clic para ampliar esta gráfica (y otra vez para ver todas)");
+        connect(s, &ScopeWidget::dobleClic, this, [scopes, s] {
+            const bool ampliar = std::any_of(scopes.begin(), scopes.end(),
+                                             [](ScopeWidget *o) { return o->isVisible(); }) &&
+                                 std::count_if(scopes.begin(), scopes.end(),
+                                               [](ScopeWidget *o) { return o->isVisible(); }) > 1;
+            for (ScopeWidget *o : scopes) {
+                o->setVisible(!ampliar || o == s);
+                o->setAmpliado(ampliar && o == s);
+            }
+        });
+    }
+
+    // Aviso de datos simulados (ámbar = precaución): que no se confundan con telemetría real
+    m_lblDemo = new QLabel("● DATOS SIMULADOS", this);
+    m_lblDemo->setStyleSheet("QLabel { color: #E9B44C; font-weight: bold; }");
+    m_lblDemo->setToolTip("Las gráficas muestran el UGV simulado del modo demostración, no el vehículo");
+    ui->barraGraficas->insertWidget(ui->barraGraficas->indexOf(ui->chkDemo), m_lblDemo);
+
     connect(ui->cmbVentana, &QComboBox::currentIndexChanged, this, [scopes](int i) {
         const double segundos[] = {10, 30, 60, 120};
         for (ScopeWidget *s : scopes)
@@ -56,6 +82,7 @@ GraficasWidget::GraficasWidget(QWidget *parent)
     connect(ui->chkDemo, &QCheckBox::toggled, this, [this](bool activo) {
         if (activo) m_timerDemo.start();
         else m_timerDemo.stop();
+        m_lblDemo->setVisible(activo);
     });
 
     connect(&m_timerDemo, &QTimer::timeout, this, &GraficasWidget::pasoDemostracion);
@@ -73,6 +100,13 @@ void GraficasWidget::configurarScopes()
 {
     // Referencias en línea discontinua, valores reales en línea continua (como en Simulink)
     const QColor amarillo(255, 210, 0), cian(0, 200, 255), magenta(255, 90, 200), verde(80, 220, 120);
+
+    // Alto mínimo de cada eje: con la señal estable, el ruido no parece una oscilación
+    ui->scopeVelocidad->setSpanMinimo(0.5);
+    ui->scopeRumbo->setSpanMinimo(10.0);
+    ui->scopeRuedas->setSpanMinimo(0.5);
+    ui->scopeXte->setSpanMinimo(1.0);
+    ui->scopeDistancia->setSpanMinimo(2.0);
 
     ui->scopeVelocidad->setTitulo("Velocidad lineal", "m/s");
     m_sVRef = ui->scopeVelocidad->agregarSerie("Referencia", amarillo, true);

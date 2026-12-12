@@ -1,7 +1,9 @@
 #include "scopewidget.h"
 
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -74,6 +76,17 @@ void ScopeWidget::setRangoAutomatico()
     update();
 }
 
+void ScopeWidget::setSpanMinimo(double span)
+{
+    m_spanMinimo = span;
+    update();
+}
+
+void ScopeWidget::mouseDoubleClickEvent(QMouseEvent *)
+{
+    emit dobleClic();
+}
+
 void ScopeWidget::setPausado(bool pausado)
 {
     m_pausado = pausado;
@@ -98,7 +111,9 @@ void ScopeWidget::paintEvent(QPaintEvent *)
 
     const QFontMetrics fm = p.fontMetrics();
     const int margenIzq = fm.horizontalAdvance("-000.0") + 12;
-    const QRectF zona(margenIzq, fm.height() + 10, width() - margenIzq - 10, height() - 2 * fm.height() - 18);
+    // A la derecha, sitio para la última etiqueta de tiempo ("30 s")
+    const int margenDer = fm.horizontalAdvance("000 s") / 2 + 6;
+    const QRectF zona(margenIzq, fm.height() + 10, width() - margenIzq - margenDer, height() - 2 * fm.height() - 18);
 
     // 1) Ventana de tiempo visible: [tFin − ventana, tFin]
     const double tFin = (std::max)(m_pausado ? m_tPausa : m_tUltimo, m_ventana);
@@ -116,7 +131,13 @@ void ScopeWidget::paintEvent(QPaintEvent *)
                     hay = true;
                 }
         if (!hay) { yMin = -1.0; yMax = 1.0; }
-        const double margen = (std::max)((yMax - yMin) * 0.1, 0.1);
+        // Alto mínimo del eje: si la señal casi no cambia, el ruido no se ve como una oscilación enorme
+        if (yMax - yMin < m_spanMinimo) {
+            const double centro = (yMin + yMax) / 2.0;
+            yMin = centro - m_spanMinimo / 2.0;
+            yMax = centro + m_spanMinimo / 2.0;
+        }
+        const double margen = (yMax - yMin) * 0.1;
         yMin -= margen;
         yMax += margen;
     }
@@ -128,7 +149,9 @@ void ScopeWidget::paintEvent(QPaintEvent *)
 
     // 3) Rejilla y etiquetas
     p.setPen(QPen(kRejilla, 1));
-    const double pasoY = pasoBonito(yMax - yMin);
+    // Unas 5 rayas; menos si la gráfica es bajita (pantallas pequeñas), para que no se amontonen
+    const double divisiones = std::clamp(zona.height() / 30.0, 3.0, 5.0);
+    const double pasoY = pasoBonito((yMax - yMin) * 5.0 / divisiones);
     for (double y = std::ceil(yMin / pasoY) * pasoY; y <= yMax; y += pasoY) {
         const QPointF a = aPantalla(tIni, y);
         p.setPen(QPen(kRejilla, 1));
@@ -172,8 +195,14 @@ void ScopeWidget::paintEvent(QPaintEvent *)
     QFont negrita = p.font();
     negrita.setBold(true);
     p.setFont(negrita);
-    p.drawText(QPointF(zona.left(), fm.height() + 2), m_unidad.isEmpty() ? m_titulo : m_titulo + " (" + m_unidad + ")");
+    const QString titulo = m_unidad.isEmpty() ? m_titulo : m_titulo + " (" + m_unidad + ")";
+    p.drawText(QPointF(zona.left(), fm.height() + 2), titulo);
+    const qreal finTitulo = zona.left() + QFontMetrics(negrita).horizontalAdvance(titulo);
     p.setFont(font());
+    if (m_ampliado) {   // ayuda discreta junto al título
+        p.setPen(kRejilla.lighter(220));
+        p.drawText(QPointF(finTitulo + 10, fm.height() + 2), "· doble clic para ver todas");
+    }
     double x = zona.right();
     for (int i = m_series.size() - 1; i >= 0; --i) {
         const Serie &s = m_series[i];

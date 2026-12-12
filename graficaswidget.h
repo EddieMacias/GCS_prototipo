@@ -32,6 +32,7 @@ private:
 
     Ui::GraficasWidget *ui;
     QTimer m_timerDemo;
+    class QLabel *m_lblDemo = nullptr;
 
     // Índices de las series de cada scope
     int m_sVRef, m_sV, m_sPsiRef, m_sPsi, m_sDeltaRef, m_sDelta;

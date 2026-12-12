@@ -312,6 +312,15 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - Botones de zoom del mapa con el estilo oscuro flotante de la pestaña Misión.
 - Barra inferior: mandos de la misión y una **barra de progreso por waypoints**.
 
+## v0.12.9 — Gráficas más legibles
+
+- **Doble clic** sobre una gráfica: ocupa toda la pestaña; otro doble clic y vuelven las seis.
+- Eje Y con **alto mínimo** por gráfica (rumbo 10°, velocidad 0,5 m/s, XTE 1 m…): con la señal
+  estable, el ruido ya no parece una oscilación enorme.
+- Menos rayas en el eje Y cuando la gráfica es bajita; la última etiqueta de tiempo ya no se corta.
+- Aviso ámbar **● DATOS SIMULADOS** mientras el modo demostración está activo.
+- Gráficas más juntas (menos espacio entre ellas).
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |

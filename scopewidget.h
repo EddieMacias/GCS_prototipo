@@ -21,11 +21,17 @@ public:
     void setVentana(double segundos);            // cuántos segundos se ven
     void setRangoY(double minimo, double maximo); // eje Y fijo
     void setRangoAutomatico();                    // eje Y según los datos
+    void setSpanMinimo(double span);              // automático: alto mínimo del eje (el ruido no se agranda)
+    void setAmpliado(bool ampliado) { m_ampliado = ampliado; update(); }
     void setPausado(bool pausado);
     void limpiar();
 
+signals:
+    void dobleClic();   // la pestaña lo usa para ampliar o restaurar esta gráfica
+
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
 
 private:
     struct Serie
@@ -44,6 +50,8 @@ private:
     double m_tUltimo = 0.0;      // tiempo de la muestra más reciente
     bool m_pausado = false;
     double m_tPausa = 0.0;       // tiempo congelado mientras está en pausa
+    double m_spanMinimo = 0.2;
+    bool m_ampliado = false;
 };
 
 #endif // SCOPEWIDGET_H
