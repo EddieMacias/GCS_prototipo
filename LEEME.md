@@ -336,6 +336,15 @@ prueba del CRC de ganancias (`0xD3A3470D`).
   rojo error o "sin imagen hace N s" (vigilancia de 8 s).
 - La miniatura de la pestaña **Operación** muestra el mismo video.
 
+## v0.13.1 — SLAM con controles sobre el mapa
+
+- El mapa ocupa toda la pestaña; la línea de leyenda de abajo desapareció.
+- Paneles oscuros flotantes: **escala** automática (50 cm, 1 m, 2 m, 5 m…) abajo a la izquierda y
+  **leyenda** con muestras de color abajo a la derecha.
+- Botones **+ / −** y **⌖ centrar en el UGV** (vuelve a seguirlo) arriba a la derecha.
+- Al arrastrar el mapa ya no salta la vista; el zoom con botones acerca sobre el centro.
+- Fondo fuera de la cuadrícula con el color del tema oscuro, y aviso ámbar **● DATOS SIMULADOS**.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |

@@ -2,6 +2,7 @@
 #include "ui_slamwidget.h"
 
 #include <QFileDialog>
+#include <QLabel>
 #include <QMessageBox>
 #include <QtMath>
 #include <cmath>
@@ -19,6 +20,19 @@ SlamWidget::SlamWidget(QWidget *parent)
     , ui(new Ui::SlamWidget)
 {
     ui->setupUi(this);
+
+    // La leyenda y la ayuda ahora están sobre el mapa (paneles flotantes y tooltip)
+    ui->lblNotaSlam->hide();
+    // Aviso de datos simulados (ámbar = precaución), como en Gráficas
+    auto *lblDemo = new QLabel("● DATOS SIMULADOS", this);
+    lblDemo->setStyleSheet("QLabel { color: #E9B44C; font-weight: bold; }");
+    lblDemo->setToolTip("El mapa lo genera un lidar virtual; el real llegará por Wi-Fi desde la Raspberry Pi");
+    ui->barraSlam->insertWidget(ui->barraSlam->indexOf(ui->chkDemoSlam), lblDemo);
+    ui->layoutSlam->setSpacing(4);
+    connect(ui->chkDemoSlam, &QCheckBox::toggled, lblDemo, &QLabel::setVisible);
+    connect(ui->mapaSlam, &MapaSlamWidget::seguimientoActivado, this, [this] {
+        ui->chkSeguirRobot->setChecked(true);
+    });
 
     connect(ui->chkDemoSlam, &QCheckBox::toggled, this, [this](bool activo) {
         if (activo) m_timerDemo.start();

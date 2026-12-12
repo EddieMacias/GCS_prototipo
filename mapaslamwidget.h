@@ -26,15 +26,20 @@ public:
 
 signals:
     void seguimientoDesactivado();   // el usuario arrastró el mapa
+    void seguimientoActivado();      // pulsó el botón "centrar en el UGV"
 
 protected:
     void paintEvent(QPaintEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     QPoint aCelda(QPointF metros) const;
+    double escala() const;              // píxeles de pantalla por celda
+    QPointF centroSeguimiento() const;  // desplazamiento que deja al UGV en el centro
+    void zoom(double factor);
     void actualizarCelda(int cx, int cy, float incremento);
 
     int m_ancho = 0, m_alto = 0;
@@ -49,6 +54,7 @@ private:
     QPointF m_desplazamiento;     // píxeles de pantalla
     QPoint m_ultimoMouse;
     bool m_seguir = true;
+    class QToolButton *m_btnAcercar = nullptr, *m_btnAlejar = nullptr, *m_btnCentrar = nullptr;
 };
 
 #endif // MAPASLAMWIDGET_H
