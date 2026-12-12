@@ -72,12 +72,12 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_lblModoGnss->setStyleSheet("font-size:14px");
     m_lblBaseRtk = new QLabel(grupoGnss);
     m_lblBaseRtk->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
-    // Sin ajuste de línea (si no, la pestaña pide su alto "preferido" y aparece el scroll):
-    // la línea se recorta si no cabe y el texto completo queda en la ayuda
-    m_lblBaseRtk->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    // Tres líneas cortas (el mismo alto que el bloque de la izquierda) alineadas a la derecha;
+    // la explicación completa queda en la ayuda (ⓘ)
+    m_lblBaseRtk->setAlignment(Qt::AlignRight | Qt::AlignTop);
     capaGnss->addWidget(m_lblModoGnss);
-    capaGnss->addSpacing(24);
-    capaGnss->addWidget(m_lblBaseRtk, 1);
+    capaGnss->addStretch(1);
+    capaGnss->addWidget(m_lblBaseRtk, 0, Qt::AlignTop);
     raiz->addWidget(grupoGnss);
 
     // --- 3) Tabla de sensores ------------------------------------------------------------
@@ -318,11 +318,14 @@ bool SaludSistemaWidget::arranqueAutomatico() const
 void SaludSistemaWidget::setBaseRtkHabilitada(bool baseUsada)
 {
     // Texto fijo: se escribe solo cuando cambia la opción (no 5 veces por segundo)
-    m_lblBaseRtk->setText(QString("Base RTK (ZED-F9P junto a GRIFO): %1. El M9N (GPS1) da metros y es el respaldo; "
-                                  "el ZED-F9P del vehículo (GPS2) usa las correcciones de la base: "
-                                  "RTK float ≈ decímetros · RTK fixed ≈ 1–2 cm.")
-                              .arg(baseUsada ? "habilitada, pendiente de conectar (uso futuro)" : "sin usar"));
-    m_lblBaseRtk->setToolTip(m_lblBaseRtk->text());
+    const QString estado = baseUsada ? "habilitada, pendiente de conectar" : "sin usar";
+    m_lblBaseRtk->setText(QString("<b>Base RTK:</b> %1 &nbsp;ⓘ<br>"
+                                  "M9N (GPS1): metros · respaldo<br>"
+                                  "F9P (GPS2) con la base: float ≈ dm · fixed ≈ 1–2 cm").arg(estado));
+    m_lblBaseRtk->setToolTip(QString("Base RTK (ZED-F9P junto a GRIFO): %1 (uso futuro).\n"
+                                     "El M9N (GPS1) da precisión de metros y es el respaldo.\n"
+                                     "El ZED-F9P del vehículo (GPS2) usa las correcciones de la base:\n"
+                                     "RTK float ≈ decímetros · RTK fixed ≈ 1–2 cm.").arg(estado));
 }
 
 // Cambia el estilo solo si es distinto: setStyleSheet recalcula fuentes y colores del widget
