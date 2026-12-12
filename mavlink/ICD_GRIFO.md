@@ -452,7 +452,6 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Medir el caudal real del XBee y ajustar las frecuencias de la sección 6.
 - Confirmar el bus del barómetro del quad y su frecuencia.
 - Definir los modos propios del quad (despegue, aterrizaje) cuando se desarrolle su autopiloto.
-- Decidir si la RPi4 hablará MAVLink (compid 191) o un protocolo propio hacia la Zynq.
 - Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
 - Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el magnetómetro (fase 2) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
 - IMU (10.2): en la fase 1, comprobar si el yaw de UART-RVC es absoluto o relativo al arranque, y hacer la prueba de signos.
@@ -461,6 +460,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
 - Radio (10.6): confirmar los números de canal (modo, sentido, auxiliar) y programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
 - Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; elegir el sensor (recomendado INA226); sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
+- RPi4 (10.8): unir las masas (GND) de la RPi y la Zynq; alimentar la RPi con su propio regulador de 5.1 V / 3 A; enviar el HEARTBEAT por la UART; elegir el lidar.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
 
 ## 10. Fichas de sensores
@@ -879,3 +879,40 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Seguridad). `VOLTMIN` se sust
 | `VCELDACRIT` | Crítica → volver a Home (en AUTO) | V/celda | 3.0..4.0 | 3.30 |
 | `VCELDAHOLD` | Protección → HOLD | V/celda | 3.0..4.0 | 3.20 |
 | `MOTORVNOM` | Voltaje nominal de los motores (compensación de voltaje) | V | 3..48 | 12 |
+
+### 10.8 Raspberry Pi 4 (cámara y, en el futuro, lidar y SLAM)
+
+| | Hoy | Futuro |
+|---|---|---|
+| Cámara | **Pi Camera HQ** (12 MP, CSI) | — |
+| Video | Servidor web propio (OpenCV + HTML) en la RPi: cualquiera en la red con la IP lo ve | RTSP en H.264 por hardware (ver abajo) |
+| Lidar / SLAM | — (sin comprar) | Lidar 2D por USB + SLAM en la RPi |
+| Enlace con la Zynq | UART a **3.3 V** (TX y RX), sin protocolo todavía | MAVLink, compid **191** |
+| Índice en System Health | 3 (`rpi`) · timeout 2.0 s | |
+
+**Conexión eléctrica.**
+- Los dos lados trabajan a 3.3 V: TX de la RPi → RX de la Zynq y TX de la Zynq → RX de la RPi, sin adaptador.
+- **Hace falta un tercer cable: la masa (GND) común.** Sin ella la UART funciona a ratos o nada.
+- **Alimentación:** la RPi4 necesita **5.1 V y hasta 3 A**. Con la cámara y, más adelante, el lidar, conviene darle **su propio regulador** y no compartir el de 5 V con el servo: los picos del servo la reinician o la ralentizan (el aviso del rayo amarillo).
+
+**La UART habla MAVLink desde el principio** (decisión cerrada). La RPi usa `pymavlink` con el dialecto de GRIFO (`mavlink/python/grifo.py`, ya generado) a **115200**:
+- **Ya, sin lidar:** la RPi envía `HEARTBEAT` a 1 Hz (sysid del vehículo, compid 191, `MAV_TYPE_ONBOARD_CONTROLLER`). La Zynq cuenta cada uno válido en `frames_ok[3]`: así el System Health de GRIFO muestra si la RPi está viva. Si la cámara falla o la RPi se calienta, puede mandar `STATUSTEXT` y la Zynq lo reenvía a GRIFO.
+- **Con el lidar** (futuro), por la misma UART:
+
+| Mensaje | De → a | Qué | Frecuencia | B/s |
+|---|---|---|---|---:|
+| `HEARTBEAT` | RPi → Zynq | La RPi está viva | 1 Hz | 21 |
+| `OBSTACLE_DISTANCE` | RPi → Zynq | Distancia mínima en 72 sectores de 5° alrededor del UGV | 10 Hz | ~1 670 |
+| `LOCAL_POSITION_NED` | RPi → Zynq | Pose del SLAM (x, y, rumbo) | 10 Hz | ~400 |
+| **Total** | | | | **~2.1 kB/s (18 % de 115200)** |
+
+Con el lidar, una regla de seguridad en la Zynq: en AUTO, si hay un obstáculo **delante** a menos de `OBSTDIST` (propuesto 0.5 m), **HOLD** y aviso a GRIFO.
+
+**Video hacia GRIFO.**
+- Va por **Wi-Fi**, nunca por el XBee.
+- En la pestaña Comunicaciones de GRIFO hay que poner la **dirección directa del flujo de video**, no la de la página HTML. Con un servidor OpenCV suele ser algo como `http://IP:puerto/video_feed` (MJPEG). GRIFO lo reproduce con Qt Multimedia.
+- **Mejora recomendada para más adelante:** `rpicam-vid` (H.264 por hardware) + **MediaMTX** como servidor RTSP (`rtsp://IP:8554/cam`). Usa mucha menos CPU y menos ancho de banda que MJPEG, con menos retraso.
+- **Seguridad:** hoy cualquiera en la red ve el video. Mejor que la RPi cree **su propia red Wi-Fi con contraseña (WPA2)** a la que se conecta solo el Mac de GRIFO.
+- El Wi-Fi alcanza mucho menos que el XBee: lo normal es que el video se pierda antes que la telemetría. GRIFO ya lo muestra ("Sin imagen hace N s").
+
+**Lidar recomendado para empezar** (2D, barato, con drivers para ROS 2): LDROBOT **LD19** / **LD06** o Slamtec **RPLIDAR C1**. El SLAM se haría con **ROS 2** y **slam_toolbox** en la RPi. El mapa completo iría a GRIFO por Wi-Fi (la pestaña SLAM ya lo dibuja en modo demostración).
