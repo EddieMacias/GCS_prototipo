@@ -397,6 +397,8 @@ void MainWindow::crearPestanas()
                        [this] { return !m_sintUgv->bloqueadas(); });
     m_sintonia->setUav(pidUav, m_sintUav->panel(), [this] { return !m_sintUav->bloqueadas(); });
     m_sintonia->setVehiculoAereo(m_modoAereo);
+    if (m_operacion)
+        m_operacion->setVehiculoAereo(m_modoAereo);
 
     ChecklistMision::Proveedores prov;
     prov.elementosMision = [this] { return elementosMision(); };
@@ -849,6 +851,8 @@ void MainWindow::aplicarModoVehiculo(int indice)
         m_simUgv->setActivo(m_simulacionActiva && !m_modoAereo);   // el simulador de movimiento es del UGV
     if (m_sintonia)
         m_sintonia->setVehiculoAereo(m_modoAereo);
+    if (m_operacion)
+        m_operacion->setVehiculoAereo(m_modoAereo);   // tarjetas del UGV o del dron
 
     // UGV: ocultar todo lo de alturas. Quadcopter: mostrarlo
     ui->panelAlturas->setVisible(m_modoAereo);

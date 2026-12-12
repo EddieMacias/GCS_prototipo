@@ -208,9 +208,10 @@ void MapWidget::mostrarBotonesZoom()
         b->setToolTip(ayuda);
         b->setFixedSize(34, 34);
         b->setCursor(Qt::PointingHandCursor);
-        b->setStyleSheet("QToolButton { background: rgba(255,255,255,230); border: 1px solid #888; border-radius: 4px;"
-                         " font-size: 20px; font-weight: bold; color: #333; }"
-                         "QToolButton:hover { background: white; }");
+        // Mismo estilo oscuro flotante que los controles de la pestaña Misión
+        b->setStyleSheet("QToolButton { background: rgba(17,24,32,215); border: 1px solid rgba(52,67,79,230);"
+                         " border-radius: 6px; font-size: 20px; font-weight: bold; color: #E6EDF2; }"
+                         "QToolButton:hover { background: rgba(23,106,115,230); }");
         b->show();
         return b;
     };

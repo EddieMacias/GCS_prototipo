@@ -4,6 +4,7 @@
 #include <QWidget>
 
 class MapWidget;
+class QProgressBar;
 class TelemetriaVehiculo;
 struct ParametrosUgv;
 
@@ -27,9 +28,14 @@ public:
     // Muestra el estado del vehículo: instrumentos, icono en el mapa y tramo activo.
     // El mapa NO sigue al vehículo (moverlo durante la operación molesta): lo mueve el operador.
     void mostrarVehiculo(const TelemetriaVehiculo &telemetria, const ParametrosUgv &plataforma);
+    // Tarjetas del UGV (servo, ruedas) o del dron (roll / pitch)
+    void setVehiculoAereo(bool aereo);
 
 private:
+    void organizar();
+
     Ui::OperacionWidget *ui;
+    QProgressBar *m_progreso = nullptr;
 };
 
 #endif // OPERACIONWIDGET_H

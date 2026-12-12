@@ -303,6 +303,15 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - *Eventos del checklist* crece con la ventana (antes, máximo 6 líneas).
 - Los detalles de cada punto van en una línea (texto completo en la ayuda). Sin scroll en 1512 × 945 ni en 1280 × 720.
 
+## v0.12.8 — Operación con el mapa como protagonista
+
+- El mapa ocupa todo el centro. Desaparece la columna «Instrumentos» de la izquierda.
+- Columna derecha (340 px): mini System Health, **Telemetría** en tarjetas con números grandes
+  (Rumbo, Velocidad y, según el vehículo, Dirección/Ruedas del UGV o Roll/Pitch del dron) y Cámara (16:9).
+- El resumen GNSS repetido se quitó: ya lo muestra el mini System Health.
+- Botones de zoom del mapa con el estilo oscuro flotante de la pestaña Misión.
+- Barra inferior: mandos de la misión y una **barra de progreso por waypoints**.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |
