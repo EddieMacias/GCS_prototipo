@@ -455,7 +455,8 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Definir los modos propios del quad (despegue, aterrizaje) cuando se desarrolle su autopiloto.
 - Decidir si la RPi4 hablará MAVLink (compid 191) o un protocolo propio hacia la Zynq.
 - Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
-- Fusión del rumbo del UGV (IMU + GPS): tipo de filtro (complementario o EKF), umbral de velocidad para usar el rumbo del GPS, constante de corrección y si se usa el magnetómetro parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
+- Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el magnetómetro (fase 2) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
+- IMU (10.2): en la fase 1, comprobar si el yaw de UART-RVC es absoluto o relativo al arranque, y hacer la prueba de signos.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
 
 ## 10. Fichas de sensores
@@ -521,3 +522,106 @@ Con este margen se podría subir el M9N a 10 Hz (~4.6 kB/s, 40 %) si el guiado l
 Error esperado: el M9N saca el NMEA unos decenas de ms después de la época, y una frase tarda ~7 ms en llegar a 115200. Queda un retraso casi fijo de ~20–60 ms con unos ms de variación: suficiente para alinear el log con la hora UTC, no para medir tiempos finos. Con el PPS en la PL se baja a < 1 µs.
 
 **Log de la SD.** Todas las frases NMEA crudas, cada una con el tick de su `$` (≈ 2.3 kB/s). Así se puede reprocesar el GPS en MATLAB sin depender del parser.
+
+### 10.2 IMU · CEVA BNO085
+
+| | |
+|---|---|
+| Montaje | **Alineada con los ejes del UGV** (sin rotación de montaje) |
+| Modo (jumper PS1/PS0) | **Fase 1: UART-RVC** (`01`) · **Fase 2: UART SH-2** (`10`). El I²C (`00`) se descarta: la BNO085 estira el reloj y el controlador I²C del PS se bloquea |
+| Conexión | UART al **PS**, directa (sin Arduino ni IP core) |
+| Parser | C en el PS, por interrupciones (igual que el GPS: la interrupción guarda bytes y captura el tick) |
+| Índice en System Health | 1 (`imu`) · timeout 1.0 s |
+
+#### Fase 1 · UART-RVC (para empezar)
+
+**UART 115200 8N1, 100 Hz fijos**, sin configurar nada: al encender, la BNO085 empieza a enviar. Trama fija de **19 bytes** (little-endian):
+
+| Byte | Campo | Tipo | Unidad |
+|---|---|---|---|
+| 0–1 | cabecera `0xAA 0xAA` | — | — |
+| 2 | índice (suma 1 por trama) | uint8 | — |
+| 3–4 | yaw | int16 | 0.01° |
+| 5–6 | pitch | int16 | 0.01° |
+| 7–8 | roll | int16 | 0.01° |
+| 9–10 · 11–12 · 13–14 | aceleración X · Y · Z | int16 | mg |
+| 15–17 | reservado | — | — |
+| 18 | checksum = suma de los bytes 2 a 17 (módulo 256) | uint8 | — |
+
+Ocupa 1 900 B/s (16 % de la UART).
+
+**Reglas del parser.**
+- Sincronizar con `0xAA 0xAA` y leer 17 bytes más. Checksum bien → `frames_ok[1]++`; mal → `frames_err[1]++` y volver a buscar la cabecera.
+- Si el **índice** salta más de 1, se perdieron tramas: sumar la diferencia en `frames_err[1]`.
+- Guardar con cada trama el tick capturado en su primer `0xAA`.
+
+**Limitaciones de la fase 1.**
+- **No hay giróscopo**: no hay velocidad de guiñada medida. El lazo de guiñada (`DIRVARIABLE = 1`) y la cascada esperan a la fase 2.
+- La BNO085 calcula el yaw internamente, con sus propias correcciones, que no se pueden controlar.
+- **Comprobar en la primera prueba** si el yaw es **absoluto** (respecto al norte magnético) o **relativo** al arranque. Prueba: encender el UGV dos veces apuntando a sitios distintos; si al arrancar marca siempre ~0°, es relativo.
+
+#### Fase 2 · UART SH-2 (para la fusión)
+
+- **UART 3 000 000 baudios 8N1.** En el PS, con el reloj de la UART a 100 MHz: CD = 3, BDIV = 10 → 3.03 Mbaud (+1 %, aceptable). Confirmar el reloj real del diseño.
+- Protocolo SHTP sobre UART (tramas con `0x7E`, escape `0x7D`). Del PS a la BNO hay que dejar **≥ 100 µs entre bytes**.
+- Usar la **librería oficial de CEVA** (`sh2`, en C, de código abierto). Solo hay que escribir su HAL: abrir, cerrar, leer y escribir la UART, y `getTimeUs` (con el tick y el subtick de la PL, o el temporizador global del PS).
+
+Informes a pedir:
+
+| Informe | ID | Frecuencia | Para qué |
+|---|---|---|---|
+| Game Rotation Vector | 0x08 | 100 Hz | Orientación **sin magnetómetro** (no le afectan los motores) |
+| Gyroscope Calibrated | 0x02 | 100 Hz | Velocidad de giro: la fusión, el lazo de guiñada y la cascada |
+| Rotation Vector | 0x05 | 10 Hz | Orientación **con magnetómetro** y precisión estimada: rumbo de respaldo con el UGV parado |
+| Accelerometer | 0x01 | 50 Hz | Solo para el log (vibraciones, golpes) |
+
+#### Ejes y signos (vale para las dos fases)
+
+GRIFO y MAVLink usan **NED**: X adelante, Y a la derecha, Z abajo. El rumbo crece **girando a la derecha** (sentido horario, 0° = norte). La BNO085 usa Z **arriba**, así que el yaw suele crecer girando a la **izquierda**. Prueba de signos con el UGV en la mesa, que se hace una vez y se fija en el código:
+
+| Movimiento | Lo que debe dar tras la conversión |
+|---|---|
+| Girar el UGV a la derecha | el rumbo **aumenta** (si disminuye: ψ = −yaw) |
+| Levantar el frente | pitch **positivo** |
+| Bajar el lado derecho | roll **positivo** |
+| Girar a la derecha (fase 2) | velocidad de guiñada `r` **positiva** |
+
+#### Fusión del rumbo (IMU + GPS) · filtro complementario
+
+Se ejecuta en el PS a **100 Hz** (con cada trama de la IMU) y es la misma en las dos fases. Solo cambia de dónde sale el giro de cada paso:
+- **fase 1:** Δψ = diferencia del yaw RVC entre dos tramas (convertido a NED y ajustado a ±180°);
+- **fase 2:** Δψ = (r − b̂) · dt, con r del giróscopo y b̂ el sesgo estimado.
+
+```
+Cada trama de la IMU (100 Hz):
+    ψ̂ ← ajustar_±180( ψ̂ + Δψ )
+
+Cada época del GPS (5 Hz), solo si es fiable:
+    v_gps > FUSVMIN  y  el UGV va hacia adelante (encoders)  y  fix 3D o mejor  y  cog válido
+    e  = ajustar_±180( cog_gps − ψ̂ )
+    ψ̂ ← ψ̂ + (dt_gps / FUSTAU) · e        (corrige el rumbo)
+    b̂ ← b̂ − FUSKBIAS · e · dt_gps        (corrige el sesgo del giróscopo; solo fase 2)
+```
+
+- **Por qué funciona:** el giróscopo es bueno a corto plazo pero se desvía; el rumbo de avance del GPS no se desvía, pero solo existe en movimiento y es ruidoso. Con `FUSTAU` de 5–10 s, el GPS corrige despacio y el ruido no pasa al rumbo.
+- **Hacia adelante:** con un Ackermann a baja velocidad, el rumbo de avance del GPS coincide con el rumbo del vehículo. En **marcha atrás** difiere 180°, por eso solo se corrige avanzando.
+- **Arranque:** mientras no haya rumbo inicial, ψ̂ no es válido y el Checklist debe marcarlo. Se inicializa con el primer `cog` fiable (avanzando unos metros) o, en la fase 2, con el Rotation Vector con magnetómetro + `DECLINACION`.
+- El GPS da **norte verdadero**: `DECLINACION` solo se usa con el rumbo del magnetómetro.
+
+Parámetros propuestos (se añadirán a la pestaña Plataforma UGV cuando se programe la fusión):
+
+| Nombre | Descripción | Unidad | Rango | Defecto |
+|---|---|---|---|---|
+| `FUSTAU` | Constante de tiempo de la corrección del GPS | s | 1..60 | 8 |
+| `FUSVMIN` | Velocidad mínima para usar el rumbo del GPS | m/s | 0.1..2 | 0.5 |
+| `FUSKBIAS` | Ganancia de la corrección del sesgo (fase 2) | 1/s | 0..0.1 | 0.01 |
+
+#### Qué va a GRIFO y qué al log
+
+| Destino | Qué | Frecuencia |
+|---|---|---|
+| XBee → GRIFO | `ATTITUDE`: roll, pitch, **yaw = ψ̂ fusionado**; `rollspeed`/`pitchspeed`/`yawspeed` del giróscopo (fase 2; 0 en la fase 1) | 5 Hz |
+| XBee → GRIFO | `GLOBAL_POSITION_INT.hdg` = ψ̂ (cdeg) | 5 Hz |
+| XBee → GRIFO | `GRIFO_SENSOR_HEALTH`: `frames_ok[1]`, `frames_err[1]` | 5 Hz |
+| Log de la SD | Trama cruda de la IMU con su tick (fase 1: 19 B a 100 Hz ≈ 1.9 kB/s) | 100 Hz |
+| Log de la SD | ψ̂, yaw de la IMU, `cog` del GPS, velocidad del GPS, b̂ y un indicador "corrigió en esta época" | 100 Hz (los del GPS, 5 Hz) |
