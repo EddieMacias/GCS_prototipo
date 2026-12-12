@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(miniGcs VERSION 0.13.1 LANGUAGES CXX)
+project(miniGcs VERSION 0.14.0 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -33,6 +33,8 @@ qt_add_executable(miniGcs
     plataformauavwidget.h plataformauavwidget.cpp plataformauavwidget.ui
     operacionwidget.h operacionwidget.cpp operacionwidget.ui
     camarawidget.h camarawidget.cpp
+    tema.h tema.cpp
+    navegacion.h navegacion.cpp
     vistavideo.h vistavideo.cpp
     logindialog.h logindialog.cpp
     muestracontrol.h
@@ -60,6 +62,8 @@ qt_add_resources(miniGcs "imagenes"
         imagenes/presentacion.png
         imagenes/ugv_plano.png
         imagenes/ugv_geometria.png
+        imagenes/logo_grifo.png
+        imagenes/login_grifo.jpg
 )
 
 target_link_libraries(miniGcs PRIVATE Qt6::Widgets Qt6::Network)

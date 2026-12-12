@@ -19,17 +19,21 @@ namespace {
 constexpr int kIteraciones = 100000;   // PBKDF2: cuantas más, más lento de atacar por fuerza bruta
 constexpr int kMaxIntentos = 5;
 constexpr int kSegundosBloqueo = 30;
-constexpr int kAncho = 960;
+constexpr int kAncho = 1100;
 
 QByteArray derivar(const QString &contrasena, const QByteArray &sal, int iteraciones)
 {
     return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, contrasena.toUtf8(), sal, iteraciones, 32);
 }
 
-// La imagen de presentación con el nombre de GRIFO encima
+// Recuadro del formulario dentro de la imagen de presentación (en coordenadas de la imagen original)
+const QRectF kCajaOriginal(1105, 225, 440, 515);
+const QSizeF kTamOriginal(1586, 992);
+
+// La imagen de presentación (GRIFO, el grifo, el UGV y el dron) con la versión arriba a la derecha
 QPixmap crearPresentacion()
 {
-    const QPixmap foto(":/imagenes/presentacion.png");
+    const QPixmap foto(":/imagenes/login_grifo.jpg");
     const qreal dpr = QGuiApplication::primaryScreen()->devicePixelRatio();   // pantallas Retina
     QPixmap lienzo = foto.scaledToWidth(int(kAncho * dpr), Qt::SmoothTransformation);
     lienzo.setDevicePixelRatio(dpr);
@@ -37,25 +41,11 @@ QPixmap crearPresentacion()
 
     QPainter p(&lienzo);
     p.setRenderHint(QPainter::Antialiasing);
-    QFont fuente("Helvetica", 1);
-    fuente.setPixelSize(int(tam.height() * 0.13));
-    fuente.setBold(true);
-    fuente.setLetterSpacing(QFont::PercentageSpacing, 112);
+    QFont fuente = p.font();
+    fuente.setPixelSize(12);
     p.setFont(fuente);
-    p.setPen(Qt::white);
-    p.drawText(QPointF(tam.width() * 0.045, tam.height() * 0.17), "GRIFO");
-    p.fillRect(QRectF(tam.width() * 0.048, tam.height() * 0.205, tam.width() * 0.17, 3), QColor(255, 110, 30));
-    fuente.setPixelSize(int(tam.height() * 0.032));
-    fuente.setBold(false);
-    fuente.setLetterSpacing(QFont::PercentageSpacing, 100);
-    p.setFont(fuente);
-    p.setPen(QColor(200, 210, 220));
-    p.drawText(QPointF(tam.width() * 0.048, tam.height() * 0.26), "Gestión Robótica Integrada de");
-    p.drawText(QPointF(tam.width() * 0.048, tam.height() * 0.30), "Flotas Operativas tierra-aire");
-    fuente.setPixelSize(int(tam.height() * 0.025));
-    p.setFont(fuente);
-    p.setPen(QColor(140, 150, 160));
-    p.drawText(QRectF(0, tam.height() * 0.03, tam.width() * 0.97, 30), Qt::AlignRight, "Estación de control · v0.13.1");
+    p.setPen(QColor(155, 170, 181));
+    p.drawText(QRectF(0, 10, tam.width() - 16, 20), Qt::AlignRight, "Estación de control · v0.14.0");
     return lienzo;
 }
 }
@@ -168,20 +158,38 @@ LoginDialog::LoginDialog(QWidget *parent)
     , m_modoCrear(!hayUsuarios())
 {
     setFixedSize(m_fondo.deviceIndependentSize().toSize());
-    setStyleSheet("QLabel { color: #e6edf3; }"
-                  "QLineEdit { background: rgba(255,255,255,230); color: #111; border-radius: 4px; padding: 6px; }"
-                  "QPushButton { background: #ff6e1e; color: white; border: none; border-radius: 4px; padding: 7px 14px; font-weight: bold; }"
-                  "QPushButton:disabled { background: #7a5a48; }"
-                  "QPushButton#btnSalir { background: rgba(255,255,255,40); }");
+    // Paleta del tema oscuro: campos oscuros, foco y botón principal en cian
+    setStyleSheet("QLabel { color: #E6EDF2; background: transparent; }"
+                  "QLineEdit { background: #222F3A; color: #E6EDF2; border: 1px solid #34434F; border-radius: 6px;"
+                  " padding: 7px 10px; selection-background-color: #176A73; }"
+                  "QLineEdit:focus { border-color: #36B8C4; }"
+                  "QPushButton#btnIngresar { background: #36B8C4; color: #0B1418; border: none; border-radius: 6px;"
+                  " padding: 9px 14px; font-weight: bold; font-size: 15px; }"
+                  "QPushButton#btnIngresar:hover { background: #4FCAD5; }"
+                  "QPushButton#btnIngresar:disabled { background: #2C5458; color: #8AA3A8; }"
+                  "QPushButton#btnSalir { background: transparent; color: #9BAAB5; border: none; padding: 4px; }"
+                  "QPushButton#btnSalir:hover { color: #36B8C4; text-decoration: underline; }");
 
-    // Panel a la derecha, sobre la parte oscura de la imagen
+    // El formulario va justo encima del recuadro dibujado en la imagen de presentación
+    const qreal f = width() / kTamOriginal.width();
+    m_caja = QRectF(kCajaOriginal.topLeft() * f, kCajaOriginal.size() * f).toRect().adjusted(-4, -4, 4, 4);
+    if (m_modoCrear)
+        m_caja.setTop(m_caja.top() - 40);   // un campo más
     auto *panel = new QWidget(this);
-    panel->setGeometry(width() - 330, height() - 300, 300, 270);
+    panel->setGeometry(m_caja.adjusted(22, 18, -22, -14));
     auto *col = new QVBoxLayout(panel);
-    m_titulo = new QLabel(m_modoCrear ? "<b>Primer inicio: crea el usuario administrador</b>" : "<b>Iniciar sesión</b>", panel);
-    m_titulo->setWordWrap(true);
+    col->setContentsMargins(0, 0, 0, 0);
+    col->setSpacing(6);
+    m_titulo = new QLabel(m_modoCrear ? "Primer inicio" : "Iniciar sesión", panel);
+    QFont ft = m_titulo->font();
+    ft.setPixelSize(24);
+    ft.setBold(true);
+    m_titulo->setFont(ft);
+    auto *subtitulo = new QLabel("Crea el usuario administrador", panel);
+    subtitulo->setStyleSheet("color: #9BAAB5;");
+    subtitulo->setVisible(m_modoCrear);
     m_editUsuario = new QLineEdit(panel);
-    m_editUsuario->setPlaceholderText("Usuario");
+    m_editUsuario->setPlaceholderText("Nombre de usuario");
     m_editContrasena = new QLineEdit(panel);
     m_editContrasena->setPlaceholderText("Contraseña");
     m_editContrasena->setEchoMode(QLineEdit::Password);   // mostrar puntos en vez de letras
@@ -191,22 +199,32 @@ LoginDialog::LoginDialog(QWidget *parent)
     m_editConfirmar->setVisible(m_modoCrear);
     m_mensaje = new QLabel(panel);
     m_mensaje->setWordWrap(true);
-    m_mensaje->setStyleSheet("color: #ff8a80;");
+    m_mensaje->setStyleSheet("color: #E56B6F;");
     m_btnIngresar = new QPushButton(m_modoCrear ? "Crear y entrar" : "Ingresar", panel);
+    m_btnIngresar->setObjectName("btnIngresar");
     m_btnIngresar->setDefault(true);   // Enter = Ingresar
+    m_btnIngresar->setCursor(Qt::PointingHandCursor);
     auto *btnSalir = new QPushButton("Salir", panel);
     btnSalir->setObjectName("btnSalir");
+    btnSalir->setCursor(Qt::PointingHandCursor);
+    auto *pie = new QLabel("<span style='color:#48B881'>●</span>&nbsp; Estación de Control Terrestre", panel);
+    pie->setAlignment(Qt::AlignCenter);
 
     col->addWidget(m_titulo);
+    col->addSpacing(8);   // aquí va la raya cian (se dibuja en paintEvent)
+    col->addWidget(subtitulo);
+    col->addWidget(new QLabel("Usuario", panel));
     col->addWidget(m_editUsuario);
+    col->addWidget(new QLabel("Contraseña", panel));
     col->addWidget(m_editContrasena);
     col->addWidget(m_editConfirmar);
     col->addWidget(m_mensaje);
-    auto *fila = new QHBoxLayout;
-    fila->addWidget(btnSalir);
-    fila->addStretch();
-    fila->addWidget(m_btnIngresar);
-    col->addLayout(fila);
+    col->addStretch(1);
+    col->addWidget(m_btnIngresar);
+    col->addWidget(btnSalir, 0, Qt::AlignHCenter);
+    col->addSpacing(4);
+    col->addWidget(pie);
+    m_tituloPanel = panel;
 
     connect(m_btnIngresar, &QPushButton::clicked, this, &LoginDialog::ingresar);
     connect(btnSalir, &QPushButton::clicked, this, &QDialog::reject);
@@ -227,11 +245,15 @@ void LoginDialog::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.drawPixmap(0, 0, m_fondo);
-    // Fondo semitransparente detrás del formulario, para que se lea bien
+    // Tarjeta del formulario: tapa el recuadro de la imagen y da un fondo legible
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0, 0, 0, 170));
-    p.drawRoundedRect(QRectF(width() - 340, height() - 310, 320, 290), 10, 10);
+    p.setPen(QPen(QColor(52, 67, 79), 1));
+    p.setBrush(QColor(22, 32, 42));
+    p.drawRoundedRect(QRectF(m_caja).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
+    // Raya cian bajo el título y separador sobre el pie
+    const QRect t = m_titulo->geometry().translated(m_tituloPanel->pos());
+    p.fillRect(QRectF(t.left(), t.bottom() + 5, 54, 3), QColor(0x36, 0xB8, 0xC4));
+    p.fillRect(QRectF(m_caja.left() + 22, m_caja.bottom() - 40, m_caja.width() - 44, 1), QColor(52, 67, 79));
 }
 
 void LoginDialog::ingresar()

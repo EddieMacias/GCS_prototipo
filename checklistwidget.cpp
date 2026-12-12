@@ -1,4 +1,5 @@
 #include "checklistwidget.h"
+#include "tema.h"
 
 #include "checklistmision.h"
 #include "saludsistema.h"
@@ -82,7 +83,7 @@ ChecklistWidget::ChecklistWidget(SaludSistema *salud, ChecklistMision *checklist
         auto *led = new SemaforoWidget(18, grupoAuto);
         auto *titulo = new QLabel("<b>" + checklist->estado(p).titulo + "</b>", grupoAuto);
         auto *detalle = new QLabel(grupoAuto);
-        detalle->setStyleSheet("color: gray");
+        detalle->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
         // Una línea, sin ajuste (si no, la pestaña pide su alto "preferido" y aparece el scroll);
         // si no cabe se recorta y el texto completo queda en la ayuda
         detalle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -155,7 +156,7 @@ ChecklistWidget::ChecklistWidget(SaludSistema *salud, ChecklistMision *checklist
     m_btnIniciar = new QPushButton("▶  Iniciar misión automática", this);
     m_btnIniciar->setMinimumHeight(48);
     m_btnIniciar->setStyleSheet("QPushButton { font-size:15px; font-weight:bold; }"
-                                "QPushButton:enabled { background:#1a8f3a; color:white; }");
+                                "QPushButton:enabled { background:" + Tema::hex(Tema::Ok) + "; color:white; }");
     m_lblFaltan = new QLabel(this);
     m_lblFaltan->setTextFormat(Qt::RichText);
     m_lblFaltan->setAlignment(Qt::AlignLeft | Qt::AlignTop);
@@ -240,8 +241,8 @@ void ChecklistWidget::refrescar()
     m_btnIniciar->setEnabled(faltan.isEmpty());
     // Lo que falta, un punto por línea
     m_lblFaltan->setText(faltan.isEmpty()
-        ? "<span style='color:#1a8f3a'><b>Todo verificado. Listo para iniciar.</b></span>"
-        : "<b style='color:#c62828'>Falta:</b><br><span style='color:#c62828'>• " + faltan.join("<br>• ") + "</span>");
+        ? "<span style='color:" + Tema::hex(Tema::Ok) + "'><b>Todo verificado. Listo para iniciar.</b></span>"
+        : "<b style='color:" + Tema::hex(Tema::Error) + "'>Falta:</b><br><span style='color:" + Tema::hex(Tema::Error) + "'>• " + faltan.join("<br>• ") + "</span>");
 }
 
 void ChecklistWidget::iniciarMision()

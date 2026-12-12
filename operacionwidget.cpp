@@ -1,4 +1,5 @@
 #include "operacionwidget.h"
+#include "tema.h"
 #include "simuladorugv.h"
 #include "telemetriavehiculo.h"
 #include "ui_operacionwidget.h"
@@ -15,7 +16,7 @@ namespace {
 // Tarjeta de telemetría: título pequeño en gris y valor grande (como un instrumento)
 QString tarjeta(const QString &titulo, const QString &valor, const QString &extra = QString())
 {
-    return QString("<span style='color:gray; font-size:10px'>%1</span><br>"
+    return QString("<span style='color:" + Tema::hex(Tema::TextoSec) + "; font-size:10px'>%1</span><br>"
                    "<span style='font-size:20px; font-weight:bold'>%2</span>%3")
         .arg(titulo, valor, extra.isEmpty() ? QString() : "<br><span style='font-size:11px'>" + extra + "</span>");
 }
@@ -148,7 +149,7 @@ void OperacionWidget::mostrarVehiculo(const TelemetriaVehiculo &telemetria, cons
     }
     const EstadoVehiculo &e = telemetria.estado();
     const bool viejo = telemetria.viejo();
-    const QString edad = viejo ? QString(" <span style='color:#c62828'>(hace %1 s)</span>")
+    const QString edad = viejo ? QString(" <span style='color:" + Tema::hex(Tema::Error) + "'>(hace %1 s)</span>")
                                      .arg(telemetria.edadSegundos(), 0, 'f', 0)
                                : QString();
 

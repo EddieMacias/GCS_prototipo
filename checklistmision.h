@@ -92,6 +92,10 @@ public:
     bool exigirRtkFixed() const { return m_exigirRtk; }
     void setExigirRtkFixed(bool exigir);          // reservado: cuando haya base RTK
 
+    // Batería del vehículo (SYS_STATUS): último voltaje y si es reciente
+    double voltios() const { return m_voltios; }
+    bool bateriaReciente() const;
+
     int minSatelites() const { return m_minSatelites; }
     double minVoltaje() const { return m_minVoltaje; }
     void setMinSatelites(int n);

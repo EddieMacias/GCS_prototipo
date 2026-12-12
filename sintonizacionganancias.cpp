@@ -1,4 +1,5 @@
 #include "sintonizacionganancias.h"
+#include "tema.h"
 
 #include "checklistmision.h"
 #include "logindialog.h"
@@ -120,7 +121,7 @@ QWidget *SintonizacionGanancias::crearPanel()
     m_led = new SemaforoWidget(16, panel);
     m_lblEstado = new QLabel(panel);
     m_lblDetalle = new QLabel(panel);
-    m_lblDetalle->setStyleSheet("color: gray");
+    m_lblDetalle->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
     m_lblDetalle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);   // se recorta si no cabe
     m_btnAccion = new QPushButton(panel);
     capa->addWidget(m_led, 0, Qt::AlignVCenter);
@@ -224,7 +225,7 @@ void SintonizacionGanancias::refrescarPanel()
         m_lblEstado->setText(QString("<b>🔒 Ganancias bloqueadas</b> · plataforma <b>%1</b>").arg(m_plataformaId));
         m_btnAccion->setText("Modo sintonización…");
     } else {
-        m_lblEstado->setText("<b style='color:#c62828'>🔓 MODO SINTONIZACIÓN</b> · las ganancias se pueden modificar");
+        m_lblEstado->setText("<b style='color:" + Tema::hex(Tema::Error) + "'>🔓 MODO SINTONIZACIÓN</b> · las ganancias se pueden modificar");
         m_btnAccion->setText("Validar y bloquear…");
     }
     m_lblDetalle->setText("· " + detalle);

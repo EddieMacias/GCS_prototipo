@@ -2,6 +2,8 @@
 #include "./ui_mainwindow.h"
 
 #include "camarawidget.h"
+#include "navegacion.h"
+#include "tema.h"
 #include "comunicacioneswidget.h"
 #include "fuentesmapa.h"
 #include "graficaswidget.h"
@@ -330,7 +332,7 @@ void MainWindow::organizarMision()
     ui->btnEnviarVehiculo->setStyleSheet("QPushButton { font-weight: bold; }");
     ui->layoutCoordenadas->insertWidget(ui->layoutCoordenadas->indexOf(ui->lblLeyendaAlturas),
                                         ui->btnEnviarVehiculo);
-    ui->lblLeyendaAlturas->setStyleSheet("color: gray");
+    ui->lblLeyendaAlturas->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
 }
 
 // ---------- Pestañas ----------
@@ -343,14 +345,11 @@ void MainWindow::crearPestanas()
     // Nuevo contenido central: título arriba (se ve en todas las pestañas) + pestañas
     auto *central = new QWidget(this);
     auto *raiz = new QVBoxLayout(central);
+    raiz->setContentsMargins(0, 0, 0, 0);
 
-    auto *titulo = new QLabel("<span style='font-size:20px; font-weight:bold'>GRIFO</span>"
-                              "&nbsp;&nbsp;·&nbsp;&nbsp;Gestión Robótica Integrada de Flotas Operativas tierra-aire",
-                              central);
-    titulo->setAlignment(Qt::AlignCenter);
-    raiz->addWidget(titulo);
-
-    auto *pestanas = new QTabWidget(central);
+    // Barra superior + menú lateral con 5 secciones (Preparación → Análisis)
+    m_nav = new Navegacion(central);
+    QWidget *pestanas = m_nav;   // padre de las páginas
     // System Health + Checklist: un solo modelo para la pestaña y la barra de estado
     m_salud = new SaludSistema(this);
     m_salud->setVehiculo(m_modoAereo ? SaludSistema::Quadcopter : SaludSistema::Ugv);
@@ -463,13 +462,10 @@ void MainWindow::crearPestanas()
     auto *pestanaSalud = new SaludSistemaWidget(m_salud, m_checklist, pestanas);
     // Cada pestaña va dentro de un área con desplazamiento: si la pantalla es más pequeña
     // que el contenido aparecen barras de desplazamiento, en vez de que la ventana se salga.
-    auto agregar = [pestanas](QWidget *contenido, const QString &titulo) {
-        auto *area = new QScrollArea(pestanas);
-        area->setWidget(contenido);
-        area->setWidgetResizable(true);        // el contenido ocupa todo el espacio disponible
-        area->setFrameShape(QFrame::NoFrame);
-        pestanas->addTab(area, titulo);
-        return area;
+    // Secciones: Preparación (conectar y configurar) → Planificación → Verificación → Vuelo → Análisis
+    Navegacion::Seccion seccion = Navegacion::Preparacion;
+    auto agregar = [this, &seccion](QWidget *contenido, const QString &titulo) {
+        return m_nav->agregar(seccion, contenido, titulo);
     };
     auto *comunicaciones = new ComunicacionesWidget(pestanas);
     agregar(comunicaciones, "Comunicaciones");
@@ -485,21 +481,25 @@ void MainWindow::crearPestanas()
     };
     connect(m_checklist, &ChecklistMision::cambiado, m_sintonia, estadoGanancias);
     estadoGanancias();
+    seccion = Navegacion::Planificacion;
     agregar(contenidoMision, "Misión");
+    seccion = Navegacion::Verificacion;
     QWidget *paginaSalud = agregar(pestanaSalud, "System Health");
     auto *pestanaChecklist = new ChecklistWidget(m_salud, m_checklist, pestanas);
     agregar(pestanaChecklist, "Checklist");
+    seccion = Navegacion::Vuelo;
     agregar(m_operacion, "Operación");
-    agregar(new GraficasWidget(pestanas), "Gráficas");
     m_camara = new CamaraWidget(pestanas);
     agregar(m_camara, "Cámara");
+    seccion = Navegacion::Analisis;
+    agregar(new GraficasWidget(pestanas), "Gráficas");
     agregar(new SlamWidget(pestanas), "SLAM");
 
     // Operación: mini System Health (solo lectura) y franja de alarma si algo cae en rojo
     auto *miniSalud = new MiniSaludWidget(m_salud, m_checklist, m_operacion);
     m_operacion->ponerSalud(miniSalud, new AlarmaSaludWidget(m_salud, m_operacion));
-    connect(miniSalud, &MiniSaludWidget::pulsada, this, [pestanas, paginaSalud] {
-        pestanas->setCurrentWidget(paginaSalud);
+    connect(miniSalud, &MiniSaludWidget::pulsada, this, [this, paginaSalud] {
+        m_nav->irA(paginaSalud);
     });
     // Instrumentos de Operación: modo GNSS (GPS / DGPS / RTK float / RTK fixed) y satélites
     if (auto *lblGps = m_operacion->findChild<QLabel *>("lblGps"))
@@ -514,9 +514,16 @@ void MainWindow::crearPestanas()
         connect(m_salud, &SaludSistema::actualizado, lblEnlace, [this, lblEnlace] {
             const bool ok = m_salud->sano(SaludSistema::Enlace);
             lblEnlace->setText(QString("<span style='color:%1'>● %2</span>")
-                                   .arg(ok ? "#1a8f3a" : "#c62828", ok ? "Enlace OK" : "Sin enlace"));
+                                   .arg(ok ? Tema::hex(Tema::Ok) : Tema::hex(Tema::Error), ok ? "Enlace OK" : "Sin enlace"));
         });
-    pestanas->setCurrentIndex(0);   // abrir en Comunicaciones: lo primero en campo es conectar
+    // Acciones principales de cada página: botón cian (regla: el cian es para acciones y navegación)
+    for (QPushButton *b : m_nav->findChildren<QPushButton *>()) {
+        const QString t = b->text();
+        if (t == "Conectar" || t == "▶ Conectar" || t == "Enviar al vehículo" || t == "▶ Iniciar prueba"
+            || t.contains("Iniciar misión automática") || t == "Enviar al UGV" || t == "▶ Iniciar")
+            Tema::marcarPrimario(b);
+    }
+    m_nav->irASeccion(Navegacion::Preparacion);   // abrir en Comunicaciones: lo primero en campo es conectar
     raiz->addWidget(pestanas);
 
     setCentralWidget(central);
@@ -524,9 +531,35 @@ void MainWindow::crearPestanas()
     // Semáforos de System Health en la barra de estado (visibles en todas las pestañas)
     auto *barraSalud = new BarraSaludWidget(m_salud, this);
     statusBar()->addPermanentWidget(barraSalud);
-    connect(barraSalud, &BarraSaludWidget::pulsada, this, [pestanas, paginaSalud] {
-        pestanas->setCurrentWidget(paginaSalud);
+    connect(barraSalud, &BarraSaludWidget::pulsada, this, [this, paginaSalud] {
+        m_nav->irA(paginaSalud);
     });
+    // Estados de la barra superior: enlace, GNSS (el mejor receptor) y batería del vehículo
+    auto actualizarChips = [this] {
+        const bool enlace = m_salud->sano(SaludSistema::Enlace);
+        m_nav->chipEnlace()->setEstado(enlace ? "Operativo" : "Sin enlace", Tema::color(enlace ? Tema::Ok : Tema::Error));
+        int fix = -1, sat = 0;
+        for (int r : {ChecklistMision::Gps1, ChecklistMision::Gps2})
+            if (m_checklist->gpsReciente(r) && m_checklist->tipoFix(r) > fix) {
+                fix = m_checklist->tipoFix(r);
+                sat = m_checklist->satelites(r);
+            }
+        if (fix < 0)
+            m_nav->chipGnss()->setEstado("Sin datos", Tema::color(Tema::Error));
+        else
+            m_nav->chipGnss()->setEstado(QString("%1 · %2 sat").arg(ChecklistMision::nombreModoGnss(fix)).arg(sat),
+                                         QColor(ChecklistMision::colorModoGnss(fix)));
+        if (!m_checklist->bateriaReciente()) {
+            m_nav->chipBateria()->setEstado("Sin datos", Tema::color(Tema::TextoSec));
+        } else {
+            const bool ok = m_checklist->voltios() >= m_checklist->minVoltaje();
+            m_nav->chipBateria()->setEstado(QString("%1 V").arg(m_checklist->voltios(), 0, 'f', 1),
+                                            Tema::color(ok ? Tema::Ok : Tema::Error),
+                                            QString("Mínimo para iniciar: %1 V").arg(m_checklist->minVoltaje(), 0, 'f', 1));
+        }
+    };
+    connect(m_salud, &SaludSistema::actualizado, this, actualizarChips);
+    actualizarChips();
     // La base RTK se habilita en Comunicaciones; System Health lo muestra
     connect(comunicaciones, &ComunicacionesWidget::baseRtkCambiada, pestanaSalud, &SaludSistemaWidget::setBaseRtkHabilitada);
     // El selector de vehículo de esta pestaña y el de Misión son el mismo dato
@@ -592,6 +625,19 @@ void MainWindow::setUsuario(const QString &usuario)
     actualizarTitulo();
 
     // Menú GRIFO → Cambiar contraseña…
+    // Texto verde de la versión clara (en el tema oscuro, el color lo da la paleta)
+    if (!Tema::oscuro())
+        setStyleSheet("color: #1b5e20;");
+    // Tema visual: oscuro (por defecto) o claro, para trabajar al sol. Se aplica al reiniciar.
+    QAction *temaOscuro = ui->menuGRIFO->addAction("Tema oscuro");
+    temaOscuro->setCheckable(true);
+    temaOscuro->setChecked(Tema::oscuro());
+    connect(temaOscuro, &QAction::toggled, this, [this](bool oscuro) {
+        Tema::guardarOscuro(oscuro);
+        QMessageBox::information(this, "Tema", QString("El tema %1 se aplicará la próxima vez que abras GRIFO.")
+                                                   .arg(oscuro ? "oscuro" : "claro"));
+    });
+    ui->menuGRIFO->addSeparator();
     QAction *cambiar = ui->menuGRIFO->addAction("Cambiar contraseña…");
     connect(cambiar, &QAction::triggered, this, [this] {
         if (LoginDialog::cambiarContrasena(this, m_usuario))
@@ -948,7 +994,7 @@ void MainWindow::actualizarEstadoEnvio()
     const auto &e = m_checklist->estado(ChecklistMision::Waypoints);
     m_ledEnvio->setVerde(e.ok);
     ui->lblEstadoEnvio->setText("Misión en el vehículo: " + e.detalle);
-    const QString estilo = e.ok ? "color:#1a8f3a; font-weight:bold" : "color:#c62828; font-weight:bold";
+    const QString estilo = e.ok ? "color:" + Tema::hex(Tema::Ok) + "; font-weight:bold" : "color:" + Tema::hex(Tema::Error) + "; font-weight:bold";
     if (ui->lblEstadoEnvio->styleSheet() != estilo)   // setStyleSheet es caro: solo si cambia
         ui->lblEstadoEnvio->setStyleSheet(estilo);
     ui->btnEnviarVehiculo->setEnabled(!m_checklist->enviando(ChecklistMision::EnvWaypoints) && !m_puntos.isEmpty());

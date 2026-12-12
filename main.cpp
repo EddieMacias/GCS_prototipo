@@ -1,4 +1,4 @@
-#include "estilocompacto.h"
+#include "tema.h"
 #include "logindialog.h"
 #include "mainwindow.h"
 
@@ -17,12 +17,13 @@ int main(int argc, char *argv[])
     // Interfaz compacta (por defecto): letra 1 punto menor y menos espacio entre controles.
     // Para volver a la normal: ajuste "interfaz/compacta" = false.
     if (QSettings().value("interfaz/compacta", true).toBool()) {
-        QApplication::setStyle(new EstiloCompacto);   // envuelve el estilo nativo del sistema
         QFont letra = QApplication::font();
         if (letra.pointSizeF() > 10)
             letra.setPointSizeF(letra.pointSizeF() - 1);
         QApplication::setFont(letra);
     }
+    // Tema oscuro (por defecto) o claro: paleta, estilo y hoja de estilo global
+    Tema::aplicar(a);
 
     // 1) Pantalla de inicio con login: la app no sigue hasta que el usuario entra
     LoginDialog login;

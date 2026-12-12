@@ -1,5 +1,6 @@
 #include "camarawidget.h"
 #include "telemetriavehiculo.h"
+#include "tema.h"
 #include "vistavideo.h"
 
 #include <QCheckBox>
@@ -23,10 +24,10 @@
 
 namespace {
 // Colores de estado de la paleta acordada (solo para estados)
-const char *kGris = "#9BAAB5";
-const char *kVerde = "#48B881";
-const char *kAmbar = "#E9B44C";
-const char *kRojo = "#E56B6F";
+QString kGris() { return Tema::hex(Tema::TextoSec); }
+QString kVerde() { return Tema::hex(Tema::Ok); }
+QString kAmbar() { return Tema::hex(Tema::Precaucion); }
+QString kRojo() { return Tema::hex(Tema::Error); }
 constexpr int kSinImagenMs = 8000;   // sin cuadros durante esto → "sin imagen"
 }
 
@@ -97,13 +98,13 @@ CamaraWidget::CamaraWidget(QWidget *parent)
             m_reloj.restart();
         }
         if (!m_ultimoCuadro.isValid()) {
-            ponerEstado("● Conectando…", kAmbar);
+            ponerEstado("● Conectando…", kAmbar());
         } else if (m_ultimoCuadro.elapsed() > kSinImagenMs) {
-            ponerEstado(QString("● Sin imagen hace %1 s").arg(m_ultimoCuadro.elapsed() / 1000), kRojo);
+            ponerEstado(QString("● Sin imagen hace %1 s").arg(m_ultimoCuadro.elapsed() / 1000), kRojo());
         } else {
             const QSize t = m_vista->cuadro().size();
             ponerEstado(QString("● En vivo · %1×%2 · %3 fps").arg(t.width()).arg(t.height()).arg(m_fps, 0, 'f', 0),
-                        kVerde);
+                        kVerde());
         }
     });
 
@@ -116,7 +117,7 @@ CamaraWidget::CamaraWidget(QWidget *parent)
         if (!m_conectado)
             return;
         desconectar("No se pudo abrir el video");
-        ponerEstado("● Error: " + (texto.isEmpty() ? QString("sin respuesta") : texto), kRojo);
+        ponerEstado("● Error: " + (texto.isEmpty() ? QString("sin respuesta") : texto), kRojo());
     });
     connect(m_reproductor, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus s) {
         if (m_conectado && s == QMediaPlayer::EndOfMedia) {   // un archivo de prueba se repite
@@ -130,7 +131,7 @@ CamaraWidget::CamaraWidget(QWidget *parent)
     m_btnConectar->setToolTip("Esta compilación no tiene Qt Multimedia: instálalo con el Qt Maintenance Tool "
                               "(Additional Libraries → Qt Multimedia) y vuelve a compilar");
     desconectar("Video no disponible: falta el módulo Qt Multimedia");
-    ponerEstado("● Sin Qt Multimedia", kAmbar);
+    ponerEstado("● Sin Qt Multimedia", kAmbar());
 #endif
 }
 
@@ -161,10 +162,10 @@ void CamaraWidget::conectar()
 #ifdef GRIFO_VIDEO
     const QString url = urlConfigurada();
     if (url.isEmpty()) {
-        ponerEstado("● Falta la URL (pestaña Comunicaciones)", kAmbar);
+        ponerEstado("● Falta la URL (pestaña Comunicaciones)", kAmbar());
         return;
     }
-    m_lblUrl->setText("<span style='color:gray'>" + url.toHtmlEscaped() + "</span>");
+    m_lblUrl->setText("<span style='color:" + Tema::hex(Tema::TextoSec) + "'>" + url.toHtmlEscaped() + "</span>");
     m_conectado = true;
     m_ultimoCuadro.invalidate();
     m_reloj.start();
@@ -172,7 +173,7 @@ void CamaraWidget::conectar()
     m_fps = 0;
     m_btnConectar->setText("■ Detener");
     m_vista->limpiar("Conectando con " + url + " …");
-    ponerEstado("● Conectando…", kAmbar);
+    ponerEstado("● Conectando…", kAmbar());
     m_reproductor->setSource(QUrl::fromUserInput(url));
     m_reproductor->play();
     m_vigilancia.start();
@@ -192,8 +193,8 @@ void CamaraWidget::desconectar(const QString &aviso)
     m_btnConectar->setText("▶ Conectar");
     m_btnCaptura->setEnabled(false);
     m_vista->limpiar(aviso);
-    m_lblUrl->setText("<span style='color:gray'>" + urlConfigurada().toHtmlEscaped() + "</span>");
-    ponerEstado("● Desconectada", kGris);
+    m_lblUrl->setText("<span style='color:" + Tema::hex(Tema::TextoSec) + "'>" + urlConfigurada().toHtmlEscaped() + "</span>");
+    ponerEstado("● Desconectada", kGris());
     emit videoDetenido();
 }
 
@@ -211,7 +212,7 @@ void CamaraWidget::cuadroRecibido(const QVideoFrame &cuadro)
     m_vista->setCuadro(imagen);
     m_btnCaptura->setEnabled(true);
     if (primero) {
-        ponerEstado(QString("● En vivo · %1×%2").arg(imagen.width()).arg(imagen.height()), kVerde);
+        ponerEstado(QString("● En vivo · %1×%2").arg(imagen.width()).arg(imagen.height()), kVerde());
     }
     emit nuevoCuadro(imagen);
 }
@@ -226,9 +227,9 @@ void CamaraWidget::capturar()
     QDir().mkpath(carpeta);
     const QString archivo = carpeta + "/camara_" + QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss") + ".png";
     if (imagen.save(archivo))
-        ponerEstado("● Captura guardada: " + QDir::toNativeSeparators(archivo), kVerde);
+        ponerEstado("● Captura guardada: " + QDir::toNativeSeparators(archivo), kVerde());
     else
-        ponerEstado("● No se pudo guardar la captura en " + carpeta, kRojo);
+        ponerEstado("● No se pudo guardar la captura en " + carpeta, kRojo());
 }
 
 void CamaraWidget::alternarPantallaCompleta()

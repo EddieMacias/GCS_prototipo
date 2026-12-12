@@ -1,4 +1,5 @@
 #include "sintonizacionwidget.h"
+#include "tema.h"
 
 #include "graficarespuesta.h"
 #include "semaforowidget.h"
@@ -187,7 +188,7 @@ BloquePrueba::BloquePrueba(const QString &titulo, QGroupBox *grupoGanancias, con
     m_btnCsv = new QPushButton("Exportar CSV…", normal);
     m_btnCsv->setEnabled(false);
     m_lblEstado = new QLabel(normal);
-    m_lblEstado->setStyleSheet("color: gray");
+    m_lblEstado->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
     botones->addWidget(m_btnEnviar);
     botones->addWidget(m_btnIniciar);
     botones->addWidget(m_btnDetener);
@@ -447,7 +448,7 @@ void BloquePrueba::mostrarMetricas()
     const double salidaMax = esAnguloUav(m_lazoEnCurso) ? g2.salidaMax : g1.salidaMax;
     const bool satura = salidaMax > 0 && salidaPico >= 0.99 * salidaMax;
     const QString pico = QString("Salida pico <b>%1 %2</b>%3").arg(salidaPico, 0, 'f', 2).arg(uSal)
-                             .arg(satura ? " <span style='color:#d29922'>⚠ satura: el PID llegó a su límite</span>" : "");
+                             .arg(satura ? " <span style='color:" + Tema::hex(Tema::Precaucion) + "'>⚠ satura: el PID llegó a su límite</span>" : "");
 
     QString texto;
     if (m_gen.tipo == TipoSenal::Escalon) {
@@ -465,7 +466,7 @@ void BloquePrueba::mostrarMetricas()
             return;
         }
         m_metricas = MetricasEscalon::calcular(m_muestras, t0, r0, r1);
-        auto tiempo = [](double t) { return t < 0 ? QString("<span style='color:#f85149'>no se alcanza</span>")
+        auto tiempo = [](double t) { return t < 0 ? QString("<span style='color:" + Tema::hex(Tema::Error) + "'>no se alcanza</span>")
                                                   : QString("<b>%1 s</b>").arg(t, 0, 'f', 2); };
         texto = QString("Escalón %1 → %2 %3 · Sobrepaso <b>%4 %</b> · Subida %5 · "
                         "Establec. %6 · Error final <b>%7 %3</b> · %8")
@@ -489,7 +490,7 @@ void BloquePrueba::mostrarMetricas()
     }
     const int modo = m_ctx.modo ? m_ctx.modo() : 0;
     const QString nota = modo == SintonizacionWidget::Simulacion
-                 ? QString("<span style='color:gray'>Simulación en GRIFO (PID a 100 Hz, modelo simple del vehículo). "
+                 ? QString("<span style='color:" + Tema::hex(Tema::TextoSec) + "'>Simulación en GRIFO (PID a 100 Hz, modelo simple del vehículo). "
                            "Con el vehículo real las métricas en vivo salen de la telemetría (%1 Hz) y son aproximadas: "
                            "el ajuste fino se hace con el log de la SD (prueba #%2).</span>")
                        .arg(1.0 / (m_ctx.periodoEnlace ? m_ctx.periodoEnlace() : 0.2), 0, 'g', 2).arg(m_idPrueba)
@@ -580,8 +581,8 @@ QWidget *SintonizacionWidget::crearBarraSuperior()
     m_btnParada = new QPushButton("■ PARADA", barra);
     m_btnParada->setObjectName("btnParada");
     m_btnParada->setMinimumSize(150, 44);
-    m_btnParada->setStyleSheet("QPushButton { background: #c62828; color: white; font-weight: bold; font-size: 16px;"
-                               " border-radius: 6px; } QPushButton:pressed { background: #8e0000; }");
+    m_btnParada->setStyleSheet("QPushButton { background: " + Tema::hex(Tema::Error) + "; color: white; font-weight: bold; font-size: 16px;"
+                               " border-radius: 6px; } QPushButton:pressed { background: " + Tema::hex(Tema::Error) + "; }");
     m_btnParada->setToolTip("Detiene la prueba: fin del bypass y vehículo en HOLD (tecla Esc)");
 
     fila->addWidget(new QLabel("Vehículo", barra));
@@ -624,7 +625,7 @@ QWidget *SintonizacionWidget::crearBarraSuperior()
 
     // La explicación del modo va en la ayuda del icono ⓘ junto al combo (ahorra una fila)
     m_lblAvisoModo = new QLabel("ⓘ", barra);
-    m_lblAvisoModo->setStyleSheet("color: gray; font-size: 15px");
+    m_lblAvisoModo->setStyleSheet("color: " + Tema::hex(Tema::TextoSec) + "; font-size: 15px");
     fila->insertWidget(fila->indexOf(m_cmbModo) + 1, m_lblAvisoModo);
 
     connect(m_cmbVehiculo, &QComboBox::currentIndexChanged, this, [this](int i) {

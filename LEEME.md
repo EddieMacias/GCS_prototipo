@@ -345,7 +345,25 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - Al arrastrar el mapa ya no salta la vista; el zoom con botones acerca sobre el centro.
 - Fondo fuera de la cuadrícula con el color del tema oscuro, y aviso ámbar **● DATOS SIMULADOS**.
 
-## Pendiente: tema oscuro (paleta acordada)
+## v0.14.0 — Tema oscuro y navegación nueva (según los mockups)
+
+- **Tema oscuro** con la paleta acordada (módulo `tema.h/.cpp`): paleta de Qt + hoja de estilo global.
+  Cian solo para navegación, foco y acciones principales; verde/ámbar/rojo/azul solo para estados.
+  Los colores fijos del código pasaron a roles (`Tema::hex(Tema::Ok)`, `Tema::Error`...).
+- **Tema claro** disponible en el menú *GRIFO → Tema oscuro* (desmarcar); se aplica al reiniciar.
+- **Barra superior**: emblema del grifo, GRIFO, subtítulo y estados en vivo de **Datalink**, **GNSS**
+  (mejor receptor, modo y satélites) y **Batería** (voltaje del vehículo).
+- **Menú lateral con 5 secciones**; las 11 pestañas quedan agrupadas:
+  - Preparación: Comunicaciones · Plataforma UGV · Plataforma Quadcopter · Sintonización
+  - Planificación: Misión
+  - Verificación: System Health · Checklist
+  - Vuelo: Operación · Cámara
+  - Análisis: Gráficas · SLAM
+  En pantallas estrechas (< 1450 px) el menú lateral muestra solo los iconos.
+- **Pantalla de acceso** nueva sobre la imagen de presentación, con el formulario oscuro y el botón cian.
+- Iconos de línea dibujados en código (sin archivos ni módulos extra).
+
+## Paleta del tema oscuro (aplicada en v0.14.0)
 
 | Uso | Color |
 |---|---|

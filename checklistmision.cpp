@@ -1,4 +1,5 @@
 #include "checklistmision.h"
+#include "tema.h"
 
 #include "saludsistema.h"
 
@@ -120,24 +121,29 @@ QString ChecklistMision::nombreModoGnss(int tipoFix)
     }
 }
 
+bool ChecklistMision::bateriaReciente() const
+{
+    return m_ultimaBateria.isValid() && m_ultimaBateria.elapsed() < kTelemetriaVieja;
+}
+
 QString ChecklistMision::colorModoGnss(int tipoFix)
 {
-    if (tipoFix <= 2) return "#c62828";   // rojo: no sirve para navegar
-    if (tipoFix == 5) return "#d98200";   // ámbar: RTK todavía sin resolver (decímetros)
-    if (tipoFix == 6) return "#0b6e99";   // azul: RTK resuelto (centímetros)
-    return "#1a8f3a";                     // verde: GPS 3D / DGPS (metros)
+    if (tipoFix <= 2) return Tema::hex(Tema::Error);        // rojo: no sirve para navegar
+    if (tipoFix == 5) return Tema::hex(Tema::Precaucion);   // ámbar: RTK todavía sin resolver (decímetros)
+    if (tipoFix == 6) return Tema::hex(Tema::Info);         // azul: RTK resuelto (centímetros)
+    return Tema::hex(Tema::Ok);                             // verde: GPS 3D / DGPS (metros)
 }
 
 QString ChecklistMision::resumenGnssHtml(int receptor) const
 {
     const QString nombre = receptor == Gps1 ? "GPS1 · M9N" : "GPS2 · F9P";
     if (receptor == Gps2 && !gps2Instalado())
-        return QString("<span style='color:gray'><b>%1:</b> no instalado</span>").arg(nombre);
+        return QString("<span style='color:" + Tema::hex(Tema::TextoSec) + "'><b>%1:</b> no instalado</span>").arg(nombre);
     // System Health manda: si el receptor no da tramas, su último dato ya no vale
     if (receptorEnFalla(receptor))
-        return QString("<b>%1:</b> <span style='color:#c62828'><b>● En falla</b></span> (sin tramas: ver System Health)").arg(nombre);
+        return QString("<b>%1:</b> <span style='color:" + Tema::hex(Tema::Error) + "'><b>● En falla</b></span> (sin tramas: ver System Health)").arg(nombre);
     if (!gpsReciente(receptor))
-        return QString("<b>%1:</b> <span style='color:#c62828'><b>● Sin datos</b></span>").arg(nombre);
+        return QString("<b>%1:</b> <span style='color:" + Tema::hex(Tema::Error) + "'><b>● Sin datos</b></span>").arg(nombre);
     const Gnss &g = m_gnss[receptor];
     QString t = QString("<b>%1:</b> <span style='color:%2'><b>● %3</b></span> · %4 sat")
                     .arg(nombre, colorModoGnss(g.fix), nombreModoGnss(g.fix)).arg(g.satelites);
@@ -155,10 +161,10 @@ QString ChecklistMision::resumenFuenteHtml() const
         return "<b>En uso para navegar:</b> —";
     const QString fuente = m_fuenteGnss == 1 ? "GPS1 (M9N)" : m_fuenteGnss == 2 ? "GPS2 (F9P)" : "ninguno";
     QString t = QString("<b>En uso para navegar:</b> <span style='color:%1'><b>%2</b></span>")
-                    .arg(m_fuenteGnss == 0 ? "#c62828" : "#1a8f3a", fuente);
+                    .arg(m_fuenteGnss == 0 ? Tema::hex(Tema::Error) : Tema::hex(Tema::Ok), fuente);
     if (!qIsNaN(m_diferenciaGnssM)) {
         // Diferencia normal entre un M9N (metros) y un F9P: hasta ~3 m. Más que eso, algo anda mal
-        const QString color = m_diferenciaGnssM <= 3 ? "gray" : m_diferenciaGnssM <= 10 ? "#d98200" : "#c62828";
+        const QString color = m_diferenciaGnssM <= 3 ? Tema::hex(Tema::TextoSec) : m_diferenciaGnssM <= 10 ? Tema::hex(Tema::Precaucion) : Tema::hex(Tema::Error);
         t += QString(" · <span style='color:%1'>diferencia entre receptores %2 m</span>")
                  .arg(color).arg(m_diferenciaGnssM, 0, 'f', 2);
     }

@@ -1,4 +1,5 @@
 #include "saludsistemawidget.h"
+#include "tema.h"
 
 #include "checklistmision.h"
 #include "saludsistema.h"
@@ -35,8 +36,9 @@ QString textoBits(quint32 v, int n)
     return bits;
 }
 
-const char *kVerde = "color:#1a8f3a; font-weight:bold";
-const char *kRojo = "color:#c62828; font-weight:bold";
+// Funciones (no constantes globales): el tema se lee de los ajustes, ya creada la aplicación
+QString estiloVerde() { return "color:" + Tema::hex(Tema::Ok) + "; font-weight:bold"; }
+QString estiloRojo() { return "color:" + Tema::hex(Tema::Error) + "; font-weight:bold"; }
 }
 
 SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *checklist, QWidget *parent)
@@ -69,7 +71,7 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_lblModoGnss = new QLabel(grupoGnss);
     m_lblModoGnss->setStyleSheet("font-size:14px");
     m_lblBaseRtk = new QLabel(grupoGnss);
-    m_lblBaseRtk->setStyleSheet("color: gray");
+    m_lblBaseRtk->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
     // Sin ajuste de línea (si no, la pestaña pide su alto "preferido" y aparece el scroll):
     // la línea se recorta si no cabe y el texto completo queda en la ayuda
     m_lblBaseRtk->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -245,7 +247,7 @@ void SaludSistemaWidget::construirSensores()
         const QStringList cabeceras = {"Último", "Hz", "Timeout", "Estado"};
         for (int c = 0; c < cabeceras.size(); ++c) {
             auto *cab = new QLabel(cabeceras[c], m_tablaSensores);
-            cab->setStyleSheet("color: gray");
+            cab->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
             rejilla->addWidget(cab, 0, 2 + c);
         }
         rejilla->setColumnStretch(1, 1);
@@ -277,7 +279,7 @@ void SaludSistemaWidget::construirSensores()
             m_salud->setTimeoutMs(s, qRound(seg * 1000));
         });
         // Nombre y, debajo, el bus en gris pequeño; el número de bit queda en la ayuda emergente
-        auto *nombre = new QLabel(QString("%1<br><span style='color:gray; font-size:small'>%2</span>")
+        auto *nombre = new QLabel(QString("%1<br><span style='color:" + Tema::hex(Tema::TextoSec) + "; font-size:small'>%2</span>")
                                       .arg(info.nombre.toHtmlEscaped(), info.bus.toHtmlEscaped()), m_tablaSensores);
         nombre->setToolTip(QString("Bit %1 de systemHealth · %2").arg(s).arg(info.bus));
 
@@ -324,9 +326,9 @@ void SaludSistemaWidget::setBaseRtkHabilitada(bool baseUsada)
 }
 
 // Cambia el estilo solo si es distinto: setStyleSheet recalcula fuentes y colores del widget
-static void ponerEstilo(QWidget *w, const char *estilo)
+static void ponerEstilo(QWidget *w, const QString &estilo)
 {
-    if (w->styleSheet() != QLatin1String(estilo))
+    if (w->styleSheet() != estilo)
         w->setStyleSheet(estilo);
 }
 
@@ -336,7 +338,7 @@ void SaludSistemaWidget::refrescar()
     const bool ok = m_salud->sistemaSano();
     m_ledGeneral->setVerde(ok);
     m_lblGeneral->setText(QString("<span style='font-size:18px; font-weight:bold; color:%1'>SISTEMA %2</span>")
-                              .arg(ok ? "#1a8f3a" : "#c62828", ok ? "OK" : "CON FALLAS"));
+                              .arg(ok ? Tema::hex(Tema::Ok) : Tema::hex(Tema::Error), ok ? "OK" : "CON FALLAS"));
     const quint32 v = m_salud->variable();
     m_lblVariable->setText(QString("systemHealth = 0b%1 (0x%2)   ·   bit n = 1 → sensor n OK")
                                .arg(textoBits(v, n))
@@ -354,7 +356,7 @@ void SaludSistemaWidget::refrescar()
         f.ultimo->setText(edad < 0 ? "nunca" : QString("%1 s").arg(edad, 0, 'f', 1));
         f.frecuencia->setText(QString::number(m_salud->frecuenciaHz(s), 'f', 1));
         f.estado->setText(m_salud->textoEstado(s));
-        ponerEstilo(f.estado, !m_salud->presente(s) ? "color:gray" : sano ? kVerde : kRojo);
+        ponerEstilo(f.estado, !m_salud->presente(s) ? "color:" + Tema::hex(Tema::TextoSec) : sano ? estiloVerde() : estiloRojo());
     }
 }
 
@@ -559,8 +561,8 @@ void MiniSaludWidget::refrescar()
 {
     const bool ok = m_salud->sistemaSano();
     m_ledGeneral->setVerde(ok);
-    m_lblGeneral->setText(ok ? "<b style='color:#1a8f3a'>SISTEMA OK</b>"
-                             : "<b style='color:#c62828'>FALLA: " + m_salud->sensoresEnFalla().join(", ") + "</b>");
+    m_lblGeneral->setText(ok ? "<b style='color:" + Tema::hex(Tema::Ok) + "'>SISTEMA OK</b>"
+                             : "<b style='color:" + Tema::hex(Tema::Error) + "'>FALLA: " + m_salud->sensoresEnFalla().join(", ") + "</b>");
     for (int s = 0; s < m_leds.size() && s < m_salud->numSensores(); ++s) {
         m_leds[s]->setVerde(m_salud->sano(s));
         m_leds[s]->setApagado(!m_salud->presente(s));   // gris = no instalado
@@ -568,14 +570,14 @@ void MiniSaludWidget::refrescar()
 
     // Los tres datos que más importan en vuelo (vienen del checklist, que ya los recibe)
     auto linea = [](const QString &nombre, const ChecklistMision::Estado &e) {
-        return QString("<span style='color:%1'><b>%2:</b> %3</span>").arg(e.ok ? "#1a8f3a" : "#c62828", nombre, e.detalle);
+        return QString("<span style='color:%1'><b>%2:</b> %3</span>").arg(e.ok ? Tema::hex(Tema::Ok) : Tema::hex(Tema::Error), nombre, e.detalle);
     };
     m_lblGps->setText(m_checklist->resumenGnssCompletoHtml());
     m_lblBateria->setText(linea("Batería", m_checklist->estado(ChecklistMision::Bateria)));
     const double edad = m_salud->edadSegundos(SaludSistema::Enlace);
     const bool enlaceOk = m_salud->sano(SaludSistema::Enlace);
     m_lblEnlace->setText(QString("<span style='color:%1'><b>Enlace:</b> %2</span>")
-                             .arg(enlaceOk ? "#1a8f3a" : "#c62828",
+                             .arg(enlaceOk ? Tema::hex(Tema::Ok) : Tema::hex(Tema::Error),
                                   edad < 0 ? "sin datos" : QString("último dato hace %1 s").arg(edad, 0, 'f', 1)));
 }
 
@@ -590,7 +592,7 @@ AlarmaSaludWidget::AlarmaSaludWidget(SaludSistema *salud, QWidget *parent)
     : QWidget(parent), m_salud(salud)
 {
     setAttribute(Qt::WA_StyledBackground);   // para que el fondo de la hoja de estilo se pinte
-    setStyleSheet("AlarmaSaludWidget { background:#c62828; border-radius:4px; }"
+    setStyleSheet("AlarmaSaludWidget { background:" + Tema::hex(Tema::Error) + "; border-radius:4px; }"
                   "QLabel { color:white; font-size:16px; font-weight:bold; }");
     auto *capa = new QHBoxLayout(this);
     m_texto = new QLabel(this);

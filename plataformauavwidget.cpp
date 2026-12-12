@@ -1,4 +1,5 @@
 #include "plataformauavwidget.h"
+#include "tema.h"
 #include "figuraquadwidget.h"
 #include "formulariojson.h"
 #include "ui_plataformauavwidget.h"
@@ -123,7 +124,7 @@ QGroupBox *PlataformaUavWidget::sacarGrupo(const QString &nombre)
         auto *nota = new QLabel("Los PID de actitud se ajustan en la pestaña <b>Sintonización</b> "
                                 "y se guardan con esta configuración.", this);
         nota->setWordWrap(true);
-        nota->setStyleSheet("color: gray");
+        nota->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
         m_colDerecha->insertWidget(m_colDerecha->count() - 1, nota);
     }
     g->setParent(nullptr);   // quien lo recibe le pondrá su nuevo padre
@@ -180,7 +181,7 @@ void PlataformaUavWidget::actualizarCalculados()
     const double separacion = ui->spnDistMotores->value() / 2.0 * M_SQRT2 - ui->spnHelice->value() * 25.4;
 
     // Colores de estado: verde normal, ámbar precaución, rojo crítico
-    auto color = [](int nivel) { return QString(nivel == 0 ? "#2E8B57" : nivel == 1 ? "#B7791F" : "#C53030"); };
+    auto color = [](int nivel) { return QString(nivel == 0 ? Tema::hex(Tema::Ok) : nivel == 1 ? Tema::hex(Tema::Precaucion) : Tema::hex(Tema::Error)); };
     const int nRel = relacion >= 2.0 ? 0 : relacion >= 1.5 ? 1 : 2;
     const int nSep = separacion >= 10.0 ? 0 : separacion >= 0.0 ? 1 : 2;
     m_lblEmpujePeso->setText(QString("Relación empuje/peso: <b style='color:%1'>%2 : 1</b> (recomendado ≥ 2)")

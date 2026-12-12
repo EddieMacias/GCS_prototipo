@@ -1,4 +1,5 @@
 #include "plataformawidget.h"
+#include "tema.h"
 #include "formulariojson.h"
 #include "simuladorugv.h"
 #include "ui_plataformawidget.h"
@@ -149,7 +150,7 @@ QGroupBox *PlataformaWidget::sacarGrupo(const QString &nombre)
             auto *nota = new QLabel("Los PID de propulsión y dirección se ajustan en la pestaña "
                                     "<b>Sintonización</b> y se guardan con esta configuración.", this);
             nota->setWordWrap(true);
-            nota->setStyleSheet("color: gray");
+            nota->setStyleSheet("color: " + Tema::hex(Tema::TextoSec));
             // La nota va al final de la columna derecha, antes del espacio libre
             m_colDerecha->insertWidget(m_colDerecha->count() - 1, nota);
         }

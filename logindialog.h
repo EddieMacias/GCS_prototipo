@@ -37,6 +37,8 @@ private:
     void bloquearPorIntentos();
 
     QPixmap m_fondo;
+    QRect m_caja;                     // recuadro del formulario
+    QWidget *m_tituloPanel = nullptr;
     bool m_modoCrear = false;
     QString m_usuario;
     int m_intentosFallidos = 0;

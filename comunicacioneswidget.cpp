@@ -1,4 +1,5 @@
 #include "comunicacioneswidget.h"
+#include "tema.h"
 
 #include "semaforowidget.h"
 
@@ -30,7 +31,7 @@ QLabel *nota(const QString &texto, QWidget *padre)
 {
     auto *l = new QLabel(texto, padre);
     l->setWordWrap(true);
-    l->setStyleSheet("color: gray; font-size: 11px;");
+    l->setStyleSheet("color: " + Tema::hex(Tema::TextoSec) + "; font-size: 11px;");
     return l;
 }
 
@@ -401,7 +402,7 @@ QGroupBox *ComunicacionesWidget::crearPruebaXbee()
     } else {
         m_lblResultado->setText("Usa el puerto y la velocidad del Datalink. Formato: «000123 ABCD… 5A». "
                                 "Desconecta el datalink antes (el puerto no se puede compartir).");
-        m_lblResultado->setStyleSheet("color: gray; font-size: 11px;");
+        m_lblResultado->setStyleSheet("color: " + Tema::hex(Tema::TextoSec) + "; font-size: 11px;");
     }
 
     connect(m_btnPrueba, &QPushButton::clicked, this, [this] {
@@ -431,10 +432,10 @@ QGroupBox *ComunicacionesWidget::crearPruebaXbee()
         m_btnPrueba->setText("▶ Iniciar prueba");
         QString texto = r.resumen().toHtmlEscaped().replace('\n', "<br>");
         if (!error.isEmpty())
-            texto = "<span style='color:#c62828'>" + error.toHtmlEscaped() + "</span>"
+            texto = "<span style='color:" + Tema::hex(Tema::Error) + "'>" + error.toHtmlEscaped() + "</span>"
                     + (r.enviadas ? "<br>" + texto : QString());
         else if (r.eco)
-            texto = QString("<b style='color:%1'>%2</b> · ").arg(r.perdidaPct() < 1 && r.corruptas == 0 ? "#2e7d32" : "#c62828")
+            texto = QString("<b style='color:%1'>%2</b> · ").arg(r.perdidaPct() < 1 && r.corruptas == 0 ? Tema::hex(Tema::Ok) : Tema::hex(Tema::Error))
                         .arg(r.perdidaPct() < 1 && r.corruptas == 0 ? "Enlace OK" : "Pérdidas")
                     + texto;
         m_lblResultado->setText(texto);
