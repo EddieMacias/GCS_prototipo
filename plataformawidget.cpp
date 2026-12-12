@@ -3,6 +3,8 @@
 #include "ui_plataformawidget.h"
 
 #include <QBoxLayout>
+#include <QFormLayout>
+#include <QScrollArea>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGroupBox>
@@ -22,6 +24,7 @@ PlataformaWidget::PlataformaWidget(QWidget *parent)
     , ui(new Ui::PlataformaWidget)
 {
     ui->setupUi(this);
+    organizarEnColumnas();
 
     // 1) Las tres medidas exteriores → cotas de la figura
     for (QDoubleSpinBox *casilla : {ui->spnLargo, ui->spnAncho, ui->spnAlto})
@@ -51,6 +54,44 @@ PlataformaWidget::PlataformaWidget(QWidget *parent)
 PlataformaWidget::~PlataformaWidget()
 {
     delete ui;
+}
+
+// Distribución en tres columnas, sin desplazamiento:
+//   figura + valores calculados | dimensiones, geometría, servo | tracción, navegación, seguridad
+// Los grupos se crean en el diseñador (.ui); aquí solo se colocan.
+void PlataformaWidget::organizarEnColumnas()
+{
+    auto *colMedio = new QVBoxLayout;
+    m_colDerecha = new QVBoxLayout;
+    for (QGroupBox *g : {ui->grpDimensiones, ui->grpGeometria, ui->grpServo})
+        colMedio->addWidget(g);
+    for (QGroupBox *g : {ui->grpTraccion, ui->grpNavegacion, ui->grpSeguridad, ui->grpCalculados})
+        m_colDerecha->addWidget(g);
+    colMedio->addStretch();
+    m_colDerecha->addStretch();
+
+    // Primero se colocan las columnas (los grupos cambian de padre) y luego se borra
+    // el área con desplazamiento que los contenía, que ya está vacía.
+    ui->filaPrincipal->removeWidget(ui->scrollParametros);
+    ui->filaPrincipal->addLayout(colMedio, 3);
+    ui->filaPrincipal->addLayout(m_colDerecha, 3);
+    ui->filaPrincipal->setStretch(0, 5);   // la figura
+    delete ui->scrollParametros;
+    ui->scrollParametros = nullptr;
+
+    // Casillas de ancho fijo y etiquetas alineadas: los números no se estiran por toda la columna
+    for (QGroupBox *g : {ui->grpDimensiones, ui->grpGeometria, ui->grpServo,
+                         ui->grpTraccion, ui->grpNavegacion, ui->grpSeguridad}) {
+        if (auto *form = qobject_cast<QFormLayout *>(g->layout())) {
+            form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
+            form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        }
+        for (QAbstractSpinBox *c : g->findChildren<QAbstractSpinBox *>())
+            c->setFixedWidth((std::max)(120, c->sizeHint().width()));
+    }
+
+    // Valores calculados: uno debajo de otro, en la columna derecha
+    ui->filaCalculados->setDirection(QBoxLayout::TopToBottom);
 }
 
 void PlataformaWidget::actualizarFigura()
@@ -105,16 +146,16 @@ QGroupBox *PlataformaWidget::sacarGrupo(const QString &nombre)
     if (!g)
         return nullptr;
     for (QBoxLayout *capa : findChildren<QBoxLayout *>()) {
-        const int i = capa->indexOf(g);
-        if (i < 0)
+        if (capa->indexOf(g) < 0)
             continue;
         capa->removeWidget(g);
-        if (m_externos.isEmpty()) {   // una sola nota, donde estaba el primer grupo
-            auto *nota = new QLabel("Los controladores PID (propulsión y dirección) se ajustan en la pestaña "
-                                    "<b>Sintonización</b>. Se siguen guardando y cargando con esta configuración.", this);
+        if (m_externos.isEmpty()) {   // una sola nota para todos los grupos que se van
+            auto *nota = new QLabel("Los PID de propulsión y dirección se ajustan en la pestaña "
+                                    "<b>Sintonización</b> y se guardan con esta configuración.", this);
             nota->setWordWrap(true);
             nota->setStyleSheet("color: gray");
-            capa->insertWidget(i, nota);
+            // La nota va al final de la columna derecha, antes del espacio libre
+            m_colDerecha->insertWidget(m_colDerecha->count() - 1, nota);
         }
         break;
     }

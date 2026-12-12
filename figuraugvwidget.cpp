@@ -64,7 +64,9 @@ void FiguraUgvWidget::setDimensiones(double largoMm, double anchoMm, double alto
 void FiguraUgvWidget::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    m_btnAyuda->move(width() - m_btnAyuda->width() - 8, 8);
+    // El botón "?" va en la esquina superior derecha de la imagen (no del recuadro)
+    const QRectF z = zonaImagen();
+    m_btnAyuda->move(int(z.right()) - m_btnAyuda->width() - 8, int(z.top()) + 8);
 }
 
 void FiguraUgvWidget::mostrarGeometria(QWidget *padre)
@@ -87,16 +89,23 @@ void FiguraUgvWidget::mostrarGeometria(QWidget *padre)
     d.exec();
 }
 
+// Rectángulo donde cabe la imagen sin deformarla: centrada a lo ancho y pegada arriba,
+// para que quede alineada con los recuadros de parámetros de las otras columnas
+QRectF FiguraUgvWidget::zonaImagen() const
+{
+    const double escala = (std::min)(width() / double(m_plano.width()), height() / double(m_plano.height()));
+    const QSizeF tam(m_plano.width() * escala, m_plano.height() * escala);
+    return QRectF(QPointF((width() - tam.width()) / 2.0, 0.0), tam);
+}
+
 void FiguraUgvWidget::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
 
-    // 1) Calcular el rectángulo donde cabe la imagen sin deformarla, centrado
-    const double escala = (std::min)(width() / double(m_plano.width()), height() / double(m_plano.height()));
-    const QSizeF tam(m_plano.width() * escala, m_plano.height() * escala);
-    const QRectF zona(QPointF((width() - tam.width()) / 2.0, (height() - tam.height()) / 2.0), tam);
+    // 1) El rectángulo donde cabe la imagen sin deformarla
+    const QRectF zona = zonaImagen();
 
     // 2) La imagen del plano (se le borraron los textos de las medidas)
     p.drawPixmap(zona, m_plano, m_plano.rect());

@@ -7,6 +7,7 @@
 #include <QWidget>
 
 class QGroupBox;
+class QVBoxLayout;
 
 struct ParametrosUgv;
 
@@ -32,6 +33,7 @@ public:
     QGroupBox *sacarGrupo(const QString &nombre);
 
 private:
+    void organizarEnColumnas();
     void actualizarFigura();
     void actualizarCalculados();
     void copiarPidIzquierdoADerecho();
@@ -47,6 +49,7 @@ private:
 
     QJsonObject m_porDefecto;   // valores del formulario al arrancar
     QList<QPointer<QGroupBox>> m_externos;
+    QVBoxLayout *m_colDerecha = nullptr;
 };
 
 #endif // PLATAFORMAWIDGET_H

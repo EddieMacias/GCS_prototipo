@@ -21,6 +21,7 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
 
 private:
+    QRectF zonaImagen() const;
     void dibujarCota(QPainter &p, const QRectF &zonaImagen, double fx, double fy,
                      double anguloGrados, double valorMm);
 

@@ -55,7 +55,7 @@ QPixmap crearPresentacion()
     fuente.setPixelSize(int(tam.height() * 0.025));
     p.setFont(fuente);
     p.setPen(QColor(140, 150, 160));
-    p.drawText(QRectF(0, tam.height() * 0.03, tam.width() * 0.97, 30), Qt::AlignRight, "Estación de control · v0.12.0");
+    p.drawText(QRectF(0, tam.height() * 0.03, tam.width() * 0.97, 30), Qt::AlignRight, "Estación de control · v0.12.1");
     return lienzo;
 }
 }
