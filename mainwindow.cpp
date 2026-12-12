@@ -491,7 +491,8 @@ void MainWindow::crearPestanas()
     agregar(pestanaChecklist, "Checklist");
     agregar(m_operacion, "Operación");
     agregar(new GraficasWidget(pestanas), "Gráficas");
-    agregar(new CamaraWidget(pestanas), "Cámara");
+    m_camara = new CamaraWidget(pestanas);
+    agregar(m_camara, "Cámara");
     agregar(new SlamWidget(pestanas), "SLAM");
 
     // Operación: mini System Health (solo lectura) y franja de alarma si algo cae en rojo
@@ -547,6 +548,12 @@ void MainWindow::crearPestanas()
         m_operacion->mostrarVehiculo(*m_telemetria, plataformaUgv->parametrosUgv());
     };
     connect(m_telemetria, &TelemetriaVehiculo::actualizada, this, mostrarVehiculo);
+    // HUD de la cámara y miniatura del video en Operación
+    auto hudCamara = [this] { m_camara->mostrarVehiculo(*m_telemetria); };
+    connect(m_telemetria, &TelemetriaVehiculo::actualizada, this, hudCamara);
+    hudCamara();
+    connect(m_camara, &CamaraWidget::nuevoCuadro, m_operacion, &OperacionWidget::mostrarCuadro);
+    connect(m_camara, &CamaraWidget::videoDetenido, m_operacion, [this] { m_operacion->mostrarCuadro(QImage()); });
     connect(m_salud, &SaludSistema::actualizado, this, mostrarVehiculo);
     connect(pestanaSalud, &SaludSistemaWidget::simulacionCambiada, this, [this, pestanaSalud, parametrosSimulados](bool activa) {
         m_simulacionActiva = activa;

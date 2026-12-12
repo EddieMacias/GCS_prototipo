@@ -8,6 +8,7 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QLabel>
+#include <QPixmap>
 #include <QProgressBar>
 
 namespace {
@@ -63,7 +64,7 @@ void OperacionWidget::organizar()
     ui->lblRumbo->setText(tarjeta("RUMBO", "— °"));
     ui->lblVelocidad->setText(tarjeta("VELOCIDAD", "— m/s"));
     ui->lblServo->setText(tarjeta("DIRECCIÓN (SERVO)", "— °"));
-    ui->lblRuedas->setText(tarjeta("RUEDAS IZQ / DER", "— / — m/s"));
+    ui->lblRuedas->setText(tarjeta("RUEDAS IZQ / DER (m/s)", "— / —"));
     ui->lblRollPitch->setText(tarjeta("ROLL / PITCH", "— / — °"));
     rejilla->addWidget(ui->lblRumbo, 0, 0);
     rejilla->addWidget(ui->lblVelocidad, 0, 1);
@@ -78,7 +79,10 @@ void OperacionWidget::organizar()
     ui->colDerechaOp->addWidget(grpTelemetria);
     ui->colDerechaOp->addWidget(ui->grpCamaraOp);
     ui->colDerechaOp->addStretch(1);
-    ui->lblVideoOp->setMinimumSize(240, 135);   // 16:9
+    // Miniatura 16:9: su tamaño no depende de la imagen (si no, cada cuadro la agrandaría)
+    ui->lblVideoOp->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    ui->lblVideoOp->setMinimumSize(213, 120);
+    ui->lblVideoOp->setMaximumHeight(185);
     for (QWidget *w : {static_cast<QWidget *>(grpTelemetria), static_cast<QWidget *>(ui->grpCamaraOp)})
         w->setFixedWidth(340);
     ui->cuerpoOperacion->setStretch(0, 1);   // mapa
@@ -98,6 +102,18 @@ void OperacionWidget::organizar()
         b->setMinimumHeight(30);
 
     setVehiculoAereo(false);
+}
+
+void OperacionWidget::mostrarCuadro(const QImage &cuadro)
+{
+    if (cuadro.isNull()) {
+        ui->lblVideoOp->setPixmap(QPixmap());
+        ui->lblVideoOp->setText("Sin video");
+        return;
+    }
+    // Escalada al tamaño de la miniatura, con su proporción (sin estirar)
+    ui->lblVideoOp->setPixmap(QPixmap::fromImage(
+        cuadro.scaled(ui->lblVideoOp->size() - QSize(2, 2), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
 }
 
 void OperacionWidget::setVehiculoAereo(bool aereo)
@@ -141,8 +157,8 @@ void OperacionWidget::mostrarVehiculo(const TelemetriaVehiculo &telemetria, cons
     ui->lblVelocidad->setText(tarjeta("VELOCIDAD", QString("%1 m/s").arg(e.velocidad, 0, 'f', 2), edad));
     ui->lblServo->setText(tarjeta("DIRECCIÓN (SERVO)",
                                   QString("%1%2°").arg(e.direccionDeg >= 0 ? "+" : "").arg(e.direccionDeg, 0, 'f', 1)));
-    ui->lblRuedas->setText(tarjeta("RUEDAS IZQ / DER",
-                                   QString("%1 / %2").arg(e.ruedaIzq, 0, 'f', 2).arg(e.ruedaDer, 0, 'f', 2), "m/s"));
+    ui->lblRuedas->setText(tarjeta("RUEDAS IZQ / DER (m/s)",
+                                   QString("%1 / %2").arg(e.ruedaIzq, 0, 'f', 2).arg(e.ruedaDer, 0, 'f', 2)));
     m_progreso->setRange(0, (std::max)(e.wpTotal, 1));
     m_progreso->setValue(e.wpActual >= 0 ? e.wpActual : 0);
     if (e.wpActual >= 0)

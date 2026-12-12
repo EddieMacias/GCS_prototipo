@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(miniGcs VERSION 0.12.9 LANGUAGES CXX)
+project(miniGcs VERSION 0.13.0 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -13,6 +13,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 # Opcional: si está instalado, la pestaña Comunicaciones lista los puertos serie
 find_package(Qt6 QUIET COMPONENTS SerialPort)
+find_package(Qt6 QUIET COMPONENTS Multimedia)
 
 qt_add_executable(miniGcs
     MANUAL_FINALIZATION
@@ -31,7 +32,8 @@ qt_add_executable(miniGcs
     plataformawidget.h plataformawidget.cpp plataformawidget.ui
     plataformauavwidget.h plataformauavwidget.cpp plataformauavwidget.ui
     operacionwidget.h operacionwidget.cpp operacionwidget.ui
-    camarawidget.h camarawidget.cpp camarawidget.ui
+    camarawidget.h camarawidget.cpp
+    vistavideo.h vistavideo.cpp
     logindialog.h logindialog.cpp
     muestracontrol.h
     scopewidget.h scopewidget.cpp
@@ -75,6 +77,15 @@ if(TARGET Qt6::SerialPort)
     message(STATUS "GRIFO: Qt Serial Port encontrado, se listarán los puertos serie")
 else()
     message(STATUS "GRIFO: Qt Serial Port no instalado, la lista de puertos quedará vacía")
+endif()
+
+# Video de la cámara (opcional): sin Qt Multimedia, la pestaña Cámara avisa y no reproduce
+if(TARGET Qt6::Multimedia)
+    target_link_libraries(miniGcs PRIVATE Qt6::Multimedia)
+    target_compile_definitions(miniGcs PRIVATE GRIFO_VIDEO)
+    message(STATUS "GRIFO: Qt Multimedia encontrado, la pestaña Cámara reproducirá video")
+else()
+    message(STATUS "GRIFO: Qt Multimedia no instalado, la pestaña Cámara no reproducirá video")
 endif()
 
 set_target_properties(miniGcs PROPERTIES

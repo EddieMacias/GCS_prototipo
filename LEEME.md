@@ -321,6 +321,21 @@ prueba del CRC de ganancias (`0xD3A3470D`).
 - Aviso ámbar **● DATOS SIMULADOS** mientras el modo demostración está activo.
 - Gráficas más juntas (menos espacio entre ellas).
 
+## v0.13.0 — Cámara con video real
+
+- La pestaña **Cámara** reproduce el video de la URL configurada en Comunicaciones
+  (RTSP, HTTP/MJPEG o un archivo de prueba), con **Qt Multimedia**.
+  - Si tu Qt no trae el módulo, GRIFO compila igual y la pestaña avisa. Para instalarlo:
+    *Qt Maintenance Tool → Add or remove components → Qt 6.x → Additional Libraries → Qt Multimedia*,
+    y luego en Qt Creator **Build → Run CMake**.
+- **HUD** sobre el video (se puede ocultar): modo del vehículo, hora, rumbo, velocidad y waypoint;
+  en rojo si la telemetría está vieja.
+- **Capturar imagen**: guarda un PNG en *Imágenes/GRIFO* (con el HUD si está visible).
+- **Pantalla completa** con el botón o con doble clic; **Esc** para salir.
+- Estado con colores de estado: gris desconectada, ámbar conectando, verde en vivo (resolución y fps),
+  rojo error o "sin imagen hace N s" (vigilancia de 8 s).
+- La miniatura de la pestaña **Operación** muestra el mismo video.
+
 ## Pendiente: tema oscuro (paleta acordada)
 
 | Uso | Color |

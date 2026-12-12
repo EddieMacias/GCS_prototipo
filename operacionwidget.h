@@ -1,6 +1,7 @@
 #ifndef OPERACIONWIDGET_H
 #define OPERACIONWIDGET_H
 
+#include <QImage>
 #include <QWidget>
 
 class MapWidget;
@@ -30,6 +31,8 @@ public:
     void mostrarVehiculo(const TelemetriaVehiculo &telemetria, const ParametrosUgv &plataforma);
     // Tarjetas del UGV (servo, ruedas) o del dron (roll / pitch)
     void setVehiculoAereo(bool aereo);
+    // Miniatura del video de la cámara (imagen nula = "Sin video")
+    void mostrarCuadro(const QImage &cuadro);
 
 private:
     void organizar();

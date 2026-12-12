@@ -81,6 +81,7 @@ private:
     SimuladorUgv *m_simUgv = nullptr;             // UGV simulado que recorre la misión
     bool m_simulacionActiva = false;
     QTimer m_temporizadorDem;                 // agrupa las teselas DEM que llegan seguidas     // pestaña Misión: ¿el vehículo tiene esta misión?
+    class CamaraWidget *m_camara = nullptr;
     OperacionWidget *m_operacion = nullptr;   // pestaña Operación (también muestra la misión)
     QList<PuntoMision> m_puntos;              // LA lista de puntos de la misión (la única "verdad")
     QString m_usuario;
