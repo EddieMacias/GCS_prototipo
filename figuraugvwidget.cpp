@@ -104,9 +104,9 @@ void FiguraUgvWidget::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::SmoothPixmapTransform);
 
     // 1) Fondo azul del plano en todo el recuadro, con una cuadrícula suave como la del plano
-    static const QColor kAzulPlano(0, 24, 62);
+    static const QColor kAzulPlano(9, 26, 34);          // mismo fondo que la imagen
     p.fillRect(rect(), kAzulPlano);
-    p.setPen(QPen(QColor(255, 255, 255, 14), 1));
+    p.setPen(QPen(QColor(54, 184, 196, 38), 1));        // cuadrícula cian suave
     const int paso = 24;
     for (int x = width() / 2 % paso; x < width(); x += paso)
         p.drawLine(x, 0, x, height());
@@ -121,9 +121,9 @@ void FiguraUgvWidget::paintEvent(QPaintEvent *)
 
     // 4) Las cotas, en el mismo lugar donde estaban en el plano original: así siempre muestran
     //    las medidas del formulario. Posición en fracciones de la imagen (0..1) y ángulo del texto.
-    dibujarCota(p, zona, 0.0807, 0.4910, -90.0, m_alto);   // alto  (vertical, a la izquierda)
-    dibujarCota(p, zona, 0.2440, 0.8502, 0.0, m_ancho);    // ancho (cota delantera)
-    dibujarCota(p, zona, 0.7775, 0.7758, 0.0, m_largo);    // largo (cota lateral)
+    dibujarCota(p, zona, 0.0622, 0.5282, -90.0, m_alto);  // alto  (vertical, a la izquierda)
+    dibujarCota(p, zona, 0.2292, 0.8619, 0.0, m_ancho);   // ancho (cota delantera)
+    dibujarCota(p, zona, 0.7771, 0.7945, 0.0, m_largo);   // largo (cota lateral)
 }
 
 void FiguraUgvWidget::dibujarCota(QPainter &p, const QRectF &zonaImagen, double fx, double fy,
@@ -133,9 +133,9 @@ void FiguraUgvWidget::dibujarCota(QPainter &p, const QRectF &zonaImagen, double 
     const QPointF centro(zonaImagen.left() + fx * zonaImagen.width(),
                          zonaImagen.top() + fy * zonaImagen.height());
 
-    // Tamaño de letra proporcional a la imagen (en el original medía unos 32 px de alto)
+    // Tamaño de letra proporcional a la imagen (en el original medía unos 30 px)
     QFont fuente = p.font();
-    fuente.setPixelSize((std::max)(9, int(32.0 * zonaImagen.width() / m_plano.width())));
+    fuente.setPixelSize((std::max)(9, int(30.0 * zonaImagen.width() / m_plano.width())));
     p.setFont(fuente);
 
     const QString texto = QString("%1 mm").arg(valorMm, 0, 'f', 0);
