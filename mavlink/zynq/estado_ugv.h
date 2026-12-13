@@ -89,7 +89,7 @@ typedef struct {                                  /* ---------- UGV_CONTROL_STAT
 
 /* ================================ RADIO CONTROL =================================== */
 typedef struct {                                  /* ---------- RC_CHANNELS (1 Hz) */
-    uint16_t pwm_ch[UGV_CANALES_RC];              /* PWM CH1..CH5, µs (0 = sin pulso) */
+    uint16_t pwm_ch[UGV_CANALES_RC];              /* PWM CH1..CH5, µs (0 = sin pulso): [0] CH1 dirección, [1] CH2 no usado, [2] CH3 acelerador, modo/sentido: por confirmar */
     uint8_t  radio_perdida;                       /* 1 = CH3 < 1000 µs o sin pulsos (failsafe) */
     uint8_t  modo_pedido;                         /* GRIFO_MODE pedido por el interruptor (con histéresis) */
 } RadioControl;

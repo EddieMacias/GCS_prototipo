@@ -481,7 +481,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Encoders (10.3): medir las cuentas por vuelta de rueda (¿2048 u 11–16 pulsos por vuelta del motor?) y la reducción real.
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
-- Radio (10.6): confirmar los números de canal (modo, sentido, auxiliar) y programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
+- Radio (10.6): CH1 = dirección, CH2 = no usado y CH3 = acelerador confirmados; falta confirmar los canales de modo, sentido y auxiliar y programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
 - Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; elegir el sensor (recomendado INA226); sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
 - RPi4 (10.8): unir las masas (GND) de la RPi y la Zynq; alimentar la RPi con su propio regulador de 5.1 V / 3 A; enviar el HEARTBEAT por la UART; elegir el lidar.
 - XBee (10.9): comprobar en XCTU que `BR` = 1 (200 kbps) en los dos módulos y que las antenas son de 900 MHz; hacer la prueba de líneas numeradas a 10 m, 100 m, 500 m y 1 km.
@@ -794,8 +794,9 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Dirección):
 
 | Canal | Mando | Uso |
 |---|---|---|
-| CH1 | Stick de dirección | δ en MANUAL |
-| CH3 | Stick del acelerador (no vuelve al centro) | Magnitud de la velocidad en MANUAL · **canal de failsafe** |
+| CH1 ✔ | Stick de dirección (STEER) | δ en MANUAL |
+| CH2 ✔ | **No usado** | La PL no lo lee |
+| CH3 ✔ | Stick del acelerador (THROTTLE, no vuelve al centro) | Magnitud de la velocidad en MANUAL · **canal de failsafe** |
 | CH5 (propuesto) | Interruptor de 3 posiciones | Modo: MANUAL / HOLD / AUTO (ver 10.4) |
 | CH6 (propuesto) | Interruptor de 2 posiciones | Sentido: adelante / atrás (en MANUAL) |
 | CH7 (propuesto) | Auxiliar | Uso futuro |
