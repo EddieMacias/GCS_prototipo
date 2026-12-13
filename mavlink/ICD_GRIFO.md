@@ -481,7 +481,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Encoders (10.3): medir las cuentas por vuelta de rueda (¿2048 u 11–16 pulsos por vuelta del motor?) y la reducción real.
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
-- Radio (10.6): CH1 = dirección, CH2 = no usado y CH3 = acelerador confirmados; falta confirmar los canales de modo, sentido y auxiliar y programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
+- Radio (10.6): CH1 = dirección, CH2 = no usado y CH3 = acelerador confirmados; CH5 = modo (SA) y CH6 = sentido (SC) confirmados; falta programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
 - Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; elegir el sensor (recomendado INA226); sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
 - RPi4 (10.8): unir las masas (GND) de la RPi y la Zynq; alimentar la RPi con su propio regulador de 5.1 V / 3 A; enviar el HEARTBEAT por la UART; elegir el lidar.
 - XBee (10.9): comprobar en XCTU que `BR` = 1 (200 kbps) en los dos módulos y que las antenas son de 900 MHz; hacer la prueba de líneas numeradas a 10 m, 100 m, 500 m y 1 km.
@@ -790,16 +790,21 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Dirección):
 | Lectura | La **PL** mide el ancho de pulso de cada canal; el PS lo lee en registros |
 | Bit en SENSOR STATUS | 3 (`RC`) · timeout 1.0 s |
 
-**Canales** (confirmar los números en la emisora):
+**Canales** (confirmados en la T14SG):
 
 | Canal | Mando | Uso |
 |---|---|---|
 | CH1 ✔ | Stick de dirección (STEER) | δ en MANUAL |
 | CH2 ✔ | **No usado** | La PL no lo lee |
 | CH3 ✔ | Stick del acelerador (THROTTLE, no vuelve al centro) | Magnitud de la velocidad en MANUAL · **canal de failsafe** |
-| CH5 (propuesto) | Interruptor de 3 posiciones | Modo: MANUAL / HOLD / AUTO (ver 10.4) |
-| CH6 (propuesto) | Interruptor de 2 posiciones | Sentido: adelante / atrás (en MANUAL) |
-| CH7 (propuesto) | Auxiliar | Uso futuro |
+| CH4 | No usado | La PL no lo lee |
+| CH5 ✔ | **AUX1 · interruptor SA** (3 posiciones) | **Modo:** abajo < 1200 µs MANUAL · centro HOLD · arriba > 1700 µs AUTO (ver 10.4) · bit 3 de SENSOR STATUS |
+| CH6 ✔ | **AUX2 · interruptor SC** (3 posiciones) | **Sentido en MANUAL:** arriba adelante · centro **neutro** (motores a 0) · abajo atrás |
+
+La PL lee **6 canales** (CH1–CH6); CH2 y CH4 se leen pero no se usan.
+
+- **SA debe ser de 3 posiciones** (en la T14SG lo es): la posición central es HOLD. Comprobar en **Linkage Menu → End Point** que las tres posiciones dan ~1000, ~1500 y ~2000 µs.
+- **SC:** los mismos umbrales que el modo (1200 / 1700 µs con histéresis). El centro neutro es la posición segura: si el interruptor queda a medio camino, el UGV no avanza.
 
 **MANUAL: dos formas, elegibles con un parámetro.**
 
@@ -815,7 +820,7 @@ En las dos formas:
 
 **Failsafe de la emisora (programar en la T14SG, menú Fail Safe).**
 1. **CH3 (acelerador):** reducir su recorrido normal (ATV/End Point) a ~1100–1900 µs y poner su F/S **por debajo**, en ~950 µs. La PL toma **CH3 < 1000 µs** como **radio perdida**.
-2. **CH5 (modo):** F/S en **"Hold"** (mantener el último valor), para que el modo no cambie al perder la radio.
+2. **CH5 (modo, SA) y CH6 (sentido, SC):** F/S en **"Hold"** (mantener el último valor), para que el modo no cambie al perder la radio.
 3. **Probarlo:** con las ruedas en el aire, apagar la emisora y mirar en GRIFO (System Health) que el RC pasa a rojo.
 
 La PL también da la radio por perdida si **no llegan pulsos** en algún canal (receptor desconectado o sin alimentación).
@@ -1022,7 +1027,7 @@ Frecuencias a tierra: perfil **NORMAL** (sección 6). "Log" = solo en la SD.
 | **Encoders** | `motores.cuentas_r`, `motores.cuentas_l` | cuentas ×4 (int32) | 100 Hz | — | log |
 | | `motores.wr`, `motores.wl` | rad/s | 100 Hz | `UGV_CONTROL_STATUS.wl`, `.wr` | 5 Hz |
 | | `motores.err_cuad_r`, `motores.err_cuad_l` | — | 100 Hz | — (aviso por `STATUSTEXT`) | log |
-| **Radio Futaba** | `rc.pwm_ch[5]` | µs | 50 Hz | `RC_CHANNELS.chan1_raw`…`chan5_raw` | 1 Hz |
+| **Radio Futaba** | `rc.pwm_ch[6]` (CH1 dirección, CH3 acelerador, CH5 modo, CH6 sentido) | µs | 50 Hz | `RC_CHANNELS.chan1_raw`…`chan6_raw` | 1 Hz |
 | | `rc.radio_perdida` | 0/1 | 50 Hz | (aviso por `STATUSTEXT`) | log |
 | **Batería** | `bateria.v_mv`, `bateria.v_filtrada_mv` | mV | 10 Hz | `SYS_STATUS.voltage_battery` (filtrada) | 1 Hz |
 | | `bateria.i_ca` | cA (−1 sin medida) | 10 Hz | `SYS_STATUS.current_battery` | 1 Hz |

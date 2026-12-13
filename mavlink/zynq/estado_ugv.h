@@ -18,7 +18,13 @@
 #include <stdint.h>
 
 #define UGV_MAX_WP        100   /* waypoints de la misión, con Home en el 0 */
-#define UGV_CANALES_RC      5   /* CH1..CH5 de la Futaba */
+#define UGV_CANALES_RC      6   /* CH1..CH6 de la Futaba */
+
+/* Índice de cada canal en rc.pwm_ch[] (T14SG + R7008SB) */
+#define RC_CH_DIRECCION     0   /* CH1 · stick STEER */
+#define RC_CH_ACELERADOR    2   /* CH3 · stick THROTTLE · canal de failsafe */
+#define RC_CH_MODO          4   /* CH5 · AUX1 · SA: MANUAL / HOLD / AUTO */
+#define RC_CH_SENTIDO       5   /* CH6 · AUX2 · SC: adelante / neutro / atrás */
 #define UGV_SENSORES        8   /* bits del byte SENSOR STATUS */
 
 /* ============================== SENSOR STATUS (8 bits) ==============================
@@ -89,9 +95,10 @@ typedef struct {                                  /* ---------- UGV_CONTROL_STAT
 
 /* ================================ RADIO CONTROL =================================== */
 typedef struct {                                  /* ---------- RC_CHANNELS (1 Hz) */
-    uint16_t pwm_ch[UGV_CANALES_RC];              /* PWM CH1..CH5, µs (0 = sin pulso): [0] CH1 dirección, [1] CH2 no usado, [2] CH3 acelerador, modo/sentido: por confirmar */
+    uint16_t pwm_ch[UGV_CANALES_RC];              /* PWM CH1..CH6, µs (0 = sin pulso); CH2 y CH4 sin uso */
     uint8_t  radio_perdida;                       /* 1 = CH3 < 1000 µs o sin pulsos (failsafe) */
     uint8_t  modo_pedido;                         /* GRIFO_MODE pedido por el interruptor (con histéresis) */
+    int8_t   sentido;                             /* CH6: +1 adelante, 0 neutro, -1 atrás (con histéresis) */
 } RadioControl;
 
 /* =============================== GUIADO Y CONTROL ================================= */
