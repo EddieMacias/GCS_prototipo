@@ -7,7 +7,7 @@
 
 namespace {
 // Mismo azul y cuadrícula que el plano del UGV
-const QColor kAzulPlano(0, 24, 62);
+const QColor kAzulPlano(9, 26, 34);   // mismo fondo que la figura del UGV
 const QColor kLinea(225, 235, 245);
 const QColor kTenue(225, 235, 245, 90);
 const QColor kCw(111, 168, 220);    // giro horario: azul claro
@@ -64,12 +64,16 @@ void FiguraQuadWidget::paintEvent(QPaintEvent *)
 
     // 1) Fondo de plano con cuadrícula
     p.fillRect(rect(), kAzulPlano);
-    p.setPen(QPen(QColor(255, 255, 255, 14), 1));
+    p.setPen(QPen(QColor(54, 184, 196, 24), 1));   // cuadrícula cian suave, como la del UGV
     const int paso = 24;
     for (int x = width() / 2 % paso; x < width(); x += paso)
         p.drawLine(x, 0, x, height());
     for (int y = height() / 2 % paso; y < height(); y += paso)
         p.drawLine(0, y, width(), y);
+    // Arco cian de fondo, como el marco de la figura del UGV
+    p.setPen(QPen(QColor(54, 184, 196, 90), 1.5));
+    p.setBrush(Qt::NoBrush);
+    p.drawEllipse(QRectF(rect()).adjusted(-width() * 0.06, height() * 0.08, width() * 0.06, -height() * 0.08));
 
     // 2) Escala: el dron (motores + hélices) ocupa la mayor parte del recuadro
     const double R = m_diagonal / 2.0;                         // centro → motor (mm)
@@ -128,7 +132,7 @@ void FiguraQuadWidget::paintEvent(QPaintEvent *)
     }
 
     const double cuerpo = std::clamp(R * escala * 0.32, 18.0, 60.0);
-    p.setBrush(QColor(20, 50, 95));
+    p.setBrush(QColor(26, 52, 62));
     p.setPen(QPen(kLinea, 2.0));
     p.drawRoundedRect(QRectF(c.x() - cuerpo / 2, c.y() - cuerpo / 2, cuerpo, cuerpo), 6, 6);
     // flecha "delante" sobre el cuerpo
@@ -147,7 +151,7 @@ void FiguraQuadWidget::paintEvent(QPaintEvent *)
         p.drawEllipse(pm, rh, rh);
         flechaGiro(p, pm, rh * 0.72, m.horario, colorGiro);
         p.setPen(QPen(kLinea, 2.0));
-        p.setBrush(QColor(10, 35, 75));
+        p.setBrush(QColor(14, 34, 44));
         const double rm = std::clamp(rh * 0.28, 9.0, 16.0);
         p.drawEllipse(pm, rm, rm);
         f.setBold(true);
