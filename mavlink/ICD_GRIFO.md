@@ -43,6 +43,27 @@ GRIFO elige el perfil de sensores (UGV / Quadcopter) a partir de `HEARTBEAT.type
 | **SLAM** | LOCAL_POSITION_NED (pose), OBSTACLE_DISTANCE (resumen del lidar, opcional) | — (el mapa completo **no** cabe en el XBee: va por WiFi desde la RPi4) |
 | **Datalogger (Pico)** | `UGV_CONTROL_STATUS`, `GRIFO_TIME_SYNC` y el resto, a la frecuencia alta del log (hasta 50 Hz, por su UART de 230400; **no** por el XBee) | — |
 
+## 2b. Mensajes estándar de MAVLink que usa GRIFO
+
+No están en `grifo.xml` porque ya existen en MAVLink: `grifo.xml` incluye `common.xml` → `standard.xml` → `minimal.xml`, y la librería generada los trae igual (por ejemplo `mavlink_msg_heartbeat_pack()`). Cuentan para el enlace como cualquier otro mensaje.
+
+| ID | Mensaje | Dirección | Bytes en el enlace | Frecuencia (NORMAL) | Para qué |
+|---:|---|---|---:|---|---|
+| **0** | **`HEARTBEAT`** | **UGV → GCS** | **21** | **1 Hz, siempre (en todos los perfiles)** | **Latido del vehículo:** `type` = 10 (rover), `autopilot` = 0, `base_mode` (armado = +128), `custom_mode` = `GRIFO_MODE`, `system_status` (STANDBY / ACTIVE / CRITICAL / EMERGENCY). GRIFO marca «Sin enlace» tras 3 s sin recibirlo |
+| **0** | **`HEARTBEAT`** | **GCS → UGV** | **21** | **1 Hz, siempre** | **Latido de GRIFO:** `type` = 6 (GCS), `autopilot` = 8. Pone el bit 0 (XBEE) de SENSOR STATUS; sin él durante `FSDATALINK` (2 s) en AUTO o TUNING → HOLD |
+| 0 | `HEARTBEAT` | RPi4 → Zynq (UART, no va a tierra) | 21 | 1 Hz | `type` = 18 (computador a bordo), compid 191. Pone el bit 5 (RPI) |
+| 1 | `SYS_STATUS` | UGV → GCS | 55 | 1 Hz | Batería: voltaje, corriente, % |
+| 24 | `GPS_RAW_INT` | UGV → GCS | 64 | 1 Hz | GPS M9N: fix, lat/lon, satélites, precisión |
+| 30 | `ATTITUDE` | UGV → GCS | 40 | 5 Hz | Roll, pitch y rumbo fusionado |
+| 33 | `GLOBAL_POSITION_INT` | UGV → GCS | 40 | 5 Hz | Posición y `hdg` fusionado |
+| 36 | `SERVO_OUTPUT_RAW` | UGV → GCS | 49 | 1 Hz | PWM de los motores y del servo |
+| 42 | `MISSION_CURRENT` | UGV → GCS | 30 | 1 Hz | Waypoint actual |
+| 62 | `NAV_CONTROLLER_OUTPUT` | UGV → GCS | 38 | 1 Hz | Rumbo de referencia, distancia, error transversal |
+| 65 | `RC_CHANNELS` | UGV → GCS | 54 | 1 Hz | Canales CH1–CH6 de la Futaba |
+| 74 | `VFR_HUD` | UGV → GCS | 32 | 1 Hz | Velocidad, rumbo, acelerador |
+| 111 | `TIMESYNC` | ↔ | 30 | cada 5 s | Latencia del enlace |
+| — | `PARAM_*`, `MISSION_*`, `COMMAND_LONG` / `COMMAND_ACK`, `STATUSTEXT` | ↔ | — | por evento | Parámetros y ganancias, misión, comandos y avisos (ver sección 4) |
+
 ## 3. Mensajes propios (`grifo.xml`)
 
 | ID | Mensaje | Dirección | Bytes en el enlace | Frecuencia (perfil NORMAL) | Para qué |
