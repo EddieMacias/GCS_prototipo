@@ -14,6 +14,8 @@ class SintonizacionGanancias;
 class SintonizacionWidget;
 class SimuladorUgv;
 class TelemetriaVehiculo;
+class UbicacionPc;
+class QPushButton;
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -83,7 +85,11 @@ private:
     QTimer m_temporizadorDem;                 // agrupa las teselas DEM que llegan seguidas     // pestaña Misión: ¿el vehículo tiene esta misión?
     class CamaraWidget *m_camara = nullptr;
     class Navegacion *m_nav = nullptr;
-    OperacionWidget *m_operacion = nullptr;   // pestaña Operación (también muestra la misión)
+    OperacionWidget *m_operacion = nullptr;
+    UbicacionPc *m_ubicacionPc = nullptr;   // ubicación aproximada del PC (por IP)
+    QPushButton *m_btnUbicacion = nullptr;        // botón "◎" sobre el mapa de Misión
+    void prepararUbicacionPc();
+    void mostrarUbicacionPc(double lat, double lon, const QString &lugar, double precisionKm, bool centrar);   // pestaña Operación (también muestra la misión)
     QList<PuntoMision> m_puntos;              // LA lista de puntos de la misión (la única "verdad")
     QString m_usuario;
     QString m_archivoMision;                  // ruta del archivo de la misión actual ("" = sin guardar)

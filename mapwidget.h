@@ -48,6 +48,11 @@ public:
     void setTramoActivo(int objetivo);
     // Botones + / − dibujados encima del mapa (esquina superior derecha), para pestañas sin barra de zoom
     void mostrarBotonesZoom();
+    // Centrar en un punto con un zoom dado (por ejemplo, al localizar el PC)
+    void irA(double lat, double lon, int zoom);
+    // Ubicación aproximada del PC (por su IP): una cruz cian con su círculo de incertidumbre
+    void setUbicacionPc(bool visible, double lat = 0.0, double lon = 0.0,
+                        const QString &lugar = QString(), double precisionKm = 0.0);
 
 signals:
     void zoomCambiado(int zoom);
@@ -97,6 +102,9 @@ private:
     Vehiculo m_vehiculo;
     QToolButton *m_btnAcercar = nullptr, *m_btnAlejar = nullptr;
     int m_tramoActivo = -1;
+    bool m_hayPc = false;
+    double m_pcLat = 0.0, m_pcLon = 0.0, m_pcPrecisionKm = 0.0;
+    QString m_pcLugar;
 };
 
 #endif // MAPWIDGET_H

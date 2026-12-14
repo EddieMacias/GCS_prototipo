@@ -8,6 +8,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QWheelEvent>
+#include <algorithm>
 #include <QtMath>   // garantiza M_PI también en Windows (MSVC)
 #include <cmath>
 #if QT_CONFIG(ssl)
@@ -79,6 +80,26 @@ QRectF MapWidget::limitesGeo() const
 void MapWidget::centrarEn(double lat, double lon)
 {
     m_centro = latLonAPixelMundo(lat, lon);
+    update();
+}
+
+void MapWidget::irA(double lat, double lon, int zoom)
+{
+    zoom = std::clamp(zoom, 2, m_fuente.zoomMax);
+    const bool cambia = zoom != m_zoom;
+    m_zoom = zoom;
+    centrarEn(lat, lon);
+    if (cambia)
+        emit zoomCambiado(m_zoom);
+}
+
+void MapWidget::setUbicacionPc(bool visible, double lat, double lon, const QString &lugar, double precisionKm)
+{
+    m_hayPc = visible;
+    m_pcLat = lat;
+    m_pcLon = lon;
+    m_pcLugar = lugar;
+    m_pcPrecisionKm = precisionKm;
     update();
 }
 
@@ -357,6 +378,41 @@ void MapWidget::paintEvent(QPaintEvent *)
     p.setPen(QPen(Qt::red, 2));
     p.drawLine(c - QPointF(10, 0), c + QPointF(10, 0));
     p.drawLine(c - QPointF(0, 10), c + QPointF(0, 10));
+
+    // 3a) Ubicación aproximada del PC: círculo de incertidumbre + cruz cian + etiqueta
+    if (m_hayPc) {
+        const QPointF c = mundoAPantalla(latLonAPixelMundo(m_pcLat, m_pcLon));
+        const double metrosPorPixel = 156543.03392 * std::cos(qDegreesToRadians(m_pcLat)) / std::pow(2.0, m_zoom);
+        const double rIncert = m_pcPrecisionKm * 1000.0 / metrosPorPixel;
+        p.setRenderHint(QPainter::Antialiasing);
+        const QColor cian(54, 184, 196);
+        if (rIncert > 30 && rIncert < 4000) {
+            p.setPen(QPen(QColor(54, 184, 196, 160), 1.5, Qt::DashLine));
+            p.setBrush(QColor(54, 184, 196, 28));
+            p.drawEllipse(c, rIncert, rIncert);
+        }
+        p.setBrush(Qt::NoBrush);
+        for (const auto &[ancho, color] : {std::pair{5.0, QColor(17, 24, 32, 200)}, std::pair{2.2, cian}}) {
+            p.setPen(QPen(color, ancho, Qt::SolidLine, Qt::RoundCap));
+            p.drawLine(c + QPointF(-16, 0), c + QPointF(-5, 0));
+            p.drawLine(c + QPointF(5, 0), c + QPointF(16, 0));
+            p.drawLine(c + QPointF(0, -16), c + QPointF(0, -5));
+            p.drawLine(c + QPointF(0, 5), c + QPointF(0, 16));
+            p.drawEllipse(c, 10, 10);
+        }
+        const QString texto = m_pcLugar.isEmpty() ? QString("Este PC") : "Este PC · " + m_pcLugar;
+        QFont f = p.font();
+        f.setBold(true);
+        p.setFont(f);
+        const QRectF caja = p.fontMetrics().boundingRect(texto).adjusted(-7, -4, 7, 4);
+        const QRectF etiqueta = caja.translated(c + QPointF(20, -20) - caja.topLeft() - QPointF(0, caja.height() / 2));
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(17, 24, 32, 215));
+        p.drawRoundedRect(etiqueta, 5, 5);
+        p.setPen(QColor(230, 237, 242));
+        p.drawText(etiqueta, Qt::AlignCenter, texto);
+        p.setBrush(Qt::NoBrush);
+    }
 
     // 3b) El vehículo, encima de todo (también de la cruz del centro)
     if (m_vehiculo.visible)

@@ -21,6 +21,7 @@
 #include "simuladorugv.h"
 #include "slamwidget.h"
 #include "telemetriavehiculo.h"
+#include "ubicacionpc.h"
 
 #include <QBoxLayout>
 #include <QCloseEvent>
@@ -94,6 +95,7 @@ MainWindow::MainWindow(QWidget *parent)
     // Punto inicial de los dos mapas (Misión y Operación)
     ui->mapa->centrarEn(kLatInicio, kLonInicio);
     m_operacion->mapa()->centrarEn(kLatInicio, kLonInicio);
+    prepararUbicacionPc();   // la 1.ª vez localiza el PC por su IP; después usa la última ubicación
 
     connect(ui->btnArriba,    &QPushButton::clicked, this, &MainWindow::moverArriba);
     connect(ui->btnAbajo,     &QPushButton::clicked, this, &MainWindow::moverAbajo);
@@ -303,6 +305,12 @@ void MainWindow::organizarMision()
     ui->btnZoomMenos->setText("−");
     ui->btnZoomMas->setToolTip("Acercar (también con la rueda del ratón)");
     ui->btnZoomMenos->setToolTip("Alejar");
+    // Botón "Mi ubicación": centra el mapa en la ciudad donde está el PC
+    m_btnUbicacion = new QPushButton("◎", zoom);
+    m_btnUbicacion->setToolTip("Mi ubicación: centrar el mapa en la ciudad donde está este PC.\n"
+                               "Se calcula por la IP pública del PC (precisión de unos km),\n"
+                               "consultando ipapi.co por internet. Clic derecho en el mapa = fijar Home.");
+    capa->addWidget(m_btnUbicacion);
     new AnclaEsquina(zoom, Qt::AlignBottom | Qt::AlignRight, 28);
     // Coordenadas del cursor (abajo a la izquierda)
     QFrame *cursor = panelFlotante(ui->mapa, QBoxLayout::LeftToRight, &capa);
@@ -1201,4 +1209,55 @@ void MainWindow::closeEvent(QCloseEvent *event)
         event->accept();
     else
         event->ignore();   // el usuario canceló: la ventana sigue abierta
+}
+
+// ----------------------------------------------------------------------------------------------
+// Ubicación aproximada del PC (site survey): la primera vez que se abre GRIFO se localiza por IP
+// y los mapas se centran allí; después se recuerda la última ubicación (sirve sin internet).
+void MainWindow::prepararUbicacionPc()
+{
+    m_ubicacionPc = new UbicacionPc(this);
+    connect(m_ubicacionPc, &UbicacionPc::encontrada, this,
+            [this](double lat, double lon, const QString &lugar, double precisionKm) {
+        QSettings s;
+        s.setValue("ubicacionPc/lat", lat);
+        s.setValue("ubicacionPc/lon", lon);
+        s.setValue("ubicacionPc/lugar", lugar);
+        s.setValue("ubicacionPc/precisionKm", precisionKm);
+        mostrarUbicacionPc(lat, lon, lugar, precisionKm, true);
+        m_btnUbicacion->setEnabled(true);
+        statusBar()->showMessage(QString("◎ Este PC está en %1 (%2, %3; por IP, ± %4 km)")
+                                     .arg(lugar.isEmpty() ? QString("la zona marcada") : lugar)
+                                     .arg(lat, 0, 'f', 4).arg(lon, 0, 'f', 4).arg(precisionKm, 0, 'f', 0), 8000);
+    });
+    connect(m_ubicacionPc, &UbicacionPc::fallo, this, [this](const QString &motivo) {
+        m_btnUbicacion->setEnabled(true);
+        statusBar()->showMessage("◎ No se pudo ubicar el PC (¿sin internet?): " + motivo, 8000);
+    });
+    connect(m_btnUbicacion, &QPushButton::clicked, this, [this] {
+        m_btnUbicacion->setEnabled(false);
+        statusBar()->showMessage("◎ Buscando la ubicación de este PC…");
+        m_ubicacionPc->solicitar();
+    });
+
+    QSettings s;
+    if (s.contains("ubicacionPc/lat")) {
+        // Ya se ubicó antes: abrir los mapas allí sin consultar internet
+        mostrarUbicacionPc(s.value("ubicacionPc/lat").toDouble(), s.value("ubicacionPc/lon").toDouble(),
+                           s.value("ubicacionPc/lugar").toStringList().join(", "), s.value("ubicacionPc/precisionKm", 10.0).toDouble(),
+                           true);
+    } else if (!qEnvironmentVariableIsSet("GRIFO_SIN_UBICACION")) {
+        // Primera vez: localizar automáticamente
+        m_btnUbicacion->setEnabled(false);
+        m_ubicacionPc->solicitar();
+    }
+}
+
+void MainWindow::mostrarUbicacionPc(double lat, double lon, const QString &lugar, double precisionKm, bool centrar)
+{
+    for (MapWidget *m : {ui->mapa, m_operacion->mapa()}) {
+        m->setUbicacionPc(true, lat, lon, lugar, precisionKm);
+        if (centrar)
+            m->irA(lat, lon, 13);   // zoom de ciudad: la ubicación por IP no da la calle
+    }
 }
