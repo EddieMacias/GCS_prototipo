@@ -1037,6 +1037,27 @@ Frecuencias a tierra: perfil **NORMAL** (sección 6). "Log" = solo en la SD.
 | **Todos los buses** | `sensor_status` (bit n = sensor n con datos), `sensores_instalados`, `frames_ok[8]`, `frames_err[8]` | byte · contadores | con cada trama | `GRIFO_SENSOR_HEALTH.status`, `.present`, `.frames_ok`, `.frames_err` | 5 Hz |
 | **Datalink** | `enlace.*` | contadores | con cada paquete | `GRIFO_LINK_STATS` | 1 Hz |
 
+### 11.1b HEARTBEAT: el latido (1 Hz, en los dos sentidos)
+
+Es el primer mensaje que hay que hacer funcionar: sin HEARTBEAT, GRIFO no reconoce al vehículo y el vehículo no sabe si GRIFO sigue ahí.
+
+**UGV → GRIFO** (sysid 1, compid 1, cada 1 s, en todos los perfiles):
+
+| Campo | Valor | Variable (`EstadoUgv`) | Para qué lo usa GRIFO |
+|---|---|---|---|
+| `type` | `MAV_TYPE_GROUND_ROVER` (10) | fijo | Elige el perfil de sensores UGV (el quad envía `MAV_TYPE_QUADROTOR`, 2) |
+| `autopilot` | `MAV_AUTOPILOT_GENERIC` (0) | fijo | — |
+| `base_mode` | `MAV_MODE_FLAG_CUSTOM_MODE_ENABLED` (1) + `MAV_MODE_FLAG_SAFETY_ARMED` (128) si está armado | `estado.armado` | Indicador de armado en Operación |
+| `custom_mode` | `GRIFO_MODE`: 0 MANUAL, 1 HOLD, 2 AUTO, 3 RTL, 4 TUNING | `estado.modo` | Modo en la barra de Operación, eco de `DO_SET_MODE`, Checklist |
+| `system_status` | `MAV_STATE`: 3 STANDBY (HOLD y desarmado), 4 ACTIVE (en marcha), 5 CRITICAL (failsafe activo o batería crítica), 6 EMERGENCY (batería en protección) | `estado.system_status` | Color del estado general |
+| `mavlink_version` | 3 | fijo | — |
+
+Al recibirlo, GRIFO pone el bit 0 (XBEE) en verde; si pasan 3 s sin él, muestra «Sin enlace».
+
+**GRIFO → UGV** (sysid 255, compid 190, cada 1 s): `type` = `MAV_TYPE_GCS` (6), `autopilot` = `MAV_AUTOPILOT_INVALID` (8), el resto a 0. La Zynq guarda el tick de llegada en `enlace.ultimo_heartbeat_gcs_tick`: pone el bit 0 (XBEE) de SENSOR STATUS y vigila el failsafe de enlace (`FSDATALINK`, sección 5).
+
+**RPi4 → Zynq** (por su UART, cada 1 s): `type` = `MAV_TYPE_ONBOARD_CONTROLLER` (18), compid 191. La Zynq no lo reenvía: solo pone el bit 5 (RPI) y cuenta `frames_ok[5]` (10.8).
+
 ### 11.2 Bajada: variables calculadas por la Zynq
 
 | Bloque | Variable (`EstadoUgv`) | Unidad | Se calcula | Mensaje → campo | A tierra |

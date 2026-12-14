@@ -1,0 +1,269 @@
+<title>Resumen del ICD</title>
+<meta name="claude:search" content="Resumen de la interfaz de comunicaciones entre la estación de control GRIFO y el vehículo terrestre UGV. Muestra el presupuesto del enlace XBee, el latido HEARTBEAT, el byte SENSOR STATUS, las variables por bloque y los mensajes MAVLink de bajada y subida con su frecuencia y ancho de banda. Es una hoja de referencia técnica, oscura, con tablas y barras.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: hoja de referencia técnica del datalink
+   IDEA el panel de la propia estación GRIFO: mismo azul carbón, cian para navegar, verde/ámbar/rojo solo para estados
+   PICTURE barras del ancho de banda de cada mensaje en el perfil NORMAL, contra la capacidad de la UART
+   COLOUR fondo #111820, paneles #1A2530, texto #E6EDF2, cian #36B8C4; en claro, blanco y tinta #10202a
+   TYPE Inter 700 titulares + Inter texto, JetBrains Mono para nombres de campos
+   LAYOUT laptop: título y cifras arriba, barras a todo el ancho; teléfono: todo en una columna */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8fa,#111820);--pan:light-dark(#ffffff,#1a2530);--sup:light-dark(#eef2f5,#222f3a);--bor:light-dark(#d5dde3,#34434f);--ink:light-dark(#10202a,#e6edf2);--sec:light-dark(#53636e,#9baab5);--acc:light-dark(#137f8a,#36b8c4);--sel:light-dark(#d6f0f2,#176a73);--ok:light-dark(#23875a,#48b881);--amb:light-dark(#9a6a0c,#e9b44c);--err:light-dark(#b8323a,#e56b6f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+h3{font-size:17px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.sec{color:var(--sec)}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+.top{border-bottom:1px solid var(--bor)}
+.lead{font-size:18px;max-width:62ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px;margin:22px 0 26px}
+.fg{background:var(--pan);border:1px solid var(--bor);border-radius:8px;padding:12px 14px}
+.fg b{display:block;font-size:30px;line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
+.fg span{color:var(--sec);font-size:14px}
+.fg.on{border-color:var(--acc)}
+.cap{position:relative;height:30px;background:var(--sup);border:1px solid var(--bor);border-radius:6px;overflow:hidden;margin:6px 0 4px}
+.cap i{position:absolute;inset:0 auto 0 0;background:var(--acc)}
+.cap em{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--acc) 30%,transparent)}
+.capl{display:flex;justify-content:space-between;font-size:13px;color:var(--sec);gap:12px;flex-wrap:wrap}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:5px 12px;align-items:center;margin-top:16px;font-size:14px}
+.bars .nm{font-family:"JetBrains Mono",monospace;font-size:13px;white-space:nowrap}
+.bars .tr{height:16px;background:var(--sup);border-radius:3px;overflow:hidden}
+.bars .tr i{display:block;height:100%;background:color-mix(in srgb,var(--acc) 55%,transparent)}
+.bars .tr i.k{background:var(--acc)}
+.bars .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:15px;margin-top:6px}
+nav a{color:var(--acc);text-decoration:none}
+nav a:hover{text-decoration:underline}
+.alt{background:var(--pan);border-block:1px solid var(--bor)}
+.hbgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 4px}
+.hb{border:1px solid var(--bor);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.hb .dir{font-weight:700;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hb .dir span{color:var(--acc)}
+.hb ul{margin:8px 0 0;padding-left:18px;font-size:14px}
+.bits{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:16px 0 8px}
+.bit{border:1px solid var(--bor);border-radius:6px;padding:8px 6px;text-align:center;background:var(--bg)}
+.bit b{display:block;font-size:22px;font-family:"JetBrains Mono",monospace}
+.bit.on b{color:var(--ok)}.bit.off b{color:var(--sec)}
+.bit small{display:block;font-size:12px;color:var(--sec)}
+.bit .nm{font-weight:600;font-size:13px}
+.scroll{overflow-x:auto;border:1px solid var(--bor);border-radius:8px;background:var(--pan)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--sec);background:var(--sup);padding:8px 10px;border-bottom:1px solid var(--bor);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--bor);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.g td{background:color-mix(in srgb,var(--acc) 12%,var(--pan));font-weight:700;color:var(--acc)}
+td.off{color:var(--sec)}
+.tag{display:inline-block;font-size:12px;padding:0 6px;border-radius:4px;border:1px solid var(--bor);color:var(--sec);white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.foot{font-size:14px;color:var(--sec)}
+@media(max-width:860px){.hbgrid{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}.bits{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--bor)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 10px;text-align:right}.stack td::before{content:attr(data-l);color:var(--sec);text-align:left}.stack tr.g{padding:0}.stack tr.g td{justify-content:flex-start}.stack tr.g td::before{content:none}.bars .nm{font-size:12px}}
+</style>
+
+<header class="band top"><div class="in">
+<h1>Resumen del ICD de GRIFO</h1>
+<p class="lead">En el perfil NORMAL el UGV envía <b>1 498 B/s</b> a tierra: el <b>13 %</b> de la UART a 115 200 y cerca del <b>30 %</b> del caudal estimado del XBee. Queda espacio de sobra para las ráfagas de misión, configuración y ganancias.</p>
+<div class="figs">
+<div class="fg"><span>Perfil MÍNIMO</span><b>370 B/s</b><span>3 % de la UART · 7 % del XBee</span></div>
+<div class="fg on"><span>Perfil NORMAL</span><b>1 498 B/s</b><span>13 % de la UART · 30 % del XBee</span></div>
+<div class="fg"><span>Perfil AJUSTE EN MESA</span><b>1 694 B/s</b><span>15 % de la UART · 34 % del XBee</span></div>
+<div class="fg"><span>Subida en reposo</span><b>27 B/s</b><span>HEARTBEAT + TIMESYNC de GRIFO</span></div></div>
+<div class="capl"><span>Ocupación de la UART en NORMAL</span><span>1 498 de 11 520 B/s</span></div>
+<div class="cap" role="img" aria-label="NORMAL ocupa 13 % de la UART"><em style="width:43.4%"></em><i style="width:13.0%"></i></div>
+<div class="capl"><span>Cian intenso: telemetría NORMAL · cian claro: caudal útil estimado del XBee (5 000 B/s, por medir)</span></div>
+<h3>Qué ocupa cada mensaje (perfil NORMAL, bytes por segundo)</h3>
+<div class="bars">
+<span class="nm">UGV_CONTROL_STATUS</span><span class="tr"><i class="k" style="width:100.0%"></i></span><span class="v">395 B/s · 5 Hz</span>
+<span class="nm">GRIFO_SENSOR_HEALTH</span><span class="tr"><i class="" style="width:63.3%"></i></span><span class="v">250 B/s · 5 Hz</span>
+<span class="nm">ATTITUDE</span><span class="tr"><i class="" style="width:50.6%"></i></span><span class="v">200 B/s · 5 Hz</span>
+<span class="nm">GLOBAL_POSITION_INT</span><span class="tr"><i class="" style="width:50.6%"></i></span><span class="v">200 B/s · 5 Hz</span>
+<span class="nm">GPS_RAW_INT</span><span class="tr"><i class="" style="width:16.2%"></i></span><span class="v">64 B/s · 1 Hz</span>
+<span class="nm">SYS_STATUS</span><span class="tr"><i class="" style="width:13.9%"></i></span><span class="v">55 B/s · 1 Hz</span>
+<span class="nm">RC_CHANNELS</span><span class="tr"><i class="" style="width:13.7%"></i></span><span class="v">54 B/s · 1 Hz</span>
+<span class="nm">SERVO_OUTPUT_RAW</span><span class="tr"><i class="" style="width:12.4%"></i></span><span class="v">49 B/s · 1 Hz</span>
+<span class="nm">GRIFO_GAIN_LOCK_STATUS</span><span class="tr"><i class="" style="width:10.4%"></i></span><span class="v">41 B/s · 1 Hz</span>
+<span class="nm">NAV_CONTROLLER_OUTPUT</span><span class="tr"><i class="" style="width:9.6%"></i></span><span class="v">38 B/s · 1 Hz</span>
+<span class="nm">GRIFO_TIME_SYNC</span><span class="tr"><i class="" style="width:8.1%"></i></span><span class="v">32 B/s · 1 Hz</span>
+<span class="nm">VFR_HUD</span><span class="tr"><i class="" style="width:8.1%"></i></span><span class="v">32 B/s · 1 Hz</span>
+<span class="nm">GRIFO_LINK_STATS</span><span class="tr"><i class="" style="width:7.8%"></i></span><span class="v">31 B/s · 1 Hz</span>
+<span class="nm">MISSION_CURRENT</span><span class="tr"><i class="" style="width:7.6%"></i></span><span class="v">30 B/s · 1 Hz</span>
+<span class="nm">HEARTBEAT</span><span class="tr"><i class="" style="width:5.3%"></i></span><span class="v">21 B/s · 1 Hz</span>
+<span class="nm">TIMESYNC</span><span class="tr"><i class="" style="width:1.5%"></i></span><span class="v">6 B/s · 0.2 Hz</span>
+</div>
+<nav><a href="#heartbeat">HEARTBEAT</a><a href="#status">SENSOR STATUS</a><a href="#variables">Variables por bloque</a><a href="#bajada">Mensajes de bajada</a><a href="#subida">Mensajes de subida</a></nav>
+</div></header>
+<section class="band alt" id="heartbeat"><div class="in"><h2>HEARTBEAT: el latido, cada 1 s</h2><p class="sec">Es el primer mensaje que hay que hacer funcionar: sin él GRIFO no reconoce al vehículo, y el vehículo no sabe si GRIFO sigue ahí.</p><div class="hbgrid">
+<div class="hb"><div class="dir">UGV <span>→</span> GRIFO</div><ul><li><code>type</code> = 10 (rover)</li><li><code>custom_mode</code> = modo (MANUAL, HOLD, AUTO, RTL, TUNING)</li><li><code>base_mode</code> = 1, + 128 si está armado</li><li><code>system_status</code> = estado general</li></ul><p class="sec" style="margin:8px 0 0;font-size:14px">GRIFO pone ENLACE en verde; sin latido durante 3 s, «Sin enlace».</p></div>
+<div class="hb"><div class="dir">GRIFO <span>→</span> UGV</div><ul><li><code>type</code> = 6 (GCS)</li><li><code>autopilot</code> = 8 (ninguno)</li></ul><p class="sec" style="margin:8px 0 0;font-size:14px">La Zynq pone el bit 0 (XBEE). Sin latido durante <code>FSDATALINK</code> (2 s) en AUTO o TUNING → HOLD.</p></div>
+<div class="hb"><div class="dir">RPi4 <span>→</span> Zynq</div><ul><li><code>type</code> = 18 (computador a bordo)</li><li>compid 191, por su UART</li></ul><p class="sec" style="margin:8px 0 0;font-size:14px">No se reenvía a tierra: la Zynq pone el bit 5 (RPI) y cuenta <code>frames_ok[5]</code>.</p></div></div>
+<h3>Campos del HEARTBEAT del UGV</h3><div class="scroll"><table class="stack"><thead><tr><th>Campo</th><th>Valor</th><th>Variable en la Zynq</th><th>Mensaje · campo</th></tr></thead><tbody>
+<tr><td data-l="Campo"><b>tipo de vehículo</b></td><td data-l="Valor">MAV_TYPE_GROUND_ROVER = 10</td><td data-l="Variable"><code>(fijo)</code></td><td data-l="Mensaje">HEARTBEAT · <code>type</code></td></tr>
+<tr><td data-l="Campo"><b>autopiloto</b></td><td data-l="Valor">MAV_AUTOPILOT_GENERIC = 0</td><td data-l="Variable"><code>(fijo)</code></td><td data-l="Mensaje">HEARTBEAT · <code>autopilot</code></td></tr>
+<tr><td data-l="Campo"><b>modo</b></td><td data-l="Valor">GRIFO_MODE 0–4</td><td data-l="Variable"><code>estado.modo</code></td><td data-l="Mensaje">HEARTBEAT · <code>custom_mode</code></td></tr>
+<tr><td data-l="Campo"><b>armado</b></td><td data-l="Valor">base_mode: 1 + 128 si armado</td><td data-l="Variable"><code>estado.armado</code></td><td data-l="Mensaje">HEARTBEAT · <code>base_mode</code></td></tr>
+<tr><td data-l="Campo"><b>estado general</b></td><td data-l="Valor">MAV_STATE 3 STANDBY · 4 ACTIVE · 5 CRITICAL · 6 EMERGENCY</td><td data-l="Variable"><code>estado.system_status</code></td><td data-l="Mensaje">HEARTBEAT · <code>system_status</code></td></tr>
+<tr><td data-l="Campo"><b>versión MAVLink</b></td><td data-l="Valor">3</td><td data-l="Variable"><code>(fijo)</code></td><td data-l="Mensaje">HEARTBEAT · <code>mavlink_version</code></td></tr>
+<tr><td data-l="Campo"><b>latido de GRIFO (subida)</b></td><td data-l="Valor">tick</td><td data-l="Variable"><code>enlace.ultimo_heartbeat_gcs_tick</code></td><td data-l="Mensaje">HEARTBEAT de GRIFO (MAV_TYPE_GCS = 6) · <code>— (bit 0 XBEE y failsafe de enlace)</code></td></tr>
+<tr><td data-l="Campo"><b>latido de la RPi4</b></td><td data-l="Valor">contador</td><td data-l="Variable"><code>salud.frames_ok[5]</code></td><td data-l="Mensaje">HEARTBEAT de la RPi (MAV_TYPE_ONBOARD_CONTROLLER = 18) · <code>— (bit 5 RPI)</code></td></tr>
+</tbody></table></div></div></section>
+<section class="band" id="status"><div class="in"><h2>Byte SENSOR STATUS</h2><p class="sec">Va en <code>GRIFO_SENSOR_HEALTH.status</code> a 5 Hz. Un bit por sensor: 1 = llegan datos válidos. Ejemplo: <code>0b11101111</code>, todo bien salvo el DGPS, que aún no está instalado.</p><div class="bits">
+<div class="bit on"><small>bit 7</small><b>1</b><span class="nm">ENC_L</span></div>
+<div class="bit on"><small>bit 6</small><b>1</b><span class="nm">ENC_R</span></div>
+<div class="bit on"><small>bit 5</small><b>1</b><span class="nm">RPI</span></div>
+<div class="bit off"><small>bit 4</small><b>0</b><span class="nm">DGPS</span></div>
+<div class="bit on"><small>bit 3</small><b>1</b><span class="nm">RC</span></div>
+<div class="bit on"><small>bit 2</small><b>1</b><span class="nm">IMU</span></div>
+<div class="bit on"><small>bit 1</small><b>1</b><span class="nm">GPS</span></div>
+<div class="bit on"><small>bit 0</small><b>1</b><span class="nm">XBEE</span></div>
+</div><div class="scroll"><table class="stack"><thead><tr><th>Bit</th><th>Sensor</th><th>Se pone a 1 si…</th><th>Timeout</th></tr></thead><tbody>
+<tr><td data-l="Bit" class="n">0</td><td data-l="Sensor"><b>XBEE</b> · Recepción de datos del XBee</td><td data-l="Se pone a 1 si">llegó un paquete MAVLink válido de GRIFO</td><td data-l="Timeout" class="n">FSDATALINK (2 s)</td></tr>
+<tr><td data-l="Bit" class="n">1</td><td data-l="Sensor"><b>GPS</b> · Recepción UART del GPS M9N</td><td data-l="Se pone a 1 si">llegó una frase NMEA válida</td><td data-l="Timeout" class="n">1.5 s</td></tr>
+<tr><td data-l="Bit" class="n">2</td><td data-l="Sensor"><b>IMU</b> · Recepción UART de la IMU BNO085</td><td data-l="Se pone a 1 si">llegó una trama válida</td><td data-l="Timeout" class="n">1.0 s</td></tr>
+<tr><td data-l="Bit" class="n">3</td><td data-l="Sensor"><b>RC</b> · Recepción del canal de modo de la radio</td><td data-l="Se pone a 1 si">hay pulso válido en CH5 (modo, SA) y CH3 no está en failsafe</td><td data-l="Timeout" class="n">FSRC (1 s)</td></tr>
+<tr><td data-l="Bit" class="n">4</td><td data-l="Sensor"><b>DGPS</b> · Recepción UART del DGPS ZED-F9P (opcional)</td><td data-l="Se pone a 1 si">llegó una frase válida</td><td data-l="Timeout" class="n">1.5 s</td></tr>
+<tr><td data-l="Bit" class="n">5</td><td data-l="Sensor"><b>RPI</b> · Recepción UART de la Raspberry Pi</td><td data-l="Se pone a 1 si">llegó su HEARTBEAT</td><td data-l="Timeout" class="n">2.0 s</td></tr>
+<tr><td data-l="Bit" class="n">6</td><td data-l="Sensor"><b>ENC_R</b> · Recepción de datos del encoder R</td><td data-l="Se pone a 1 si">cuenta con el motor en marcha, o el motor está parado</td><td data-l="Timeout" class="n">0.5 s</td></tr>
+<tr><td data-l="Bit" class="n">7</td><td data-l="Sensor"><b>ENC_L</b> · Recepción de datos del encoder L</td><td data-l="Se pone a 1 si">igual que ENC_R</td><td data-l="Timeout" class="n">0.5 s</td></tr>
+</tbody></table></div></div></section>
+<section class="band alt" id="variables"><div class="in"><h2>Variables por bloque</h2><p class="sec">Nombre en <code>mavlink/zynq/estado_ugv.h</code>, unidad y mensaje en el que viajan a GRIFO. «+» marca lo que se añadió a tu lista; «log» = solo en la SD.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Variable</th><th>En la Zynq</th><th>Unidad</th><th>Mensaje · campo</th><th>A GRIFO</th></tr></thead><tbody>
+<tr class="g"><td colspan="5">SENSOR STATUS</td></tr>
+<tr><td data-l="Variable"><b>Byte de 8 bits</b></td><td data-l="En la Zynq"><code>salud.sensor_status</code></td><td data-l="Unidad">bits</td><td data-l="Mensaje">GRIFO_SENSOR_HEALTH · <code>status</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>Sensores instalados</b></td><td data-l="En la Zynq"><code>salud.sensores_instalados</code></td><td data-l="Unidad">bits</td><td data-l="Mensaje">GRIFO_SENSOR_HEALTH · <code>present</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>Tramas OK / con error</b></td><td data-l="En la Zynq"><code>salud.frames_ok[8], frames_err[8]</code></td><td data-l="Unidad">contadores</td><td data-l="Mensaje">GRIFO_SENSOR_HEALTH · <code>frames_ok, frames_err</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr class="g"><td colspan="5">GPS</td></tr>
+<tr><td data-l="Variable"><b>latitude</b></td><td data-l="En la Zynq"><code>gps.latitude_e7</code></td><td data-l="Unidad">grados × 1e7</td><td data-l="Mensaje">GPS_RAW_INT · <code>lat</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>longitude</b></td><td data-l="En la Zynq"><code>gps.longitude_e7</code></td><td data-l="Unidad">grados × 1e7</td><td data-l="Mensaje">GPS_RAW_INT · <code>lon</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>altitude</b></td><td data-l="En la Zynq"><code>gps.altitude_m</code></td><td data-l="Unidad">m (MSL)</td><td data-l="Mensaje">GPS_RAW_INT · <code>alt (mm)</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>hora gps / min gps / seg gps</b></td><td data-l="En la Zynq"><code>gps.hora_gps, min_gps, seg_gps</code></td><td data-l="Unidad">UTC</td><td data-l="Mensaje">GPS_RAW_INT / GRIFO_TIME_SYNC · <code>time_usec / time_unix_usec</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>satelites</b></td><td data-l="En la Zynq"><code>gps.satelites</code></td><td data-l="Unidad">—</td><td data-l="Mensaje">GPS_RAW_INT · <code>satellites_visible</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>gps fix</b></td><td data-l="En la Zynq"><code>gps.gps_fix</code></td><td data-l="Unidad">1 sin fix … 6 RTK fixed</td><td data-l="Mensaje">GPS_RAW_INT · <code>fix_type</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ velocidad sobre el suelo</b></td><td data-l="En la Zynq"><code>gps.vel_suelo_ms</code></td><td data-l="Unidad">m/s</td><td data-l="Mensaje">GPS_RAW_INT · <code>vel (cm/s)</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ rumbo de avance (COG)</b></td><td data-l="En la Zynq"><code>gps.cog_deg</code></td><td data-l="Unidad">°</td><td data-l="Mensaje">GPS_RAW_INT · <code>cog (cdeg)</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ precisión horizontal</b></td><td data-l="En la Zynq"><code>gps.h_acc_m</code></td><td data-l="Unidad">m</td><td data-l="Mensaje">GPS_RAW_INT · <code>h_acc (mm)</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr class="g"><td colspan="5">IMU</td></tr>
+<tr><td data-l="Variable"><b>YAW</b></td><td data-l="En la Zynq"><code>imu.yaw</code></td><td data-l="Unidad">°</td><td data-l="Mensaje">— (crudo, solo log)</td><td data-l="A GRIFO" class="n">log</td></tr>
+<tr><td data-l="Variable"><b>PITCH</b></td><td data-l="En la Zynq"><code>imu.pitch</code></td><td data-l="Unidad">°</td><td data-l="Mensaje">ATTITUDE · <code>pitch (rad)</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>ROLL</b></td><td data-l="En la Zynq"><code>imu.roll</code></td><td data-l="Unidad">°</td><td data-l="Mensaje">ATTITUDE · <code>roll (rad)</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ velocidad de guiñada r</b></td><td data-l="En la Zynq"><code>imu.r_dps</code></td><td data-l="Unidad">°/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS / ATTITUDE · <code>r / yawspeed</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr class="g"><td colspan="5">FUSIÓN</td></tr>
+<tr><td data-l="Variable"><b>+ rumbo fusionado (heading)</b></td><td data-l="En la Zynq"><code>fusion.rumbo_fusionado</code></td><td data-l="Unidad">° 0–360</td><td data-l="Mensaje">UGV_CONTROL_STATUS / ATTITUDE / GLOBAL_POSITION_INT · <code>psi / yaw / hdg</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr class="g"><td colspan="5">MOTORES</td></tr>
+<tr><td data-l="Variable"><b>wr</b></td><td data-l="En la Zynq"><code>motores.wr</code></td><td data-l="Unidad">rad/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>wr</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>wl</b></td><td data-l="En la Zynq"><code>motores.wl</code></td><td data-l="Unidad">rad/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>wl</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>VEL R / VEL L</b></td><td data-l="En la Zynq"><code>(= wr·radio, wl·radio)</code></td><td data-l="Unidad">m/s</td><td data-l="Mensaje">GRIFO las calcula</td><td data-l="A GRIFO" class="n">—</td></tr>
+<tr><td data-l="Variable"><b>+ velocidad lineal medida</b></td><td data-l="En la Zynq"><code>motores.v</code></td><td data-l="Unidad">m/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>v</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ cuentas de los encoders</b></td><td data-l="En la Zynq"><code>motores.cuentas_r, cuentas_l</code></td><td data-l="Unidad">cuentas ×4</td><td data-l="Mensaje">—</td><td data-l="A GRIFO" class="n">log</td></tr>
+<tr><td data-l="Variable"><b>PWM_R / PWM_L / PWM_servo</b></td><td data-l="En la Zynq"><code>(en CONTROL)</code></td><td data-l="Unidad">—</td><td data-l="Mensaje">ver GUIADO Y CONTROL</td><td data-l="A GRIFO" class="n">—</td></tr>
+<tr class="g"><td colspan="5">RADIO CONTROL</td></tr>
+<tr><td data-l="Variable"><b>PWM CH1 · dirección (STEER)</b></td><td data-l="En la Zynq"><code>rc.pwm_ch[0]</code></td><td data-l="Unidad">µs</td><td data-l="Mensaje">RC_CHANNELS · <code>chan1_raw</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>PWM CH2 · no usado</b></td><td data-l="En la Zynq"><code>rc.pwm_ch[1]</code></td><td data-l="Unidad">µs</td><td data-l="Mensaje">RC_CHANNELS · <code>chan2_raw</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>PWM CH3 · acelerador (THROTTLE) y failsafe</b></td><td data-l="En la Zynq"><code>rc.pwm_ch[2]</code></td><td data-l="Unidad">µs</td><td data-l="Mensaje">RC_CHANNELS · <code>chan3_raw</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>PWM CH4 · no usado</b></td><td data-l="En la Zynq"><code>rc.pwm_ch[3]</code></td><td data-l="Unidad">µs</td><td data-l="Mensaje">RC_CHANNELS · <code>chan4_raw</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>PWM CH5 · AUX1 · SA: modo MANUAL / HOLD / AUTO</b></td><td data-l="En la Zynq"><code>rc.pwm_ch[4]</code></td><td data-l="Unidad">µs</td><td data-l="Mensaje">RC_CHANNELS · <code>chan5_raw</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>PWM CH6 · AUX2 · SC: sentido adelante / neutro / atrás</b></td><td data-l="En la Zynq"><code>rc.pwm_ch[5]</code></td><td data-l="Unidad">µs</td><td data-l="Mensaje">RC_CHANNELS · <code>chan6_raw</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ sentido</b></td><td data-l="En la Zynq"><code>rc.sentido</code></td><td data-l="Unidad">+1 / 0 / −1</td><td data-l="Mensaje">— (solo log)</td><td data-l="A GRIFO" class="n">log</td></tr>
+<tr><td data-l="Variable"><b>+ radio perdida</b></td><td data-l="En la Zynq"><code>rc.radio_perdida</code></td><td data-l="Unidad">0/1</td><td data-l="Mensaje">STATUSTEXT (al cambiar)</td><td data-l="A GRIFO" class="n">log</td></tr>
+<tr><td data-l="Variable"><b>+ modo pedido</b></td><td data-l="En la Zynq"><code>rc.modo_pedido</code></td><td data-l="Unidad">GRIFO_MODE</td><td data-l="Mensaje">HEARTBEAT · <code>custom_mode (modo aplicado)</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr class="g"><td colspan="5">GUIADO</td></tr>
+<tr><td data-l="Variable"><b>GUIADO_RUEDAR_REF_OUT</b></td><td data-l="En la Zynq"><code>guiado.guiado_ruedaR_ref_out</code></td><td data-l="Unidad">rad/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>wr_ref</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>GUIADO_RUEDAL_REF_OUT</b></td><td data-l="En la Zynq"><code>guiado.guiado_ruedaL_ref_out</code></td><td data-l="Unidad">rad/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>wl_ref</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>GUIADO_HEADING_REF_OUT (antes «PWM»)</b></td><td data-l="En la Zynq"><code>guiado.guiado_heading_ref_out</code></td><td data-l="Unidad">° 0–360</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>psi_ref</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ velocidad de referencia</b></td><td data-l="En la Zynq"><code>guiado.guiado_vel_ref_out</code></td><td data-l="Unidad">m/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>v_ref</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ guiñada de referencia</b></td><td data-l="En la Zynq"><code>guiado.guiado_r_ref_out</code></td><td data-l="Unidad">°/s</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>r_ref</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ waypoint actual</b></td><td data-l="En la Zynq"><code>guiado.wp_actual</code></td><td data-l="Unidad">—</td><td data-l="Mensaje">MISSION_CURRENT · <code>seq</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ distancia al WP / error transversal</b></td><td data-l="En la Zynq"><code>guiado.dist_wp_m, xte_m</code></td><td data-l="Unidad">m</td><td data-l="Mensaje">NAV_CONTROLLER_OUTPUT · <code>wp_dist, xtrack_error</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ fuente de la referencia</b></td><td data-l="En la Zynq"><code>guiado.fuente_ref</code></td><td data-l="Unidad">GRIFO_REF_SOURCE</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>ref_source</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr class="g"><td colspan="5">CONTROL</td></tr>
+<tr><td data-l="Variable"><b>CONTROL_RUEDA_R_PWM_OUT</b></td><td data-l="En la Zynq"><code>control.control_ruedaR_pwm_out</code></td><td data-l="Unidad">% con signo</td><td data-l="Mensaje">UGV_CONTROL_STATUS / SERVO_OUTPUT_RAW · <code>u_r (×10)</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>CONTROL_RUEDA_L_PWM_OUT</b></td><td data-l="En la Zynq"><code>control.control_ruedaL_pwm_out</code></td><td data-l="Unidad">% con signo</td><td data-l="Mensaje">UGV_CONTROL_STATUS / SERVO_OUTPUT_RAW · <code>u_l (×10)</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>CONTROL_HEADING_PWM_OUT</b></td><td data-l="En la Zynq"><code>control.control_heading_pwm_out</code></td><td data-l="Unidad">µs (servo)</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>servo_pwm</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ ángulo de dirección pedido</b></td><td data-l="En la Zynq"><code>control.delta_ref</code></td><td data-l="Unidad">°</td><td data-l="Mensaje">UGV_CONTROL_STATUS · <code>delta_ref</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+<tr class="g"><td colspan="5">BATERÍA</td></tr>
+<tr><td data-l="Variable"><b>+ voltaje</b></td><td data-l="En la Zynq"><code>bateria.v_filtrada_mv</code></td><td data-l="Unidad">mV</td><td data-l="Mensaje">SYS_STATUS · <code>voltage_battery</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ corriente</b></td><td data-l="En la Zynq"><code>bateria.i_ca</code></td><td data-l="Unidad">cA</td><td data-l="Mensaje">SYS_STATUS · <code>current_battery</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr><td data-l="Variable"><b>+ % restante / estado</b></td><td data-l="En la Zynq"><code>bateria.restante_pct, estado</code></td><td data-l="Unidad">% · 0–3</td><td data-l="Mensaje">SYS_STATUS / STATUSTEXT · <code>battery_remaining</code></td><td data-l="A GRIFO" class="n">1 Hz</td></tr>
+<tr class="g"><td colspan="5">ESTADO</td></tr>
+<tr><td data-l="Variable"><b>+ tick de la PL</b></td><td data-l="En la Zynq"><code>estado.tick</code></td><td data-l="Unidad">10 ms</td><td data-l="Mensaje">todos · <code>time_boot_ms = tick × 10</code></td><td data-l="A GRIFO" class="n">5 Hz</td></tr>
+</tbody></table></div></div></section>
+<section class="band" id="bajada"><div class="in"><h2>Mensajes de bajada (UGV → GRIFO)</h2><p class="sec">Bytes en el enlace = payload + 12. Los mensajes atenuados aún no se envían: el DGPS y el lidar llegarán más adelante; los de evento solo salen cuando pasa algo.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Mensaje</th><th>ID</th><th>Qué lleva</th><th>Bytes</th><th>Hz mín · normal · ajuste</th><th>B/s normal</th></tr></thead><tbody>
+<tr class="g"><td colspan="6">ESTADO</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">HEARTBEAT</b></td><td data-l="ID" class="n">0</td><td data-l="Qué lleva">type = 10 (rover), autopilot = 0, custom_mode = modo, base_mode = armado, system_status = estado general, mavlink_version = 3</td><td data-l="Bytes" class="n">21</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">21</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">SYS_STATUS</b></td><td data-l="ID" class="n">1</td><td data-l="Qué lleva">voltage_battery (mV), current_battery (cA), battery_remaining (%)</td><td data-l="Bytes" class="n">55</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">55</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">GRIFO_GAIN_LOCK_STATUS</b></td><td data-l="ID" class="n">42504</td><td data-l="Qué lleva">state, crc32_locked, crc32_current, platform_id</td><td data-l="Bytes" class="n">41</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">41</td></tr>
+<tr class="g"><td colspan="6">SENSOR STATUS</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">GRIFO_SENSOR_HEALTH</b></td><td data-l="ID" class="n">42502</td><td data-l="Qué lleva">status (byte SENSOR STATUS), present (instalados), frames_ok[8], frames_err[8]</td><td data-l="Bytes" class="n">50</td><td data-l="Hz" class="n">1 · 5 · 5</td><td data-l="B/s normal" class="n">250</td></tr>
+<tr class="g"><td colspan="6">GPS</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">GPS_RAW_INT</b></td><td data-l="ID" class="n">24</td><td data-l="Qué lleva">fix_type, lat, lon (×1e7), alt, eph, epv, vel, cog, satellites_visible, h_acc, v_acc, time_usec (UTC)</td><td data-l="Bytes" class="n">64</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">64</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">GPS2_RAW</b></td><td data-l="ID" class="n">124</td><td data-l="Qué lleva" class="off">igual que GPS_RAW_INT + dgps_age (edad de la corrección RTK)</td><td data-l="Bytes" class="n">69</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">GRIFO_GNSS_SELECT</b></td><td data-l="ID" class="n">42507</td><td data-l="Qué lleva" class="off">source (GPS en uso), discrepancy_cm (diferencia entre receptores)</td><td data-l="Bytes" class="n">21</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">GRIFO_TIME_SYNC</b></td><td data-l="ID" class="n">42501</td><td data-l="Qué lleva">time_unix_usec (UTC de la época), ticks_pps, subticks_pps, clk_hz (0 = sin PPS)</td><td data-l="Bytes" class="n">32</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">32</td></tr>
+<tr class="g"><td colspan="6">IMU Y FUSIÓN</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">ATTITUDE</b></td><td data-l="ID" class="n">30</td><td data-l="Qué lleva">roll, pitch, yaw = rumbo FUSIONADO (rad); rollspeed, pitchspeed, yawspeed (rad/s, fase SH-2)</td><td data-l="Bytes" class="n">40</td><td data-l="Hz" class="n">0 · 5 · 5</td><td data-l="B/s normal" class="n">200</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">GLOBAL_POSITION_INT</b></td><td data-l="ID" class="n">33</td><td data-l="Qué lleva">lat, lon (×1e7), alt, vx, vy, hdg (rumbo fusionado, cdeg)</td><td data-l="Bytes" class="n">40</td><td data-l="Hz" class="n">1 · 5 · 5</td><td data-l="B/s normal" class="n">200</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">VFR_HUD</b></td><td data-l="ID" class="n">74</td><td data-l="Qué lleva">groundspeed (encoders), heading, throttle</td><td data-l="Bytes" class="n">32</td><td data-l="Hz" class="n">0 · 1 · 1</td><td data-l="B/s normal" class="n">32</td></tr>
+<tr class="g"><td colspan="6">MOTORES, GUIADO Y CONTROL</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">UGV_CONTROL_STATUS</b></td><td data-l="ID" class="n">42500</td><td data-l="Qué lleva">ticks; v_ref/v; psi_ref/psi (heading); r_ref/r; kappa_ref; delta_ref; wl_ref/wr_ref (GUIADO_RUEDA_L/R_REF_OUT); wl/wr; u_l/u_r (CONTROL_RUEDA_L/R_PWM_OUT); servo_pwm (CONTROL_HEADING_PWM_OUT); ref_source</td><td data-l="Bytes" class="n">79</td><td data-l="Hz" class="n">0 · 5 · 5</td><td data-l="B/s normal" class="n">395</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">SERVO_OUTPUT_RAW</b></td><td data-l="ID" class="n">36</td><td data-l="Qué lleva">PWM motor R, motor L y servo (µs)</td><td data-l="Bytes" class="n">49</td><td data-l="Hz" class="n">0 · 1 · 5</td><td data-l="B/s normal" class="n">49</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">NAV_CONTROLLER_OUTPUT</b></td><td data-l="ID" class="n">62</td><td data-l="Qué lleva">nav_bearing (heading ref), target_bearing, wp_dist, xtrack_error</td><td data-l="Bytes" class="n">38</td><td data-l="Hz" class="n">0 · 1 · 1</td><td data-l="B/s normal" class="n">38</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">MISSION_CURRENT</b></td><td data-l="ID" class="n">42</td><td data-l="Qué lleva">seq = waypoint actual</td><td data-l="Bytes" class="n">30</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">30</td></tr>
+<tr class="g"><td colspan="6">RADIO CONTROL</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">RC_CHANNELS</b></td><td data-l="ID" class="n">65</td><td data-l="Qué lleva">chan1_raw…chan6_raw (CH1 dirección, CH3 acelerador, CH5 modo SA, CH6 sentido SC; µs), chancount, rssi</td><td data-l="Bytes" class="n">54</td><td data-l="Hz" class="n">0 · 1 · 1</td><td data-l="B/s normal" class="n">54</td></tr>
+<tr class="g"><td colspan="6">ENLACE</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">GRIFO_LINK_STATS</b></td><td data-l="ID" class="n">42505</td><td data-l="Qué lleva">rx_packets, rx_lost, rx_crc_errors, uart_overruns, tx_dropped, tx_buffer_peak</td><td data-l="Bytes" class="n">31</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">31</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">TIMESYNC</b></td><td data-l="ID" class="n">111</td><td data-l="Qué lleva">respuesta a la petición de GRIFO (latencia ida y vuelta)</td><td data-l="Bytes" class="n">30</td><td data-l="Hz" class="n">0.2 · 0.2 · 0.2</td><td data-l="B/s normal" class="n">6</td></tr>
+<tr class="g"><td colspan="6">POR EVENTO (no periódicos)</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">STATUSTEXT</b></td><td data-l="ID" class="n">253</td><td data-l="Qué lleva" class="off">texto: fallos, batería, radio perdida, rechazos</td><td data-l="Bytes" class="n">66</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">MISSION_ITEM_REACHED</b></td><td data-l="ID" class="n">46</td><td data-l="Qué lleva" class="off">seq del waypoint alcanzado</td><td data-l="Bytes" class="n">14</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">COMMAND_ACK</b></td><td data-l="ID" class="n">77</td><td data-l="Qué lleva" class="off">resultado de cada COMMAND_LONG</td><td data-l="Bytes" class="n">22</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr class="g"><td colspan="6">SOLO EN MODO TUNING</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">GRIFO_TUNING_STATUS</b></td><td data-l="ID" class="n">42509</td><td data-l="Qué lleva" class="off">test_id, seq (eco), loop, state, reference, measured, measured2, output, output2</td><td data-l="Bytes" class="n">46</td><td data-l="Hz" class="n">0 · 5 · 5</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr class="g"><td colspan="6">FUTURO (lidar y SLAM)</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">LOCAL_POSITION_NED</b></td><td data-l="ID" class="n">32</td><td data-l="Qué lleva" class="off">pose x, y, z y velocidades</td><td data-l="Bytes" class="n">40</td><td data-l="Hz" class="n">0 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr><td data-l="Mensaje" class="off"><b class="mono">OBSTACLE_DISTANCE</b></td><td data-l="ID" class="n">330</td><td data-l="Qué lleva" class="off">72 sectores de distancia</td><td data-l="Bytes" class="n">179</td><td data-l="Hz" class="n">0 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
+<tr class="g"><td colspan="5">Total periódico (perfil NORMAL)</td><td class="n">1 498 B/s</td></tr></tbody></table></div></div></section>
+<section class="band alt" id="subida"><div class="in"><h2>Mensajes de subida (GRIFO → UGV)</h2><p class="sec">Todo lo que cambia el vehículo va con eco. Tiempos calculados con 5 000 B/s de caudal del XBee y una misión de 20 waypoints.</p>
+<div class="cols" style="margin:12px 0 16px">
+<div class="fg"><span>Misión completa + relectura</span><b>0.58 s</b><span>2 911 bytes, ida y eco</span></div>
+<div class="fg"><span>Configuración UGV + eco</span><b>0.05 s</b><span>248 bytes, ida y eco</span></div>
+<div class="fg"><span>16 ganancias + eco</span><b>0.23 s</b><span>1 152 bytes, ida y eco</span></div>
+<div class="fg"><span>Leer todos los parámetros</span><b>0.52 s</b><span>2 604 bytes, ida y eco</span></div>
+</div><div class="scroll"><table class="stack"><thead><tr><th>Paquete</th><th>GRIFO envía</th><th>El UGV responde</th><th>Qué lleva</th><th>Bytes</th><th>Cuándo</th></tr></thead><tbody>
+<tr class="g"><td colspan="6">PERIÓDICOS</td></tr>
+<tr><td data-l="Paquete"><b>Latido de GRIFO</b></td><td data-l="GRIFO envía"><span class="mono">HEARTBEAT (1 Hz)</span></td><td data-l="Responde"><span class="mono">—</span></td><td data-l="Qué lleva">GRIFO sigue conectado (failsafe de enlace)</td><td data-l="Bytes" class="n">21</td><td data-l="Cuándo">Siempre, 1 Hz</td></tr>
+<tr><td data-l="Paquete"><b>Sincronización</b></td><td data-l="GRIFO envía"><span class="mono">TIMESYNC (cada 5 s)</span></td><td data-l="Responde"><span class="mono">TIMESYNC</span></td><td data-l="Qué lleva">marca de tiempo; mide la latencia</td><td data-l="Bytes" class="n">12</td><td data-l="Cuándo">Siempre</td></tr>
+<tr><td data-l="Paquete"><b>Consigna de sintonización</b></td><td data-l="GRIFO envía"><span class="mono">GRIFO_TUNING_SETPOINT (5 Hz)</span></td><td data-l="Responde"><span class="mono">GRIFO_TUNING_STATUS (5 Hz, eco con seq)</span></td><td data-l="Qué lleva">test_id, seq, loop, reference, aux (velocidad de avance)</td><td data-l="Bytes" class="n">365</td><td data-l="Cuándo">Solo en TUNING</td></tr>
+<tr><td data-l="Paquete"><b>Correcciones RTK (futuro)</b></td><td data-l="GRIFO envía"><span class="mono">GPS_RTCM_DATA</span></td><td data-l="Responde"><span class="mono">— (se ve en GPS2_RAW.fix_type)</span></td><td data-l="Qué lleva">RTCM3 en trozos de 180 B</td><td data-l="Bytes" class="n">970</td><td data-l="Cuándo">Con base RTK</td></tr>
+<tr class="g"><td colspan="6">COORDENADAS (MISIÓN)</td></tr>
+<tr><td data-l="Paquete"><b>Enviar misión</b></td><td data-l="GRIFO envía"><span class="mono">MISSION_COUNT + MISSION_ITEM_INT × (WP+1)</span></td><td data-l="Responde"><span class="mono">MISSION_REQUEST_INT × (WP+1) + MISSION_ACK</span></td><td data-l="Qué lleva">seq (0 = Home), x = lat×1e7, y = lon×1e7, z, param2 = radio de llegada</td><td data-l="Bytes" class="n">1 448</td><td data-l="Cuándo">Botón Enviar al vehículo</td></tr>
+<tr><td data-l="Paquete"><b>Relectura de la misión (eco)</b></td><td data-l="GRIFO envía"><span class="mono">MISSION_REQUEST_LIST + MISSION_REQUEST_INT × (WP+1) + MISSION_ACK</span></td><td data-l="Responde"><span class="mono">MISSION_COUNT + MISSION_ITEM_INT × (WP+1)</span></td><td data-l="Qué lleva">GRIFO compara lat/lon con lo enviado</td><td data-l="Bytes" class="n">1 463</td><td data-l="Cuándo">Justo después de enviar</td></tr>
+<tr><td data-l="Paquete"><b>Borrar misión</b></td><td data-l="GRIFO envía"><span class="mono">MISSION_CLEAR_ALL</span></td><td data-l="Responde"><span class="mono">MISSION_ACK</span></td><td data-l="Qué lleva">—</td><td data-l="Bytes" class="n">35</td><td data-l="Cuándo">Bajo demanda</td></tr>
+<tr class="g"><td colspan="6">CONFIGURACIÓN DE PLATAFORMA</td></tr>
+<tr><td data-l="Paquete"><b>Configuración UGV (Ackermann)</b></td><td data-l="GRIFO envía"><span class="mono">UGV_CONFIG_PLATFORM</span></td><td data-l="Responde"><span class="mono">UGV_CONFIG_PLATFORM (eco con result)</span></td><td data-l="Qué lleva">dimensiones, radio de rueda, batalla, vía, encoder, reducción, ángulos y PWM del servo, límites, guiado, failsafe, batería, flags</td><td data-l="Bytes" class="n">248</td><td data-l="Cuándo">Botón Enviar al UGV (HOLD, desarmado)</td></tr>
+<tr><td data-l="Paquete"><b>Configuración Quadcopter</b></td><td data-l="GRIFO envía"><span class="mono">QUADROTOR_CONFIG_PLATFORM</span></td><td data-l="Responde"><span class="mono">QUADROTOR_CONFIG_PLATFORM (eco)</span></td><td data-l="Qué lleva">masa, geometría, KV, hélice, empuje, límites de vuelo, failsafe, batería</td><td data-l="Bytes" class="n">132</td><td data-l="Cuándo">Botón Enviar (Quad)</td></tr>
+<tr><td data-l="Paquete"><b>Leer la configuración</b></td><td data-l="GRIFO envía"><span class="mono">COMMAND_LONG MAV_CMD_REQUEST_MESSAGE (param1 = 42510)</span></td><td data-l="Responde"><span class="mono">COMMAND_ACK + UGV_CONFIG_PLATFORM (result = REPORT)</span></td><td data-l="Qué lleva">—</td><td data-l="Bytes" class="n">191</td><td data-l="Cuándo">Botón Leer del UGV</td></tr>
+<tr class="g"><td colspan="6">GANANCIAS</td></tr>
+<tr><td data-l="Paquete"><b>Ganancias PID (16 parámetros)</b></td><td data-l="GRIFO envía"><span class="mono">PARAM_SET × 16 (PIDL*, PIDR*, DIR*)</span></td><td data-l="Responde"><span class="mono">PARAM_VALUE × 16</span></td><td data-l="Qué lleva">Kp, Ki, Kd, límite integral y de salida de cada PID + DIRVARIABLE</td><td data-l="Bytes" class="n">1 152</td><td data-l="Cuándo">Pestaña Sintonización (desbloqueado)</td></tr>
+<tr><td data-l="Paquete"><b>Bloquear / desbloquear ganancias</b></td><td data-l="GRIFO envía"><span class="mono">GRIFO_GAIN_LOCK</span></td><td data-l="Responde"><span class="mono">GRIFO_GAIN_LOCK_STATUS</span></td><td data-l="Qué lleva">action, crc32, platform_id</td><td data-l="Bytes" class="n">76</td><td data-l="Cuándo">Validar / desbloquear</td></tr>
+<tr class="g"><td colspan="6">PARÁMETROS SUELTOS</td></tr>
+<tr><td data-l="Paquete"><b>Un parámetro</b></td><td data-l="GRIFO envía"><span class="mono">PARAM_SET</span></td><td data-l="Responde"><span class="mono">PARAM_VALUE</span></td><td data-l="Qué lleva">param_id (16 caracteres) + valor float32</td><td data-l="Bytes" class="n">72</td><td data-l="Cuándo">Bajo demanda</td></tr>
+<tr><td data-l="Paquete"><b>Perfil de telemetría</b></td><td data-l="GRIFO envía"><span class="mono">PARAM_SET TELEMPROFILE</span></td><td data-l="Responde"><span class="mono">PARAM_VALUE</span></td><td data-l="Qué lleva">MÍNIMO / NORMAL / AJUSTE EN MESA</td><td data-l="Bytes" class="n">72</td><td data-l="Cuándo">Comunicaciones</td></tr>
+<tr><td data-l="Paquete"><b>Leer todos los parámetros</b></td><td data-l="GRIFO envía"><span class="mono">PARAM_REQUEST_LIST</span></td><td data-l="Responde"><span class="mono">PARAM_VALUE × parámetros</span></td><td data-l="Qué lleva">—</td><td data-l="Bytes" class="n">2 604</td><td data-l="Cuándo">Bajo demanda</td></tr>
+<tr class="g"><td colspan="6">COMANDOS</td></tr>
+<tr><td data-l="Paquete"><b>Cambiar modo</b></td><td data-l="GRIFO envía"><span class="mono">COMMAND_LONG MAV_CMD_DO_SET_MODE (param2 = GRIFO_MODE)</span></td><td data-l="Responde"><span class="mono">COMMAND_ACK (+ HEARTBEAT)</span></td><td data-l="Qué lleva">MANUAL / HOLD / AUTO / RTL / TUNING</td><td data-l="Bytes" class="n">67</td><td data-l="Cuándo">Botones de Operación</td></tr>
+<tr><td data-l="Paquete"><b>Armar / desarmar</b></td><td data-l="GRIFO envía"><span class="mono">COMMAND_LONG MAV_CMD_COMPONENT_ARM_DISARM</span></td><td data-l="Responde"><span class="mono">COMMAND_ACK</span></td><td data-l="Qué lleva">1 / 0</td><td data-l="Bytes" class="n">67</td><td data-l="Cuándo">Operación</td></tr>
+<tr><td data-l="Paquete"><b>Iniciar misión</b></td><td data-l="GRIFO envía"><span class="mono">COMMAND_LONG MAV_CMD_MISSION_START</span></td><td data-l="Responde"><span class="mono">COMMAND_ACK</span></td><td data-l="Qué lleva">—</td><td data-l="Bytes" class="n">67</td><td data-l="Cuándo">Checklist completo</td></tr>
+<tr><td data-l="Paquete"><b>Pausar / continuar</b></td><td data-l="GRIFO envía"><span class="mono">COMMAND_LONG MAV_CMD_DO_PAUSE_CONTINUE</span></td><td data-l="Responde"><span class="mono">COMMAND_ACK</span></td><td data-l="Qué lleva">0 / 1</td><td data-l="Bytes" class="n">67</td><td data-l="Cuándo">Operación</td></tr>
+<tr><td data-l="Paquete"><b>Mover el servo (calibración)</b></td><td data-l="GRIFO envía"><span class="mono">COMMAND_LONG MAV_CMD_DO_SET_SERVO</span></td><td data-l="Responde"><span class="mono">COMMAND_ACK</span></td><td data-l="Qué lleva">salida, pulso en µs (solo en HOLD)</td><td data-l="Bytes" class="n">67</td><td data-l="Cuándo">Asistente de dirección</td></tr>
+</tbody></table></div></div></section>
+<footer class="band"><div class="in foot">Generado del cuadro <code>mavlink/GRIFO_mensajes.xlsx</code> y de <code>mavlink/ICD_GRIFO.md</code> (secciones 4, 6, 10 y 11) del repositorio GCS_prototipo. El caudal del XBee (5 000 B/s) es un supuesto con BR = 1 hasta medirlo con la prueba de líneas numeradas.</div></footer>
