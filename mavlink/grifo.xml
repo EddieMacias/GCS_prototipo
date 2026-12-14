@@ -23,7 +23,7 @@
     <enum name="GRIFO_MODE">
       <description>Modos del vehículo. Van en HEARTBEAT.custom_mode y se cambian con MAV_CMD_DO_SET_MODE (param1 = MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, param2 = GRIFO_MODE).</description>
       <entry value="0" name="GRIFO_MODE_MANUAL">
-        <description>Manual: la radio Futaba manda (la conmutación la hace la PL).</description>
+        <description>Manual: la radio Futaba manda (la FSM de modo del PS lee el interruptor de CH5).</description>
       </entry>
       <entry value="1" name="GRIFO_MODE_HOLD">
         <description>Detenido (UGV) o mantener posición (UAV).</description>
@@ -249,8 +249,8 @@
       <field type="float" name="output2">PID derecho en GRIFO_TUNING_LOOP_UGV_SPEED; igual que output en los demás lazos.</field>
     </message>
 
-    <message id="42510" name="UGV_CONFIG_PLATFORM">
-      <description>Configuración completa de la plataforma UGV (Ackermann) en un solo paquete, con eco. GCS → vehículo: aplicar (solo en HOLD y desarmado; todo o nada). Vehículo → GCS: eco con lo que quedó guardado y el resultado; también como respuesta a MAV_CMD_REQUEST_MESSAGE (param1 = 42510). Los mismos valores existen como parámetros sueltos (sección 7 del ICD).</description>
+    <message id="42510" name="UGV_CONFIG_GEOMETRY">
+      <description>Configuración UGV, bloque 1 de 4: geometría y cinemática (Ackermann). Con eco: GCS → vehículo para aplicar (solo en HOLD y desarmado; todo o nada dentro del bloque); vehículo → GCS como eco con lo que quedó guardado y el resultado, o como respuesta a MAV_CMD_REQUEST_MESSAGE (param1 = 42510). Los mismos valores existen como parámetros sueltos (sección 7 del ICD).</description>
       <field type="uint8_t" name="target_system">Destino: ID de sistema (vehículo, o 255 = GCS en el eco).</field>
       <field type="uint8_t" name="target_component">Destino: ID de componente.</field>
       <field type="uint8_t" name="result" enum="GRIFO_CONFIG_RESULT">Solo en el eco. La GCS envía 3 (se ignora).</field>
@@ -262,6 +262,12 @@
       <field type="float" name="via" units="m">Ancho de vía trasero (VIA).</field>
       <field type="uint32_t" name="encoder_cpr">Pulsos por vuelta del eje del motor, por canal (ENCODERCPR).</field>
       <field type="float" name="reduccion">Reducción motor:rueda (REDUCCION).</field>
+    </message>
+    <message id="42512" name="UGV_CONFIG_STEERING">
+      <description>Configuración UGV, bloque 2 de 4: dirección (servo). Con eco: GCS → vehículo para aplicar (solo en HOLD y desarmado; todo o nada dentro del bloque); vehículo → GCS como eco con lo que quedó guardado y el resultado, o como respuesta a MAV_CMD_REQUEST_MESSAGE (param1 = 42512). Los mismos valores existen como parámetros sueltos (sección 7 del ICD).</description>
+      <field type="uint8_t" name="target_system">Destino: ID de sistema (vehículo, o 255 = GCS en el eco).</field>
+      <field type="uint8_t" name="target_component">Destino: ID de componente.</field>
+      <field type="uint8_t" name="result" enum="GRIFO_CONFIG_RESULT">Solo en el eco. La GCS envía 3 (se ignora).</field>
       <field type="float" name="angulo_max" units="deg">Ángulo de dirección máximo que puede pedir el guiado (ANGULOMAX).</field>
       <field type="float" name="angulo_izq" units="deg">Ángulo de las ruedas con PWMMIN (ANGIZQ).</field>
       <field type="float" name="angulo_der" units="deg">Ángulo de las ruedas con PWMMAX (ANGDER).</field>
@@ -270,6 +276,13 @@
       <field type="uint16_t" name="pwm_min" units="us">Pulso del servo a tope izquierdo (PWMMIN).</field>
       <field type="uint16_t" name="pwm_centro" units="us">Pulso del servo recto (PWMCENTRO).</field>
       <field type="uint16_t" name="pwm_max" units="us">Pulso del servo a tope derecho (PWMMAX).</field>
+      <field type="uint8_t" name="flags" enum="GRIFO_UGV_CONFIG_FLAGS" display="bitmask">Solo se usan los bits INVERT_SERVO; el resto va a 0.</field>
+    </message>
+    <message id="42513" name="UGV_CONFIG_DRIVE">
+      <description>Configuración UGV, bloque 3 de 4: tracción, límites y navegación. Con eco: GCS → vehículo para aplicar (solo en HOLD y desarmado; todo o nada dentro del bloque); vehículo → GCS como eco con lo que quedó guardado y el resultado, o como respuesta a MAV_CMD_REQUEST_MESSAGE (param1 = 42513). Los mismos valores existen como parámetros sueltos (sección 7 del ICD).</description>
+      <field type="uint8_t" name="target_system">Destino: ID de sistema (vehículo, o 255 = GCS en el eco).</field>
+      <field type="uint8_t" name="target_component">Destino: ID de componente.</field>
+      <field type="uint8_t" name="result" enum="GRIFO_CONFIG_RESULT">Solo en el eco. La GCS envía 3 (se ignora).</field>
       <field type="float" name="vel_max" units="m/s">Velocidad máxima (VELMAX).</field>
       <field type="float" name="acel_max" units="m/s/s">Aceleración máxima (ACELMAX).</field>
       <field type="float" name="frenado_max" units="m/s/s">Frenado máximo (FRENADOMAX).</field>
@@ -277,6 +290,14 @@
       <field type="float" name="radio_wp" units="m">Radio de llegada al waypoint (RADIOWP).</field>
       <field type="float" name="lookahead" units="m">Distancia de anticipación del guiado (LOOKAHEAD).</field>
       <field type="float" name="declinacion" units="deg">Declinación magnética (DECLINACION).</field>
+      <field type="uint8_t" name="manual_max" units="%">PWM máximo en MANUAL directo (MANUALMAX).</field>
+      <field type="uint8_t" name="flags" enum="GRIFO_UGV_CONFIG_FLAGS" display="bitmask">Solo se usan los bits INVERT_MOTOR_L, INVERT_MOTOR_R, DIFFERENTIAL y MANUAL_PID; el resto va a 0.</field>
+    </message>
+    <message id="42514" name="UGV_CONFIG_SAFETY">
+      <description>Configuración UGV, bloque 4 de 4: failsafe y batería. Con eco: GCS → vehículo para aplicar (solo en HOLD y desarmado; todo o nada dentro del bloque); vehículo → GCS como eco con lo que quedó guardado y el resultado, o como respuesta a MAV_CMD_REQUEST_MESSAGE (param1 = 42514). Los mismos valores existen como parámetros sueltos (sección 7 del ICD).</description>
+      <field type="uint8_t" name="target_system">Destino: ID de sistema (vehículo, o 255 = GCS en el eco).</field>
+      <field type="uint8_t" name="target_component">Destino: ID de componente.</field>
+      <field type="uint8_t" name="result" enum="GRIFO_CONFIG_RESULT">Solo en el eco. La GCS envía 3 (se ignora).</field>
       <field type="float" name="fs_datalink" units="s">Sin datalink → HOLD tras (FSDATALINK).</field>
       <field type="float" name="fs_rc" units="s">Sin radio → acción tras (FSRC).</field>
       <field type="uint8_t" name="celdas">Celdas de la batería: 0 = detectar al arrancar, 3 o 6 (CELDAS).</field>
@@ -285,8 +306,6 @@
       <field type="float" name="vcelda_crit" units="V">Batería crítica → volver a Home, por celda (VCELDACRIT).</field>
       <field type="float" name="vcelda_hold" units="V">Protección → HOLD, por celda (VCELDAHOLD).</field>
       <field type="float" name="motor_vnom" units="V">Voltaje nominal de los motores, compensación de voltaje (MOTORVNOM).</field>
-      <field type="uint8_t" name="manual_max" units="%">PWM máximo en MANUAL directo (MANUALMAX).</field>
-      <field type="uint8_t" name="flags" enum="GRIFO_UGV_CONFIG_FLAGS" display="bitmask">Inversiones, diferencial y MANUAL con PID.</field>
     </message>
 
     <message id="42511" name="QUADROTOR_CONFIG_PLATFORM">

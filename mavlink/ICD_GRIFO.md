@@ -57,7 +57,10 @@ GRIFO elige el perfil de sensores (UGV / Quadcopter) a partir de `HEARTBEAT.type
 | 42507 | `GRIFO_GNSS_SELECT` | vehículo → GCS | 21 | 1 Hz | Receptor GNSS en uso para navegar y diferencia entre M9N y ZED-F9P |
 | 42508 | `GRIFO_TUNING_SETPOINT` | GCS → vehículo | 27 | 5 Hz o 1 Hz, solo durante una prueba | Consigna directa a un lazo de control (bypass del guiado) |
 | 42509 | `GRIFO_TUNING_STATUS` | vehículo → GCS | 46 | 5 Hz o 1 Hz, solo en modo TUNING | Consigna aplicada, medida y salida del PID del lazo en prueba |
-| 42510 | `UGV_CONFIG_PLATFORM` | GCS → vehículo y eco | 124 | bajo demanda | Configuración completa del UGV (Ackermann: dimensiones, rueda, encoder, dirección, límites, guiado, failsafe y batería) en un paquete, con eco (ver 4.11) |
+| 42510 | `UGV_CONFIG_GEOMETRY` | GCS → vehículo y eco | 41 | bajo demanda | Configuración UGV 1/4: dimensiones, radio de rueda, batalla, vía, encoder y reducción (ver 4.11) |
+| 42512 | `UGV_CONFIG_STEERING` | GCS → vehículo y eco | 42 | bajo demanda | Configuración UGV 2/4: ángulos, BIAS, velocidad y PWM del servo, invertir el servo |
+| 42513 | `UGV_CONFIG_DRIVE` | GCS → vehículo y eco | 45 | bajo demanda | Configuración UGV 3/4: velocidades, aceleración, frenado, guiado, declinación, PWM máximo en MANUAL, invertir motores, diferencial, PID en MANUAL |
+| 42514 | `UGV_CONFIG_SAFETY` | GCS → vehículo y eco | 42 | bajo demanda | Configuración UGV 4/4: failsafe de datalink y de radio, batería (celdas, capacidad, voltajes por celda) y voltaje nominal del motor |
 | 42511 | `QUADROTOR_CONFIG_PLATFORM` | GCS → vehículo y eco | 66 | bajo demanda | Configuración completa del Quadcopter en un paquete, con eco (ver 4.11) |
 
 Cambios respecto a lo definido antes: `UGV_TIME_SYNC` → **`GRIFO_TIME_SYNC`** y `UGV_SENSOR_HEALTH` → **`GRIFO_SENSOR_HEALTH`** (los usan los dos vehículos; mismos IDs y mismos campos de tiempo). `GRIFO_SENSOR_HEALTH` ahora también cuenta tramas con error (`frames_err`) y dice qué sensores hay (`present`).
@@ -245,23 +248,36 @@ GRIFO                                              Vehículo (Zynq)
 
 **PID de referencia** (el que simula GRIFO; conviene que el de la Zynq/Simulink tenga la misma forma para que las ganancias signifiquen lo mismo): paralelo, discreto a 100 Hz, `u = Kp·e + Ki·∫e dt + Kd·d(−y)/dt`, derivada **sobre la medida** con filtro de 1.er orden (N = 20 rad/s), integral limitada a ±`IMAX` (anti-windup) y salida limitada a ±`OMAX`.
 
-### 4.11 Configuración de la plataforma en un paquete
+### 4.11 Configuración de la plataforma por bloques
 
-`UGV_CONFIG_PLATFORM` (42510) y `QUADROTOR_CONFIG_PLATFORM` (42511) llevan **toda** la configuración de la plataforma en un solo mensaje: es lo que envía el botón "Enviar al UGV" de la pestaña Plataforma.
+La configuración del UGV va en **4 mensajes**, uno por recuadro de la pestaña Plataforma UGV. Son cortos (41–45 B) para que una pérdida en el XBee (sin CTS) solo obligue a reenviar ese bloque, y para enviar solo el bloque que cambió:
+
+| ID | Mensaje | Recuadro de GRIFO | Campos |
+|---|---|---|---|
+| 42510 | `UGV_CONFIG_GEOMETRY` | Dimensiones y Geometría | largo, ancho, alto, radio de rueda, batalla, vía, encoder, reducción |
+| 42512 | `UGV_CONFIG_STEERING` | Dirección (servo) | ángulo máximo, izquierdo y derecho, BIAS, velocidad del servo, PWM mín / centro / máx, `flags` (INVERT_SERVO) |
+| 42513 | `UGV_CONFIG_DRIVE` | Tracción y Navegación | velocidad máxima, aceleración, frenado, velocidad de crucero, radio de llegada, anticipación, declinación, PWM máximo en MANUAL, `flags` (INVERT_MOTOR_L/R, DIFFERENTIAL, MANUAL_PID) |
+| 42514 | `UGV_CONFIG_SAFETY` | Seguridad y batería | failsafe de datalink y de radio, celdas, capacidad, voltajes por celda (aviso, crítica, protección), voltaje nominal del motor |
+
+El Quadcopter, más simple, sigue en un solo mensaje: `QUADROTOR_CONFIG_PLATFORM` (42511, 66 B).
 
 ```
-GRIFO                                     Vehículo (HOLD y desarmado)
-  │── UGV_CONFIG_PLATFORM (result = 3) ───▶│  valida TODOS los campos: todo o nada
-  │◀── UGV_CONFIG_PLATFORM (eco) ──────────│  result = ACCEPTED y los valores que quedaron
-  │   compara campo a campo con lo enviado │  (o REJECTED_* y la configuración anterior + STATUSTEXT)
+GRIFO                                          Vehículo (HOLD y desarmado)
+  │── UGV_CONFIG_GEOMETRY (result = 3) ───────▶│  valida todos los campos del bloque
+  │◀── UGV_CONFIG_GEOMETRY (eco) ───────────────│  result = ACCEPTED y los valores que quedaron
+  │── UGV_CONFIG_STEERING … DRIVE … SAFETY ────▶│  (o REJECTED_* y el bloque anterior + STATUSTEXT)
+  │◀── … cada uno con su eco ───────────────────│
+  │   compara campo a campo con lo enviado      │
 ```
-- **Todo o nada:** si un solo campo está fuera de rango, no se aplica nada. Así el vehículo nunca queda con una configuración mezclada (por ejemplo, una batalla nueva con un radio de rueda viejo).
+- **Todo o nada dentro de cada bloque:** si un campo está fuera de rango, ese bloque no se aplica.
+- **Configuración completa = los 4 ecos aceptados.** Un bloque puede aplicarse y otro no; por eso el **Checklist** exige los 4 ecos (y que coincidan con la pestaña Plataforma) antes de iniciar la misión.
+- Si un eco no llega en 1 s, GRIFO reenvía solo ese bloque (hasta 3 intentos).
 - Solo en **HOLD y desarmado** (`REJECTED_STATE` si no).
 - Al aceptarla, la guarda en Flash/SD con su CRC.
-- **Leer la configuración** ("Leer del UGV"): `COMMAND_LONG` `MAV_CMD_REQUEST_MESSAGE` (512) con param1 = 42510 (o 42511) → el vehículo responde con `result = REPORT`.
+- **Leer la configuración** ("Leer del UGV"): `COMMAND_LONG` `MAV_CMD_REQUEST_MESSAGE` (512) con param1 = 42510, 42512, 42513 y 42514 (o 42511 para el quad) → el vehículo responde cada bloque con `result = REPORT`.
 - Rangos: los de la sección 7. Los mismos valores siguen existiendo como **parámetros sueltos** (`PARAM_SET` con eco), útiles para cambiar uno solo.
 - Las **ganancias** de los PID **no** van aquí: siguen con `PARAM_SET` y el bloqueo con CRC (4.3).
-- Ocupan 124 B (UGV) y 66 B (Quadcopter) en el enlace: una configuración completa con su eco son ~250 B, frente a ~1.5 kB con parámetros sueltos.
+- Ocupan 41 + 42 + 45 + 42 = 170 B (UGV) y 66 B (Quadcopter) en el enlace: una configuración completa del UGV con sus ecos son ~340 B (≈ 0,07 s), frente a ~1.5 kB con parámetros sueltos.
 
 ## 5. Reglas que debe cumplir el vehículo (seguridad)
 
@@ -1099,7 +1115,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 |---|---|---|---|---|
 | **Misión (waypoints)** | `MISSION_COUNT` + `MISSION_ITEM_INT` (uno por WP, a petición del UGV) | `MISSION_REQUEST_INT`, `MISSION_ACK`; relectura con `MISSION_REQUEST_LIST` | `seq` (0 = Home), `x` = lat × 10⁷, `y` = lon × 10⁷, `z` = 0, `param2` = radio de llegada | `mision.wp[]` (máx. `MAX_WP` = 100) + CRC en Flash/SD |
 | **Home** | `MISSION_ITEM_INT` con `seq` = 0 | (dentro de la misión) | lat/lon del punto de inicio y de vuelta (RTL, batería crítica) | `mision.wp[0]` |
-| **Configuración de la plataforma (Ackermann)** | `UGV_CONFIG_PLATFORM` (un paquete) | `UGV_CONFIG_PLATFORM` (eco con `result`) | dimensiones, rueda, encoder, dirección, límites, guiado, failsafe, batería (4.11) | `config` + CRC en Flash/SD |
+| **Configuración de la plataforma (Ackermann)** | `UGV_CONFIG_GEOMETRY`, `_STEERING`, `_DRIVE`, `_SAFETY` (4 bloques) | los mismos 4 como eco con `result` | geometría · dirección · tracción y navegación · failsafe y batería (4.11) | `config` + CRC en Flash/SD |
 | **Configuración del Quadcopter** | `QUADROTOR_CONFIG_PLATFORM` | `QUADROTOR_CONFIG_PLATFORM` (eco) | masa, geometría, motores, límites, failsafe (4.11) | ídem |
 | **Un parámetro suelto** | `PARAM_SET` | `PARAM_VALUE` con el valor que quedó | `param_id` (16 caracteres), valor float32 | `config` / `ganancias` + CRC |
 | **Ganancias de los PID** | `PARAM_SET` (`PIDL*`, `PIDR*`, `DIR*`) | `PARAM_VALUE` | Kp, Ki, Kd, límites del integral y de la salida | `param[]` → variables globales del controlador de Simulink (10.4) |

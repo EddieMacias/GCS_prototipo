@@ -153,7 +153,7 @@ typedef struct {                                  /* ---------- GRIFO_LINK_STATS
 } Enlace;
 
 /* ============================ CONFIGURACIÓN (subida) =============================== */
-typedef struct {                                  /* ---------- UGV_CONFIG_PLATFORM (con eco) */
+typedef struct {                                  /* ---------- UGV_CONFIG_GEOMETRY / _STEERING / _DRIVE / _SAFETY (con eco) */
     uint16_t largo_mm, ancho_mm, alto_mm;
     float    radio_rueda, batalla, via;           /* m */
     uint32_t encoder_cpr;
