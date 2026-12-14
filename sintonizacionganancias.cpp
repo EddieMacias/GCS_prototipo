@@ -212,7 +212,9 @@ void SintonizacionGanancias::aplicarBloqueo()
             c->setEnabled(!m_bloqueadas);
         for (QComboBox *c : g->findChildren<QComboBox *>())
             c->setEnabled(!m_bloqueadas);
-        g->setStyleSheet(m_bloqueadas ? "QGroupBox { background: #eef5ee; }" : "");
+        // Bloqueadas: solo un borde verde (estado validado), sin cambiar el fondo, para que los
+        // valores se lean igual de bien en el tema oscuro y en el claro.
+        g->setStyleSheet(m_bloqueadas ? QString("QGroupBox { border: 1px solid %1; } QComboBox:disabled, QCheckBox:disabled { color: %2; }").arg(Tema::hex(Tema::Ok), Tema::hex(Tema::Texto)) : QString());
     }
 }
 
