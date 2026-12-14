@@ -274,6 +274,15 @@ QFrame *panelFlotante(QWidget *mapa, QBoxLayout::Direction direccion, QBoxLayout
 }
 } // namespace
 
+namespace {
+QColor fondoHome()
+{
+    QColor verde = Tema::color(Tema::Ok);
+    verde.setAlpha(Tema::oscuro() ? 60 : 45);
+    return verde;
+}
+} // namespace
+
 void MainWindow::organizarMision()
 {
     // 1) El mapa ocupa toda la columna izquierda: fuera la rejilla con las flechas de desplazamiento
@@ -768,8 +777,11 @@ void MainWindow::actualizarTabla()
             const bool editable = col == ColTerreno || (col == ColAgl && !esHome);   // Home: AGL siempre 0
             if (!editable)
                 celda->setFlags(celda->flags() & ~Qt::ItemIsEditable);
-            if (esHome)
-                celda->setBackground(QColor(220, 240, 222));   // resaltar la fila de Home
+            if (esHome) {
+                // Resaltar la fila de Home con un verde tenue sobre el fondo del tema (legible en oscuro y claro)
+                celda->setBackground(fondoHome());
+                celda->setForeground(Tema::color(Tema::Texto));
+            }
             ui->tblPuntos->setItem(fila, col, celda);
         }
         ui->tblPuntos->item(fila, ColNum)->setText(esHome ? "⌂ Home" : QString::number(indiceDeFila(fila) + 1));
@@ -817,8 +829,9 @@ void MainWindow::actualizarAlturas()
         const double libramiento = esHome ? std::numeric_limits<double>::quiet_NaN() : libramientoTramo(i);
         celda->setText(metros(libramiento));
         const bool peligro = !std::isnan(libramiento) && libramiento < kLibramientoMinimo;
-        celda->setBackground(peligro ? QBrush(QColor(255, 120, 120))
-                                     : (esHome ? QBrush(QColor(220, 240, 222)) : QBrush()));
+        QColor rojo = Tema::color(Tema::Error);
+        rojo.setAlpha(110);
+        celda->setBackground(peligro ? QBrush(rojo) : (esHome ? QBrush(fondoHome()) : QBrush()));
         celda->setToolTip(peligro ? QString("¡Atención! En este tramo el vehículo pasa a menos de %1 m del terreno")
                                         .arg(kLibramientoMinimo)
                                   : QString());
