@@ -31,6 +31,7 @@
 #include <QSpinBox>
 #include <QCryptographicHash>
 #include <QGroupBox>
+#include <QMenu>
 #include <QPushButton>
 #include <QDateTime>
 #include <QFileDialog>
@@ -307,9 +308,10 @@ void MainWindow::organizarMision()
     ui->btnZoomMenos->setToolTip("Alejar");
     // Botón "Mi ubicación": centra el mapa en la ciudad donde está el PC
     m_btnUbicacion = new QPushButton("◎", zoom);
-    m_btnUbicacion->setToolTip("Mi ubicación: centrar el mapa en la ciudad donde está este PC.\n"
+    m_btnUbicacion->setToolTip("Mi ubicación: ubicar este PC y elegir si se ven la cruz y el círculo.\n"
                                "Se calcula por la IP pública del PC (precisión de unos km),\n"
                                "consultando ipapi.co por internet. Clic derecho en el mapa = fijar Home.");
+    m_btnUbicacion->setStyleSheet("QPushButton::menu-indicator { image: none; width: 0; }");
     capa->addWidget(m_btnUbicacion);
     new AnclaEsquina(zoom, Qt::AlignBottom | Qt::AlignRight, 28);
     // Coordenadas del cursor (abajo a la izquierda)
@@ -1234,13 +1236,33 @@ void MainWindow::prepararUbicacionPc()
         m_btnUbicacion->setEnabled(true);
         statusBar()->showMessage("◎ No se pudo ubicar el PC (¿sin internet?): " + motivo, 8000);
     });
-    connect(m_btnUbicacion, &QPushButton::clicked, this, [this] {
+    // El botón ◎ abre un menú: ubicar de nuevo y elegir qué se dibuja (cruz y círculo)
+    QSettings s;
+    auto *menu = new QMenu(m_btnUbicacion);
+    QAction *ubicar = menu->addAction("◎ Ubicar este PC (por su IP)");
+    menu->addSeparator();
+    QAction *verCruz = menu->addAction("Mostrar la cruz «Este PC»");
+    QAction *verCirculo = menu->addAction("Mostrar el círculo de precisión");
+    verCruz->setCheckable(true);
+    verCirculo->setCheckable(true);
+    verCruz->setChecked(s.value("ubicacionPc/verCruz", true).toBool());
+    verCirculo->setChecked(s.value("ubicacionPc/verCirculo", true).toBool());
+    m_btnUbicacion->setMenu(menu);
+    connect(ubicar, &QAction::triggered, this, [this] {
         m_btnUbicacion->setEnabled(false);
         statusBar()->showMessage("◎ Buscando la ubicación de este PC…");
         m_ubicacionPc->solicitar();
     });
+    auto aplicarPartes = [this, verCruz, verCirculo] {
+        QSettings().setValue("ubicacionPc/verCruz", verCruz->isChecked());
+        QSettings().setValue("ubicacionPc/verCirculo", verCirculo->isChecked());
+        for (MapWidget *m : {ui->mapa, m_operacion->mapa()})
+            m->setPartesUbicacionPc(verCruz->isChecked(), verCirculo->isChecked());
+    };
+    connect(verCruz, &QAction::toggled, this, aplicarPartes);
+    connect(verCirculo, &QAction::toggled, this, aplicarPartes);
+    aplicarPartes();
 
-    QSettings s;
     if (s.contains("ubicacionPc/lat")) {
         // Ya se ubicó antes: abrir los mapas allí sin consultar internet
         mostrarUbicacionPc(s.value("ubicacionPc/lat").toDouble(), s.value("ubicacionPc/lon").toDouble(),

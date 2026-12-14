@@ -103,6 +103,13 @@ void MapWidget::setUbicacionPc(bool visible, double lat, double lon, const QStri
     update();
 }
 
+void MapWidget::setPartesUbicacionPc(bool cruz, bool circulo)
+{
+    m_pcVerCruz = cruz;
+    m_pcVerCirculo = circulo;
+    update();
+}
+
 void MapWidget::mover(double dx, double dy)
 {
     m_centro += QPointF(dx, dy);
@@ -380,18 +387,19 @@ void MapWidget::paintEvent(QPaintEvent *)
     p.drawLine(c - QPointF(0, 10), c + QPointF(0, 10));
 
     // 3a) Ubicación aproximada del PC: círculo de incertidumbre + cruz cian + etiqueta
-    if (m_hayPc) {
+    if (m_hayPc && (m_pcVerCruz || m_pcVerCirculo)) {
         const QPointF c = mundoAPantalla(latLonAPixelMundo(m_pcLat, m_pcLon));
         const double metrosPorPixel = 156543.03392 * std::cos(qDegreesToRadians(m_pcLat)) / std::pow(2.0, m_zoom);
         const double rIncert = m_pcPrecisionKm * 1000.0 / metrosPorPixel;
         p.setRenderHint(QPainter::Antialiasing);
         const QColor cian(54, 184, 196);
-        if (rIncert > 30 && rIncert < 4000) {
+        if (m_pcVerCirculo && rIncert > 30 && rIncert < 4000) {
             p.setPen(QPen(QColor(54, 184, 196, 160), 1.5, Qt::DashLine));
             p.setBrush(QColor(54, 184, 196, 28));
             p.drawEllipse(c, rIncert, rIncert);
         }
         p.setBrush(Qt::NoBrush);
+        if (m_pcVerCruz) {
         for (const auto &[ancho, color] : {std::pair{5.0, QColor(17, 24, 32, 200)}, std::pair{2.2, cian}}) {
             p.setPen(QPen(color, ancho, Qt::SolidLine, Qt::RoundCap));
             p.drawLine(c + QPointF(-16, 0), c + QPointF(-5, 0));
@@ -412,6 +420,7 @@ void MapWidget::paintEvent(QPaintEvent *)
         p.setPen(QColor(230, 237, 242));
         p.drawText(etiqueta, Qt::AlignCenter, texto);
         p.setBrush(Qt::NoBrush);
+        }
     }
 
     // 3b) El vehículo, encima de todo (también de la cruz del centro)

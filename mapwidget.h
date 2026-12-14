@@ -53,6 +53,8 @@ public:
     // Ubicación aproximada del PC (por su IP): una cruz cian con su círculo de incertidumbre
     void setUbicacionPc(bool visible, double lat = 0.0, double lon = 0.0,
                         const QString &lugar = QString(), double precisionKm = 0.0);
+    // Qué partes se dibujan: la cruz con su etiqueta y el círculo de incertidumbre
+    void setPartesUbicacionPc(bool cruz, bool circulo);
 
 signals:
     void zoomCambiado(int zoom);
@@ -105,6 +107,7 @@ private:
     bool m_hayPc = false;
     double m_pcLat = 0.0, m_pcLon = 0.0, m_pcPrecisionKm = 0.0;
     QString m_pcLugar;
+    bool m_pcVerCruz = true, m_pcVerCirculo = true;
 };
 
 #endif // MAPWIDGET_H
