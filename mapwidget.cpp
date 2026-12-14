@@ -19,6 +19,9 @@
 namespace {
 constexpr int kCacheTeselasKB = 128 * 1024;   // ≈ 500 teselas de 256 × 256 en memoria
 constexpr int kTiempoMaxRedMs = 15000;
+// Sobre-zoom: niveles extra por encima del máximo del servidor. Se amplían las teselas del último
+// nivel disponible (la imagen se ve más grande pero no tiene más detalle).
+constexpr int kNivelesExtra = 2;
 }
 
 MapWidget::MapWidget(QWidget *parent)
@@ -85,7 +88,7 @@ void MapWidget::centrarEn(double lat, double lon)
 
 void MapWidget::irA(double lat, double lon, int zoom)
 {
-    zoom = std::clamp(zoom, 2, m_fuente.zoomMax);
+    zoom = std::clamp(zoom, 2, m_fuente.zoomMax + kNivelesExtra);
     const bool cambia = zoom != m_zoom;
     m_zoom = zoom;
     centrarEn(lat, lon);
@@ -128,7 +131,7 @@ void MapWidget::alejar()
 
 void MapWidget::cambiarZoom(int nuevoZoom)
 {
-    if (nuevoZoom < 2 || nuevoZoom > m_fuente.zoomMax || nuevoZoom == m_zoom)
+    if (nuevoZoom < 2 || nuevoZoom > m_fuente.zoomMax + kNivelesExtra || nuevoZoom == m_zoom)
         return;   // fuera de límites o sin cambios: no hacer nada
     // Al subir un nivel de zoom el mundo mide el DOBLE: el centro también se duplica
     m_centro *= std::pow(2.0, nuevoZoom - m_zoom);
@@ -182,8 +185,8 @@ void MapWidget::setFuente(const FuenteMapa &fuente)
     m_fuente = fuente;                   // ② guardar la ficha nueva
     m_teselas.clear();                   // ③ las imágenes eran del servidor anterior: tirarlas
     m_fallidas.clear();                  //    y olvidar las que fallaron
-    if (m_zoom > m_fuente.zoomMax)
-        cambiarZoom(m_fuente.zoomMax);   // ④ si estamos más cerca de lo que ofrece, retroceder
+    if (m_zoom > m_fuente.zoomMax + kNivelesExtra)
+        cambiarZoom(m_fuente.zoomMax + kNivelesExtra);   // ④ si estamos más cerca de lo que ofrece, retroceder
     update();                            // ⑤ redibujar
 }
 
@@ -317,11 +320,21 @@ void MapWidget::paintEvent(QPaintEvent *)
             if (tx < 0 || ty < 0 || tx >= teselasPorLado || ty >= teselasPorLado)
                 continue;   // fuera del mundo
             const QPointF posicion = mundoAPantalla(QPointF(tx * kTesela, ty * kTesela));
-            const QString clave = QString("%1/%2/%3").arg(m_zoom).arg(tx).arg(ty);
+            // Sobre-zoom: usar la tesela "madre" del último nivel del servidor y ampliar su trozo
+            const int extra = (std::max)(0, m_zoom - m_fuente.zoomMax);
+            const int zs = m_zoom - extra, xs = tx >> extra, ys = ty >> extra;
+            const QString clave = QString("%1/%2/%3").arg(zs).arg(xs).arg(ys);
 
             if (const QPixmap *tesela = m_teselas.object(clave)) {
-                // Ya la tenemos: dibujar la imagen
-                p.drawPixmap(posicion, *tesela);
+                // Ya la tenemos: dibujar la imagen (o el trozo ampliado, en sobre-zoom)
+                if (extra == 0) {
+                    p.drawPixmap(posicion, *tesela);
+                } else {
+                    const double lado = double(tesela->width()) / (1 << extra);
+                    const QRectF trozo((tx & ((1 << extra) - 1)) * lado, (ty & ((1 << extra) - 1)) * lado, lado, lado);
+                    p.setRenderHint(QPainter::SmoothPixmapTransform);
+                    p.drawPixmap(QRectF(posicion, QSizeF(kTesela + 0.5, kTesela + 0.5)), *tesela, trozo);
+                }
             } else {
                 // Aún no: dibujar el cuadro gris y pedirla a internet
                 const QRectF r(posicion, QSizeF(kTesela, kTesela));
@@ -330,7 +343,7 @@ void MapWidget::paintEvent(QPaintEvent *)
                 p.setPen(QColor(120, 120, 115));
                 p.drawText(r, Qt::AlignCenter,
                            m_fallidas.contains(clave) ? clave + "\n(sin conexión)" : clave + "\ncargando…");
-                pedirTesela(m_zoom, tx, ty);
+                pedirTesela(zs, xs, ys);
             }
         }
     }
@@ -430,7 +443,7 @@ void MapWidget::paintEvent(QPaintEvent *)
     // 4) Coordenadas del centro
     const QPointF geo = pixelMundoALatLon(m_centro);   // x = lon, y = lat
     const QString info = QString("Zoom: %1   Centro: %2, %3")
-                             .arg(m_zoom)
+                             .arg(m_zoom > m_fuente.zoomMax ? QString("%1 (ampliado)").arg(m_zoom) : QString::number(m_zoom))
                              .arg(geo.y(), 0, 'f', 6)
                              .arg(geo.x(), 0, 'f', 6);
     p.fillRect(QRectF(5, 5, p.fontMetrics().horizontalAdvance(info) + 10, 22), QColor(255, 255, 255, 210));
