@@ -203,6 +203,32 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
                    Qt::AlignLeft | Qt::AlignBottom, m_lineaTexto);
     }
 
+    // Marcas de eventos: línea vertical punteada y su texto arriba (en dos alturas para que no se pisen)
+    if (!m_marcas.isEmpty()) {
+        const QColor cMarca = m_impresion ? QColor(150, 110, 20) : QColor(233, 180, 76);
+        QFont chica = font();
+        chica.setPointSizeF(std::max(6.0, chica.pointSizeF() * 0.8));
+        p.setFont(chica);
+        const QFontMetrics fmc(chica);
+        double ultimoX[2] = {-1e9, -1e9};
+        for (const auto &m : m_marcas) {
+            if (m.first < 0 || m.first > m_duracion)
+                continue;
+            const double x = aPantalla(m.first, yMin).x();
+            p.setPen(QPen(cMarca, 1, Qt::DotLine));
+            p.drawLine(QPointF(x, zona.top()), QPointF(x, zona.bottom()));
+            const QString texto = fmc.elidedText(m.second, Qt::ElideRight, 140);
+            const int w = fmc.horizontalAdvance(texto) + 6;
+            const int fila = x - ultimoX[0] > w ? 0 : (x - ultimoX[1] > w ? 1 : -1);
+            if (fila < 0)
+                continue;   // no cabe el texto: queda solo la línea
+            p.setPen(cMarca);
+            p.drawText(QPointF(x + 3, zona.top() + fmc.ascent() + 2 + fila * fmc.height()), texto);
+            ultimoX[fila] = x;
+        }
+        p.setFont(font());
+    }
+
     // Señales
     for (const Serie &s : m_series) {
         if (!s.visible || s.datos.isEmpty())

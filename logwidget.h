@@ -19,7 +19,8 @@ class QPushButton;
 class QTableWidget;
 
 // Pestaña «Log» (Análisis): abre el log de la micro SD del vehículo al terminar la misión
-// (CSV con encabezado, a 100 Hz) para la sintonización fina de los controladores.
+// (tramas $GU…*hh del ICD 4.12, tramas con etiqueta de otros proyectos o CSV con encabezado)
+// para la sintonización fina de los controladores, el reporte por sistemas y el KML.
 //  - Elige variables y un tramo (o una prueba por su test_id) y las dibuja.
 //  - Compara una referencia con su medida: sobreimpulso, tiempo de subida y de
 //    establecimiento, error en régimen permanente, IAE y error RMS.
@@ -48,7 +49,9 @@ private:
     void rangoFilas(int &desde, int &hasta) const;     // filas dentro del tramo elegido
 
     TablaLog m_tabla;
-    FormatoTramas m_formato;   // nombres de los campos de las tramas con etiqueta (JSON)
+    FormatoTramas m_formato;        // formato elegido por el usuario (JSON)
+    FormatoTramas m_formatoUsado;   // el que se usó con el log abierto (el elegido o el de GRIFO $GU)
+    void irAEvento(int fila);
     // Datos del log: una columna numérica por variable
     QStringList m_nombres;
     QVector<QVector<double>> m_cols;
@@ -73,6 +76,7 @@ private:
     QLabel *m_lblFormato = nullptr;
     QTabWidget *m_vistas = nullptr;
     VistaTrayectoria *m_tray = nullptr;
+    QTableWidget *m_tblEventos = nullptr;
     bool m_cambiandoLista = false;
 };
 

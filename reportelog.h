@@ -12,6 +12,7 @@ class VistaTrayectoria : public QWidget
 public:
     explicit VistaTrayectoria(QWidget *parent = nullptr);
     void setDatos(const QVector<double> &lat, const QVector<double> &lon, const QString &titulo = QString());
+    void setWaypoints(const QVector<WaypointLog> &wps) { m_wps = wps; update(); }
     void setImpresion(bool impresion) { m_impresion = impresion; update(); }
     QSize minimumSizeHint() const override { return QSize(240, 200); }
 
@@ -20,6 +21,7 @@ protected:
 
 private:
     QVector<double> m_lat, m_lon;
+    QVector<WaypointLog> m_wps;
     QString m_titulo;
     bool m_impresion = false;
 };
@@ -32,7 +34,10 @@ struct Trayectoria
 };
 // Busca las columnas de latitud, longitud y altitud (las del formato o por su nombre)
 Trayectoria trayectoria(const TablaLog &tabla, const FormatoTramas &formato, int desde, int hasta);
-bool exportarKml(const QString &ruta, const Trayectoria &tray, const QString &nombre, QString *error = nullptr);
+bool exportarKml(const QString &ruta, const Trayectoria &tray, const QString &nombre, QString *error = nullptr,
+                 const QVector<WaypointLog> &waypoints = {});
+// Eventos que se marcan en las gráficas (los parámetros solo si cambian después del arranque)
+QVector<QPair<double, QString>> marcas(const TablaLog &tabla, int desde, int hasta);
 
 // Figuras del reporte: las del formato, o automáticas (lazos del UGV si es el CSV del ICD 4.12;
 // si no, una figura por trama con sus campos que cambian)

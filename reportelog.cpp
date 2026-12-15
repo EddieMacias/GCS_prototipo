@@ -100,20 +100,30 @@ void VistaTrayectoria::paintEvent(QPaintEvent *)
     p.setFont(negrita);
     p.drawText(QPointF(10, fm.height() + 2), m_titulo.isEmpty() ? QString("Trayectoria (vista superior)") : m_titulo);
     p.setFont(font());
-    if (m_lat.size() < 2) {
+    // Recorrido y waypoints válidos
+    QVector<WaypointLog> wps;
+    for (const WaypointLog &w : m_wps)
+        if (valido(w.lat, w.lon))
+            wps << w;
+    if (m_lat.size() < 2 && wps.size() < 2) {
         p.drawText(rect(), Qt::AlignCenter, "El log no tiene posiciones válidas (latitud y longitud)");
         return;
     }
     // Proyección local en metros (equirectangular alrededor del centro): misma escala en x e y
-    const auto [latMin, latMax] = std::minmax_element(m_lat.begin(), m_lat.end());
-    const auto [lonMin, lonMax] = std::minmax_element(m_lon.begin(), m_lon.end());
+    QVector<double> todasLat = m_lat, todasLon = m_lon;
+    for (const WaypointLog &w : wps) {
+        todasLat << w.lat;
+        todasLon << w.lon;
+    }
+    const auto [latMin, latMax] = std::minmax_element(todasLat.begin(), todasLat.end());
+    const auto [lonMin, lonMax] = std::minmax_element(todasLon.begin(), todasLon.end());
     const double lat0 = (*latMin + *latMax) / 2, lon0 = (*lonMin + *lonMax) / 2;
     const double mLat = 111320.0, mLon = 111320.0 * std::cos(qDegreesToRadians(lat0));
     const double anchoM = std::max(1.0, (*lonMax - *lonMin) * mLon), altoM = std::max(1.0, (*latMax - *latMin) * mLat);
     const QRectF zona(60, fm.height() * 2 + 10, width() - 80, height() - fm.height() * 4 - 20);
     if (zona.width() < 20 || zona.height() < 20)
         return;
-    const double escala = std::min(zona.width() / anchoM, zona.height() / altoM) * 0.92;
+    const double escala = std::min(zona.width() / anchoM, zona.height() / altoM) * (wps.isEmpty() ? 0.92 : 0.82);
     auto aPantalla = [&](double la, double lo) {
         return QPointF(zona.center().x() + (lo - lon0) * mLon * escala, zona.center().y() - (la - lat0) * mLat * escala);
     };
@@ -137,6 +147,31 @@ void VistaTrayectoria::paintEvent(QPaintEvent *)
                QString("Cuadrícula: %1 m · centro %2, %3 · extensión %4 × %5 m")
                    .arg(paso, 0, 'g', 4).arg(lat0, 0, 'f', 6).arg(lon0, 0, 'f', 6)
                    .arg(anchoM, 0, 'f', 0).arg(altoM, 0, 'f', 0));
+    // Misión: línea discontinua entre waypoints, círculo de llegada y número (H = Home)
+    const QColor cWp = m_impresion ? QColor(200, 120, 0) : QColor(233, 180, 76);
+    if (!wps.isEmpty()) {
+        p.save();
+        p.setClipRect(zona);
+        p.setPen(QPen(cWp, 1.2, Qt::DashLine));
+        for (int i = 1; i < wps.size(); ++i)
+            p.drawLine(aPantalla(wps[i - 1].lat, wps[i - 1].lon), aPantalla(wps[i].lat, wps[i].lon));
+        for (const WaypointLog &w : wps) {
+            const QPointF c = aPantalla(w.lat, w.lon);
+            const double r = std::max(4.0, w.radio * escala);
+            p.setPen(QPen(cWp, 1));
+            p.setBrush(QColor(cWp.red(), cWp.green(), cWp.blue(), 40));
+            p.drawEllipse(c, r, r);
+        }
+        p.restore();
+        p.setPen(cWp);   // números fuera del recorte, para que no se corten en el borde
+        for (const WaypointLog &w : wps) {
+            const QPointF c = aPantalla(w.lat, w.lon);
+            const double r = std::max(4.0, w.radio * escala);
+            p.drawText(c + QPointF(r * 0.7 + 3, -r * 0.7 - 3), w.seq == 0 ? QString("H") : QString::number(w.seq));
+        }
+    }
+    if (m_lat.size() < 2)
+        return;
     // Recorrido
     QPainterPath camino;
     const int salto = std::max(1, int(m_lat.size() / 20000));
@@ -146,6 +181,7 @@ void VistaTrayectoria::paintEvent(QPaintEvent *)
     p.save();
     p.setClipRect(zona);
     p.setPen(QPen(linea, 1.6));
+    p.setBrush(Qt::NoBrush);
     p.drawPath(camino);
     p.restore();
     // Inicio (verde) y fin (rojo)
@@ -156,7 +192,8 @@ void VistaTrayectoria::paintEvent(QPaintEvent *)
     p.drawEllipse(aPantalla(m_lat.last(), m_lon.last()), 5, 5);
     p.setPen(texto);
     p.drawText(QRectF(zona.left(), zona.bottom() + 4 + fm.height(), zona.width(), fm.height()), Qt::AlignLeft,
-               "● inicio (verde) · ● fin (rojo) · N arriba");
+               wps.isEmpty() ? QString("● inicio (verde) · ● fin (rojo) · N arriba")
+                             : QString("● inicio (verde) · ● fin (rojo) · ○ waypoints de la misión (H = Home) · N arriba"));
 }
 
 // ---------- Trayectoria y KML ----------
@@ -205,7 +242,23 @@ ReporteLog::Trayectoria ReporteLog::trayectoria(const TablaLog &tabla, const For
     return tr;
 }
 
-bool ReporteLog::exportarKml(const QString &ruta, const Trayectoria &tray, const QString &nombre, QString *error)
+QVector<QPair<double, QString>> ReporteLog::marcas(const TablaLog &tabla, int desde, int hasta)
+{
+    QVector<QPair<double, QString>> r;
+    if (tabla.t.isEmpty() || hasta < desde)
+        return r;
+    const double a = tabla.t[desde], b = tabla.t[hasta], arranque = tabla.t.first() + 1.0;
+    for (const EventoLog &ev : tabla.eventos) {
+        const QString tipo = ev.etiqueta.right(3);
+        if (ev.t < a || ev.t > b || tipo == "HDR" || (tipo == "PAR" && ev.t < arranque))
+            continue;
+        r << qMakePair(ev.t - a, ev.texto);
+    }
+    return r;
+}
+
+bool ReporteLog::exportarKml(const QString &ruta, const Trayectoria &tray, const QString &nombre, QString *error,
+                             const QVector<WaypointLog> &waypoints)
 {
     if (tray.lat.size() < 2) {
         if (error)
@@ -240,6 +293,15 @@ bool ReporteLog::exportarKml(const QString &ruta, const Trayectoria &tray, const
             << (conAltura ? "absolute" : "clampToGround") << "</altitudeMode><coordinates>"
             << QString::number(tray.lon[i], 'f', 7) << ',' << QString::number(tray.lat[i], 'f', 7) << ','
             << QString::number(tray.alt[i], 'f', 2) << "</coordinates></Point></Placemark>\n";
+    // Waypoints de la misión (en el suelo)
+    if (!waypoints.isEmpty()) {
+        out << "    <Folder><name>Misión</name>\n";
+        for (const WaypointLog &w : waypoints)
+            out << "      <Placemark><name>" << (w.seq == 0 ? QString("Home") : QString("WP %1").arg(w.seq))
+                << "</name><Point><coordinates>" << QString::number(w.lon, 'f', 7) << ','
+                << QString::number(w.lat, 'f', 7) << ",0</coordinates></Point></Placemark>\n";
+        out << "    </Folder>\n";
+    }
     out << "  </Document>\n</kml>\n";
     if (!f.commit()) {
         if (error)
@@ -255,9 +317,10 @@ QVector<FiguraReporte> ReporteLog::figuras(const TablaLog &tabla, const FormatoT
 {
     QVector<FiguraReporte> figs;
     const bool hayTray = trayectoria(tabla, formato, desde, hasta).lat.size() >= 2;
+    const bool hayEventos = !tabla.eventos.isEmpty();
     if (!formato.reporte.isEmpty()) {
         for (const FiguraReporte &f : formato.reporte)
-            if (f.tipo != "trayectoria" || hayTray)
+            if ((f.tipo != "trayectoria" || hayTray || !tabla.waypoints.isEmpty()) && (f.tipo != "eventos" || hayEventos))
                 figs << f;
         return figs;
     }
@@ -290,8 +353,11 @@ QVector<FiguraReporte> ReporteLog::figuras(const TablaLog &tabla, const FormatoT
             esUgv = true;
         }
     }
-    if (esUgv)
+    if (esUgv) {
+        if (hayEventos)
+            figs << FiguraReporte{"Eventos", "eventos", {}};
         return figs;
+    }
 
     // Tramas sin reporte definido: por cada trama, sus campos que cambian, de 4 en 4
     QMap<QString, QStringList> porTrama;
@@ -318,6 +384,8 @@ QVector<FiguraReporte> ReporteLog::figuras(const TablaLog &tabla, const FormatoT
             figs << fig;
         }
     }
+    if (hayEventos)
+        figs << FiguraReporte{"Eventos", "eventos", {}};
     return figs;
 }
 
@@ -348,6 +416,7 @@ bool ReporteLog::generarPdf(const QString &ruta, const TablaLog &tabla, const Fo
     const QString nombreArchivo = QFileInfo(archivoLog).fileName();
     const double duracion = tabla.t[hasta] - tabla.t[desde];
     const Trayectoria tray = trayectoria(tabla, formato, desde, hasta);
+    const QVector<QPair<double, QString>> marcasTramo = marcas(tabla, desde, hasta);
 
     auto cabeceraYPie = [&](int numero) {
         p.setFont(fPeque);
@@ -415,9 +484,49 @@ bool ReporteLog::generarPdf(const QString &ruta, const TablaLog &tabla, const Fo
         p.setFont(fSub);
         p.drawText(QRect(margen, 90, ancho, 40), Qt::AlignLeft, QString("Figura %1. %2").arg(k + 1).arg(fig.titulo));
         const QRect zona(margen, 140, ancho, int(pagina.height() * 0.62));
+        if (fig.tipo == "eventos") {
+            // Tabla de eventos, comandos, parámetros y pruebas (sigue en más páginas si no cabe)
+            const double a = tabla.t[desde], b = tabla.t[hasta];
+            const int alto = 30;
+            int yy = zona.top();
+            p.setFont(fTexto);
+            auto cabeceraTabla = [&] {
+                p.setPen(QColor(90, 90, 90));
+                p.drawText(QRect(margen, yy, 160, alto), Qt::AlignLeft | Qt::AlignVCenter, "t (s)");
+                p.drawText(QRect(margen + 170, yy, 150, alto), Qt::AlignLeft | Qt::AlignVCenter, "Trama");
+                p.drawText(QRect(margen + 330, yy, ancho - 330, alto), Qt::AlignLeft | Qt::AlignVCenter, "Detalle");
+                p.drawLine(margen, yy + alto, margen + ancho, yy + alto);
+                p.setPen(Qt::black);
+                yy += alto + 4;
+            };
+            cabeceraTabla();
+            int pagExtra = 0;
+            for (const EventoLog &ev : tabla.eventos) {
+                if (ev.t < a || ev.t > b)
+                    continue;
+                if (yy > pagina.height() - 300) {
+                    pdf.newPage();
+                    cabeceraYPie(k + 2 + ++pagExtra);
+                    p.setFont(fSub);
+                    p.drawText(QRect(margen, 90, ancho, 40), Qt::AlignLeft,
+                               QString("Figura %1. %2 (continuación)").arg(k + 1).arg(fig.titulo));
+                    p.setFont(fTexto);
+                    yy = zona.top();
+                    cabeceraTabla();
+                }
+                p.drawText(QRect(margen, yy, 160, alto), Qt::AlignLeft | Qt::AlignVCenter, QString::number(ev.t, 'f', 2));
+                p.drawText(QRect(margen + 170, yy, 150, alto), Qt::AlignLeft | Qt::AlignVCenter, ev.etiqueta);
+                p.drawText(QRect(margen + 330, yy, ancho - 330, alto), Qt::AlignLeft | Qt::AlignVCenter,
+                           p.fontMetrics().elidedText(ev.texto, Qt::ElideRight, ancho - 330));
+                yy += alto;
+            }
+            renglones(std::max(zona.bottom() + 70, yy + 60), 5, "COMENTS:");
+            continue;
+        }
         if (fig.tipo == "trayectoria") {
             VistaTrayectoria v;
             v.setImpresion(true);
+            v.setWaypoints(tabla.waypoints);
             v.setDatos(tray.lat, tray.lon, QString("Trayectoria · %1 / %2").arg(tray.colLat, tray.colLon));
             v.resize(1100, int(1100.0 * zona.height() / zona.width()));
             QImage img(v.size() * 2, QImage::Format_RGB32);   // sin alfa: el PDF la puede comprimir mejor
@@ -445,6 +554,7 @@ bool ReporteLog::generarPdf(const QString &ruta, const TablaLog &tabla, const Fo
                 }
                 gr.setTitulo(titulos.join(" · "), QString());
                 gr.setDuracion(std::max(0.1, duracion));
+                gr.setMarcas(marcasTramo);
                 gr.resize(tamGrafica.width(), int(double(tamGrafica.width()) * alto / zona.width()));
                 QImage img(gr.size() * 2, QImage::Format_RGB32);   // sin alfa: el PDF la puede comprimir mejor
                 img.setDevicePixelRatio(2);

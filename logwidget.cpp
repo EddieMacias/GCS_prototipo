@@ -35,7 +35,8 @@ namespace {
 const QColor kColores[] = {QColor("#36B8C4"), QColor("#E9B44C"), QColor("#48B881"), QColor("#E56B6F"),
                            QColor("#6FA8DC"), QColor("#C792EA"), QColor("#F78C6C"), QColor("#B0BEC5")};
 
-// Accesos rápidos: referencia y medida de cada lazo (nombres del formato del ICD 4.12)
+// Accesos rápidos: referencia y medida de cada lazo. Cada nombre vale tal cual o como final de
+// «TRAMA.campo» (p. ej. "v_ref" encuentra GUCTL.v_ref); "a|b" son alternativas.
 struct Preset { const char *nombre; QStringList columnas; };
 const QVector<Preset> &presets()
 {
@@ -48,7 +49,9 @@ const QVector<Preset> &presets()
         {"Salidas de los PID · u_l, u_r", {"u_l", "u_r"}},
         {"Dirección · delta_ref y PWM del servo", {"delta_ref", "pwm_servo"}},
         {"Guiado · error transversal", {"xte"}},
-        {"Batería · voltaje y corriente", {"bat_mv", "bat_ma"}},
+        {"Batería · voltaje y corriente", {"bat_mv|mv", "bat_ma|ma"}},
+        {"IMU · actitud (yaw, pitch, roll)", {"yaw", "pitch", "roll"}},
+        {"Fusión del rumbo · psi_fus, yaw y cog", {"psi_fus", "yaw", "cog"}},
     };
     return p;
 }
@@ -79,7 +82,8 @@ LogWidget::LogWidget(QWidget *parent)
     // 1) Barra: abrir, archivo e información
     auto *barra = new QHBoxLayout;
     auto *btnAbrir = new QPushButton("Abrir log de la SD…", this);
-    btnAbrir->setToolTip("Archivo CSV con encabezado copiado de la micro SD del vehículo al terminar la misión");
+    btnAbrir->setToolTip("Log copiado de la micro SD del vehículo al terminar la misión: tramas $GU…*hh "
+                         "(ICD 4.12), tramas con etiqueta de otros proyectos o CSV con encabezado");
     Tema::marcarPrimario(btnAbrir);
     m_lblArchivo = new QLabel("Ningún log abierto", this);
     m_lblArchivo->setStyleSheet(QString("color:%1").arg(Tema::hex(Tema::TextoSec)));
@@ -88,8 +92,8 @@ LogWidget::LogWidget(QWidget *parent)
     m_btnExportar->setToolTip("Guarda solo el tramo y las variables elegidas, para MATLAB o Excel");
     m_btnExportar->setEnabled(false);
     auto *btnFormato = new QPushButton("Formato de tramas…", this);
-    btnFormato->setToolTip("Archivo JSON con el nombre y la unidad de cada campo de las tramas con etiqueta "
-                           "(SSTM:…, CGM1:…). Sin él, los campos se llaman c2, c3…");
+    btnFormato->setToolTip("Archivo JSON con el nombre y la unidad de cada campo de las tramas de otro proyecto "
+                           "(SSTM:…, CGM1:…). Las tramas $GU de GRIFO no lo necesitan: su formato va incluido.");
     m_btnReporte = new QPushButton("Reporte por sistemas (PDF)…", this);
     m_btnReporte->setToolTip("Una figura por sistema con renglones para comentarios, del tramo elegido");
     m_btnKml = new QPushButton("Exportar KML…", this);
@@ -159,8 +163,20 @@ LogWidget::LogWidget(QWidget *parent)
     m_grafica->setTitulo("Abre un log para ver sus variables", QString());
     m_tray = new VistaTrayectoria(der);
     m_vistas = new QTabWidget(der);
+    m_vistas->setObjectName("vistasLog");
     m_vistas->addTab(m_grafica, "Gráfica");
     m_vistas->addTab(m_tray, "Trayectoria");
+    m_tblEventos = new QTableWidget(0, 3, der);
+    m_tblEventos->setHorizontalHeaderLabels({"t (s)", "Trama", "Detalle"});
+    m_tblEventos->verticalHeader()->hide();
+    m_tblEventos->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_tblEventos->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    m_tblEventos->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+    m_tblEventos->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_tblEventos->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_tblEventos->setToolTip("Doble clic: ver ese momento en la gráfica");
+    m_vistas->addTab(m_tblEventos, "Eventos");
+    connect(m_tblEventos, &QTableWidget::cellDoubleClicked, this, [this](int fila, int) { irAEvento(fila); });
     colDer->addWidget(m_vistas, 3);
 
     auto *abajo = new QHBoxLayout;
@@ -215,14 +231,38 @@ LogWidget::LogWidget(QWidget *parent)
 
 int LogWidget::columna(const QString &nombre) const
 {
-    return m_nombres.indexOf(nombre);
+    // Nombre exacto; si no, «TRAMA.nombre» (la primera trama que lo tenga); "a|b" prueba cada alternativa
+    for (const QString &alt : nombre.split('|')) {
+        const int k = m_nombres.indexOf(alt);
+        if (k >= 0)
+            return k;
+    }
+    for (const QString &alt : nombre.split('|'))
+        for (int k = 0; k < m_nombres.size(); ++k)
+            if (m_nombres[k].endsWith('.' + alt))
+                return k;
+    return -1;
+}
+
+void LogWidget::irAEvento(int fila)
+{
+    bool ok = false;
+    const double t = m_tblEventos->item(fila, 0) ? m_tblEventos->item(fila, 0)->text().toDouble(&ok) : 0;
+    if (!ok || m_t.isEmpty())
+        return;
+    m_spnDesde->blockSignals(true);
+    m_spnDesde->setValue(std::max(0.0, t - 2.0));
+    m_spnDesde->blockSignals(false);
+    m_spnHasta->setValue(std::min(m_t.last(), t + 8.0));
+    redibujar();
+    m_vistas->setCurrentWidget(m_grafica);
 }
 
 void LogWidget::abrir()
 {
     QSettings s;
     const QString ruta = QFileDialog::getOpenFileName(this, "Abrir log de la SD", s.value("log/carpeta").toString(),
-                                                      "Log CSV (*.csv *.txt);;Todos los archivos (*)");
+                                                      "Log de la SD (*.txt *.log *.csv);;Todos los archivos (*)");
     if (ruta.isEmpty())
         return;
     s.setValue("log/carpeta", QFileInfo(ruta).absolutePath());
@@ -236,8 +276,10 @@ bool LogWidget::cargar(const QString &ruta, QString *error)
     // CSV con encabezado (ICD 4.12) o tramas con etiqueta (ETIQUETA:t,valor,…) según su contenido
     TablaLog tabla;
     const bool tramas = LogTramas::esDeTramas(ruta);
-    if (!(tramas ? LogTramas::cargar(ruta, m_formato, tabla, error) : LogTramas::cargarCsv(ruta, tabla, error)))
+    const FormatoTramas formato = tramas ? LogTramas::formatoPara(ruta, m_formato) : FormatoTramas();
+    if (!(tramas ? LogTramas::cargar(ruta, formato, tabla, error) : LogTramas::cargarCsv(ruta, tabla, error)))
         return false;
+    m_formatoUsado = formato;
     m_tabla = tabla;
     m_nombres = m_tabla.nombres;
     m_cols = m_tabla.cols;
@@ -261,7 +303,12 @@ bool LogWidget::cargar(const QString &ruta, QString *error)
     m_lblArchivo->setToolTip(ruta);
     m_lblInfo->setText(QString("%1 muestras · %2 · %3 Hz").arg(n).arg(duracionTexto(m_t.last())).arg(hz, 0, 'f', 0));
     m_lblInfo->setToolTip(m_tabla.descripcion + "\nTiempo: " + m_origenTiempo);
-    m_lblFormato->setText(m_tabla.descripcion);
+    m_lblFormato->setText(QString("%1 · %2 tramas descartadas%3")
+                              .arg(m_formatoUsado.nombre.isEmpty() ? QString(tramas ? "sin formato (campos c2, c3…)" : "CSV")
+                                                                   : m_formatoUsado.nombre)
+                              .arg(m_tabla.descartadas)
+                              .arg(m_tabla.eventos.isEmpty() ? QString() : QString(" · %1 eventos").arg(m_tabla.eventos.size())));
+    m_lblFormato->setToolTip(m_tabla.descripcion);
 
     // Lista de variables (todas menos las de tiempo)
     m_cambiandoLista = true;
@@ -280,6 +327,17 @@ bool LogWidget::cargar(const QString &ruta, QString *error)
         m_cmbMedida->addItem(m_nombres[i]);
     }
     m_cambiandoLista = false;
+
+    // Eventos, comandos, parámetros y pruebas recibidas
+    m_tblEventos->setRowCount(0);
+    for (const EventoLog &ev : m_tabla.eventos) {
+        const int f = m_tblEventos->rowCount();
+        m_tblEventos->insertRow(f);
+        m_tblEventos->setItem(f, 0, new QTableWidgetItem(QString::number(ev.t, 'f', 2)));
+        m_tblEventos->setItem(f, 1, new QTableWidgetItem(ev.etiqueta));
+        m_tblEventos->setItem(f, 2, new QTableWidgetItem(ev.texto));
+    }
+    m_vistas->setTabText(2, m_tabla.eventos.isEmpty() ? QString("Eventos") : QString("Eventos (%1)").arg(m_tabla.eventos.size()));
 
     // Pruebas de Sintonización (test_id distinto de 0)
     m_cmbPrueba->clear();
@@ -339,15 +397,20 @@ void LogWidget::aplicarPreset(int indice)
     const QStringList &cols = presets()[indice - 1].columnas;
     QStringList faltan;
     m_cambiandoLista = true;
+    QStringList reales;   // nombres tal como están en el log (p. ej. GUCTL.v_ref)
+    for (const QString &c : cols) {
+        const int k = columna(c);
+        if (k < 0)
+            faltan << c.section('|', 0, 0);
+        else
+            reales << m_nombres[k];
+    }
     for (int i = 0; i < m_lista->count(); ++i)
-        m_lista->item(i)->setCheckState(cols.contains(m_lista->item(i)->text()) ? Qt::Checked : Qt::Unchecked);
+        m_lista->item(i)->setCheckState(reales.contains(m_lista->item(i)->text()) ? Qt::Checked : Qt::Unchecked);
     m_cambiandoLista = false;
-    for (const QString &c : cols)
-        if (columna(c) < 0)
-            faltan << c;
     if (cols.size() == 2 && faltan.isEmpty()) {
-        m_cmbRef->setCurrentText(cols[0]);
-        m_cmbMedida->setCurrentText(cols[1]);
+        m_cmbRef->setCurrentText(reales[0]);
+        m_cmbMedida->setCurrentText(reales[1]);
     }
     m_cmbPreset->setCurrentIndex(0);
     redibujar();
@@ -456,7 +519,9 @@ void LogWidget::redibujar()
         if (m_lista->item(k)->checkState() != Qt::Checked)
             m_lista->item(k)->setData(Qt::ForegroundRole, QVariant());
     // Trayectoria del tramo (vista superior)
-    const ReporteLog::Trayectoria tr = ReporteLog::trayectoria(m_tabla, m_formato, i0, i1);
+    const ReporteLog::Trayectoria tr = ReporteLog::trayectoria(m_tabla, m_formatoUsado, i0, i1);
+    m_tray->setWaypoints(m_tabla.waypoints);
+    m_grafica->setMarcas(ReporteLog::marcas(m_tabla, i0, i1));
     m_tray->setDatos(tr.lat, tr.lon, tr.colLat.isEmpty() ? QString()
                                                          : QString("Trayectoria del tramo · %1 / %2").arg(tr.colLat, tr.colLon));
     m_grafica->setTitulo(elegidas.isEmpty() ? QString("Marca variables a la izquierda") : elegidas.join(" · "),
@@ -660,8 +725,9 @@ void LogWidget::cargarFormatoGuardado()
     const QString ruta = QSettings().value("log/formatoTramas").toString();
     if (!ruta.isEmpty() && QFileInfo::exists(ruta))
         m_formato.cargar(ruta);
-    m_lblFormato->setText(m_formato.nombre.isEmpty() ? QString("Formato de tramas: ninguno (campos c2, c3…)")
-                                                     : "Formato de tramas: " + m_formato.nombre);
+    m_lblFormato->setText(m_formato.nombre.isEmpty()
+                              ? QString("Tramas $GU de GRIFO: formato incluido. Otras tramas: elige su formato (si no, campos c2, c3…)")
+                              : "Formato de tramas elegido: " + m_formato.nombre);
 }
 
 void LogWidget::elegirFormato()
@@ -694,7 +760,7 @@ void LogWidget::generarReporte()
         return;
     QString error;
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const bool ok = ReporteLog::generarPdf(ruta, m_tabla, m_formato, i0, i1, m_ruta, &error);
+    const bool ok = ReporteLog::generarPdf(ruta, m_tabla, m_formatoUsado, i0, i1, m_ruta, &error);
     QApplication::restoreOverrideCursor();
     if (!ok)
         QMessageBox::warning(this, "Reporte por sistemas", error);
@@ -706,7 +772,7 @@ void LogWidget::exportarKml()
 {
     int i0, i1;
     rangoFilas(i0, i1);
-    const ReporteLog::Trayectoria tr = ReporteLog::trayectoria(m_tabla, m_formato, i0, i1);
+    const ReporteLog::Trayectoria tr = ReporteLog::trayectoria(m_tabla, m_formatoUsado, i0, i1);
     if (tr.lat.size() < 2) {
         QMessageBox::information(this, "Exportar KML", "El tramo no tiene posiciones válidas (latitud y longitud).");
         return;
@@ -716,6 +782,6 @@ void LogWidget::exportarKml()
     if (ruta.isEmpty())
         return;
     QString error;
-    if (!ReporteLog::exportarKml(ruta, tr, QFileInfo(m_ruta).completeBaseName(), &error))
+    if (!ReporteLog::exportarKml(ruta, tr, QFileInfo(m_ruta).completeBaseName(), &error, m_tabla.waypoints))
         QMessageBox::warning(this, "Exportar KML", error);
 }

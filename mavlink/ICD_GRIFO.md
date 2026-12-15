@@ -305,37 +305,67 @@ GRIFO                                          Vehículo (HOLD y desarmado)
 - Las **ganancias** de los PID **no** van aquí: siguen con `PARAM_SET` y el bloqueo con CRC (4.3).
 - Ocupan 41 + 42 + 45 + 42 = 170 B (UGV) y 66 B (Quadcopter) en el enlace: una configuración completa del UGV con sus ecos son ~340 B (≈ 0,07 s), frente a ~1.5 kB con parámetros sueltos.
 
-### 4.12 Log de la SD: formato del archivo de control (pestaña Análisis → Log)
+### 4.12 Log de la SD: tramas `$GU` (pestaña Análisis → Log)
 
-Lo escribe la **CPU1** en la micro SD a **100 Hz** (una línea por tick) con las fotos del estado que le pasa la CPU0. Al terminar la misión se copia la tarjeta al PC y se abre en **Análisis → Log** para el ajuste fino (también se lee directamente en MATLAB o Excel).
+Lo escribe la **CPU1** en la micro SD con FatFs (xilffs), a partir de las fotos del estado que le pasa la CPU0 cada tick. Al terminar la misión se copia la tarjeta al PC y se abre en **Análisis → Log**: gráficas, análisis de cada prueba de sintonización, **reporte por sistemas en PDF**, trayectoria con los waypoints y **exportación a KML**.
 
-- **Archivo:** `CTRL_nnnn.CSV` (un archivo por arranque; `nnnn` sube en cada arranque). Las tramas crudas (NMEA del GPS, tramas de la IMU) van en archivos aparte (`GPS_nnnn.TXT`, `IMU_nnnn.BIN`) para no engordar este.
-- **Texto CSV**, separador coma, punto decimal, fin de línea `\n`. Las líneas que empiezan por `#` son comentarios (versión del firmware, ganancias en uso, fecha): GRIFO las ignora.
-- **Primera línea sin `#`: el encabezado** con los nombres de las columnas. GRIFO acepta cualquier columna extra y cualquier orden: las reconoce por el nombre.
-- Si se corta la alimentación, la última línea puede quedar a medias: GRIFO la descarta.
+**Archivo:** `LOG_nnnn.TXT`, uno por arranque (`nnnn` sube en cada arranque). Se escribe en bloques de **512 B** (un sector): la CPU1 llena un búfer y llama a `f_write` solo cuando está lleno, y hace `f_sync` cada segundo y al desarmar, para no perder más de 1 s si se corta la alimentación.
 
-| Columna | Unidad | Qué es |
+**Formato de cada línea (estilo NMEA):**
+
+```
+$GUCTL,12345,2,1,0,1.200,1.183,45.0,44.2,8.5,8.1,6.0,1596*67
+```
+
+- `$`, la **etiqueta** (`GU` = GRIFO UGV, más 3 letras del sistema; el cuadricóptero usará `GQ`), los campos separados por coma, `*hh` y CRLF.
+- **`*hh` es el checksum NMEA:** XOR de todos los caracteres entre `$` y `*`, en hexadecimal de 2 cifras. Si no cuadra, GRIFO descarta **solo esa trama** y la cuenta.
+- **El primer campo es siempre `tick`** (10 ms, `MAINLOOP_COUNTER`, 4.6). Es común a la CPU0 y la CPU1.
+- Punto decimal, sin espacios. **Ningún campo lleva comas ni `*`**, y los textos (`GUEVT`, nombres de `GUPAR`) son **ASCII sin tildes**: el checksum se calcula byte a byte.
+- **Ninguna trama pasa de ~100 caracteres**, así el mismo formato sirve para un enlace serie.
+
+**Ritmos de grabación.** El control corre a 100 Hz, pero el log graba:
+
+| Modo | `GUCTL`, `GURUE`, `GUIMU` | `GUNAV`, `GURCI` | `GUGPS` | `GUBAT`, `GUSYS` |
+|---|---|---|---|---|
+| Normal | **20 Hz** (1 de cada 5 ticks) | 10 Hz | 5 Hz | 1 Hz |
+| **TUNING** (prueba de sintonización) | **100 Hz** (todos los ticks) | 10 Hz | 5 Hz | 1 Hz |
+
+El ritmo normal es el parámetro **`LOG_HZ`** (20 por defecto; admite 10, 20, 50 o 100). Al entrar en TUNING sube solo a 100 Hz y al salir vuelve a `LOG_HZ`; cada cambio queda como evento (`GUEVT` 13 y 14). `GUCTL` y `GURUE` se graban **tal cual** en el tick que toca (valores exactos del lazo); `GUIMU` es la **media de los ticks** desde la grabación anterior, para que la vibración de los motores no aparezca como falsos picos. Unos **5 kB/s** en modo normal (~17 MB/h) y unos 22 kB/s durante una prueba.
+
+**Tramas periódicas (numéricas):**
+
+| Trama | Campos después de `tick` (unidad, decimales) |
+|---|---|
+| `$GUCTL` Control | `modo` (`GRIFO_MODE`), `fuente_ref` (`GRIFO_REF_SOURCE`), `test_id` (0 = sin prueba), `v_ref`, `v` (m/s, 3), `psi_ref`, `psi` (°, 1; `psi` es el rumbo fusionado que usa el control), `r_ref`, `r` (°/s, 1), `delta_ref` (°, 1), `pwm_servo` (µs) |
+| `$GURUE` Ruedas | `wr_ref`, `wr`, `wl_ref`, `wl` (rad/s, 2), `u_r`, `u_l` (% con signo, 1), `cnt_r`, `cnt_l` (cuentas ×4 del encoder) |
+| `$GUIMU` IMU | `yaw`, `pitch`, `roll` (°, 2), `p`, `q`, `r` (°/s, 2), `ax`, `ay`, `az` (mg) · ejes NED tras la prueba de signos (10.2) |
+| `$GUNAV` Guiado | `wp`, `dist_wp` (m, 2), `rumbo_wp` (°, 1), `xte` (m, 2), `psi_fus` (°, 1), `sesgo_gyro` (°/s, 3), `psi_valido` (0/1) |
+| `$GURCI` Radio | `ch1`, `ch3`, `ch5`, `ch6` (µs), `modo_pedido`, `sentido` (+1/0/−1), `rc_perdida` (0/1) |
+| `$GUGPS` GNSS | `utc` (`hhmmss.ss`), `lat`, `lon` (°, 7), `alt` (m, 2), `vel` (m/s, 2), `cog` (°, 1), `sats`, `fix`, `hacc` (m, 2) |
+| `$GUBAT` Batería | `mv`, `ma`, `mah`, `pct`, `celdas`, `estado` (0 OK, 1 aviso, 2 crítica, 3 protección) |
+| `$GUSYS` Salud | `sensores` (SENSOR STATUS en hex, `0x01CF`), `armado`, `bloqueo`, `rx_ok`, `rx_perd`, `err_crc`, `desbordes` |
+
+**Tramas asíncronas (cuando ocurren).** Lo que llega de GRIFO se graba **en el tick en que el vehículo lo acepta o lo rechaza**:
+
+| Trama | Cuándo | Campos después de `tick` |
 |---|---|---|
-| `tick` | 10 ms | Tick del `MAINLOOP_COUNTER` (4.6). GRIFO también acepta `t_s` (s) o `time_boot_ms` |
-| `test_id` | — | Prueba de Sintonización en curso (4.10); 0 = misión normal. GRIFO lista cada prueba para verla sola |
-| `modo` | — | `GRIFO_MODE` (0 MANUAL, 1 HOLD, 2 AUTO, 3 RTL, 4 TUNING) |
-| `ref_src` | — | `GRIFO_REF_SOURCE` (de dónde salen las referencias) |
-| `v_ref`, `v` | m/s | Velocidad: referencia y medida |
-| `psi_ref`, `psi` | ° | Rumbo: referencia y fusionado (GRIFO calcula el error envuelto a ±180°) |
-| `r_ref`, `r` | °/s | Guiñada: referencia (lazo interno) y giróscopo |
-| `delta_ref` | ° | Ángulo de dirección comandado |
-| `wl_ref`, `wl`, `wr_ref`, `wr` | rad/s | Cada rueda: referencia (tras el diferencial) y medida |
-| `u_l`, `u_r` | % | Salidas de los PID de las ruedas |
-| `pwm_servo` | µs | Pulso del servo S3102 |
-| `xte` | m | Error transversal del guiado |
-| `wp` | — | Waypoint activo |
-| `bat_mv`, `bat_ma` | mV · mA | Batería (Pico + INA226, se repite el último valor entre tramas) |
+| `$GUHDR` Cabecera | Primera línea del archivo | `fw` (versión), `log_hz`, `vehiculo` (nombre) |
+| `$GUPAR` Parámetro | Al arrancar (todos) y en cada `PARAM_SET` | `nombre`, `valor`, `resultado` |
+| `$GUMIS` Misión | Al terminar de recibir una misión | `n_wp`, `crc` (hex), `resultado` |
+| `$GUWPT` Waypoint | Uno por waypoint, justo después de `$GUMIS` | `seq` (0 = Home), `lat`, `lon` (°, 7), `radio` (m, 1) |
+| `$GUCMD` Comando | En cada `COMMAND_LONG` | `comando` (`MAV_CMD`), `p1`, `p2`, `resultado` |
+| `$GUREF` Consigna | Cuando un `GRIFO_TUNING_SETPOINT` cambia de lazo o de consigna (no en cada repetición a 5 Hz) | `test_id`, `seq`, `lazo` (`GRIFO_TUNING_LOOP`; 255 = fin), `referencia` (unidades del lazo), `aux` (m/s) |
+| `$GUEVT` Evento | Cuando ocurre | `codigo`, `texto` (corto, sin comas) |
 
-**Qué hace GRIFO con él (pestaña Log):** dibuja las variables elegidas en un tramo o en una prueba; compara una referencia con su medida (tiempo de subida 10–90 %, sobreimpulso, establecimiento al 2 %, error permanente, IAE, RMS); muestra mínimo, máximo y media; y exporta el tramo a CSV. Hay un archivo de ejemplo en `ejemplos/log_sd_ejemplo.csv`.
+`resultado`: 0 = aceptado; otro valor = rechazado (código `MAV_RESULT` o `MAV_PARAM_ERROR`).
 
-**Reporte y trayectoria (v0.19.0):** la pestaña Log genera un **reporte por sistemas en PDF** (portada con notas del vuelo, índice y una figura por sistema con renglones de comentarios), muestra la **trayectoria** en vista superior y la **exporta a KML** (Google Earth) si el log trae `lat` y `lon`.
+**Quién escribe cada una:** la CPU1 graba las asíncronas al ver el **eco** de la CPU0 (`PARAM_VALUE` → `$GUPAR`, `COMMAND_ACK` → `$GUCMD`, `MISSION_ACK` → `$GUMIS` + `$GUWPT`), y `$GUREF` al recibir la consigna. Los cambios de modo, armado, waypoint y prueba los detecta en las fotos del estado. Los eventos que solo conoce la CPU0 (failsafes) los manda como `STATUSTEXT` con el texto `E<código> <texto>` (p. ej. `E5 Failsafe de enlace`): llega a GRIFO como mensaje y la CPU1 lo graba como `$GUEVT`. Código en GRIFO_Zynq `sdk/src/cpu1/log_sd.c`.
 
-**Logs por tramas con etiqueta:** GRIFO también abre logs de líneas `ETIQ:t,v1,v2,…*hh`, como los de proyectos anteriores. Si un enlace serie transporta el log (por ejemplo, una Pico), se recomienda este formato: tramas **cortas** (menos de ~120 caracteres), una etiqueta por ritmo y **checksum `*hh`**. Una trama dañada se descarta sola y se cuenta; el resto del log se conserva. Los nombres de los campos se dan con un archivo de formato JSON (`formatos/LEEME.md`). El log que escribe la CPU1 directamente en la SD con FatFs no tiene ese límite de longitud, pero conviene escribirlo en bloques de 512 B.
+Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD.
+
+**Qué hace GRIFO con él:** junta las tramas en una tabla (la trama más frecuente marca las filas; las más lentas repiten su último valor); lista cada prueba por su `test_id`; marca los eventos, comandos y consignas como líneas verticales en las gráficas y en una pestaña «Eventos»; dibuja la misión de `$GUWPT` sobre la trayectoria; y genera el reporte en PDF y el KML. El formato de los campos va incluido en GRIFO (`formatos/grifo_ugv.json`). Hay un log de ejemplo en `ejemplos/log_ugv_ejemplo.txt`.
+
+**Otros logs.** GRIFO también abre logs de otros proyectos con tramas `ETIQ:t,v1,…` (con un archivo de formato JSON, ver `formatos/LEEME.md`) y el CSV con encabezado de la v0.18 (`ejemplos/log_sd_ejemplo.csv`).
 
 ## 5. Reglas que debe cumplir el vehículo (seguridad)
 
@@ -466,6 +496,7 @@ Además, en los dos vehículos: `TELEMPROFILE` (Comunicaciones), entero 0..2, de
 | `FSDATALINK` | Límites y failsafe | Sin datalink → detener tras | s | 0.5..30 | 2 |
 | `FSRC` | Límites y failsafe | Sin radio Futaba → detener tras | s | 0.2..30 | 1 |
 | `VOLTMIN` | Límites y failsafe | Voltaje mínimo de batería | V | 3..60 | 10.5 |
+| `LOG_HZ` | Límites y failsafe | Ritmo de grabación del log de la SD (control, ruedas e IMU; en TUNING siempre 100 Hz, ICD 4.12) | Hz | 10, 20, 50, 100 | 20 |
 
 ### Quadcopter
 
@@ -1247,6 +1278,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 ## 12. Historial de cambios
 
 | Fecha | Cambio |
+| Dic. 2026 | **Log de la SD en tramas `$GU` (4.12):** sustituye al CSV. 8 tramas periódicas (control, ruedas e IMU a 20 Hz y a 100 Hz en TUNING; guiado y radio a 10 Hz; GNSS a 5 Hz; batería y salud a 1 Hz) y 7 asíncronas (cabecera, parámetros, misión, waypoints, comandos, consignas y eventos), con checksum NMEA. Nuevo parámetro `LOG_HZ` |
 | Dic. 2026 | **Reporte, trayectoria y KML (4.12):** la pestaña Log genera el reporte por sistemas en PDF, dibuja la trayectoria y la exporta a KML; abre también logs por tramas con etiqueta (`ETIQ:t,…*hh`), descartando solo las tramas dañadas. Formato de los nombres de campos en `formatos/LEEME.md` |
 |---|---|
 | Dic. 2026 | **Log de la SD (4.12):** formato CSV del archivo de control a 100 Hz (columnas con nombre, `tick`, `test_id`, referencias y medidas). GRIFO lo abre en **Análisis → Log** para la sintonización fina |

@@ -1,0 +1,538 @@
+{
+ "nombre": "GRIFO UGV (tramas $GU, ICD 4.12)",
+ "prefijo": "GU",
+ "escala_tiempo": 0.01,
+ "tramas": [
+  {
+   "etiqueta": "GUCTL",
+   "descripcion": "Control (20 Hz; 100 Hz en TUNING)",
+   "campos": [
+    "tick",
+    "modo",
+    "fuente_ref",
+    "test_id",
+    "v_ref",
+    "v",
+    "psi_ref",
+    "psi",
+    "r_ref",
+    "r",
+    "delta_ref",
+    "pwm_servo"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "",
+    "",
+    "m/s",
+    "m/s",
+    "°",
+    "°",
+    "°/s",
+    "°/s",
+    "°",
+    "µs"
+   ]
+  },
+  {
+   "etiqueta": "GURUE",
+   "descripcion": "Ruedas (20 Hz; 100 Hz en TUNING)",
+   "campos": [
+    "tick",
+    "wr_ref",
+    "wr",
+    "wl_ref",
+    "wl",
+    "u_r",
+    "u_l",
+    "cnt_r",
+    "cnt_l"
+   ],
+   "unidades": [
+    "10 ms",
+    "rad/s",
+    "rad/s",
+    "rad/s",
+    "rad/s",
+    "%",
+    "%",
+    "cuentas",
+    "cuentas"
+   ]
+  },
+  {
+   "etiqueta": "GUIMU",
+   "descripcion": "IMU CMP10A, media de 5 ticks (20 Hz; 100 Hz en TUNING)",
+   "campos": [
+    "tick",
+    "yaw",
+    "pitch",
+    "roll",
+    "p",
+    "q",
+    "r",
+    "ax",
+    "ay",
+    "az"
+   ],
+   "unidades": [
+    "10 ms",
+    "°",
+    "°",
+    "°",
+    "°/s",
+    "°/s",
+    "°/s",
+    "mg",
+    "mg",
+    "mg"
+   ]
+  },
+  {
+   "etiqueta": "GUNAV",
+   "descripcion": "Guiado y fusión del rumbo (10 Hz)",
+   "campos": [
+    "tick",
+    "wp",
+    "dist_wp",
+    "rumbo_wp",
+    "xte",
+    "psi_fus",
+    "sesgo_gyro",
+    "psi_valido"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "m",
+    "°",
+    "m",
+    "°",
+    "°/s",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GURCI",
+   "descripcion": "Radio Futaba (10 Hz)",
+   "campos": [
+    "tick",
+    "ch1",
+    "ch3",
+    "ch5",
+    "ch6",
+    "modo_pedido",
+    "sentido",
+    "rc_perdida"
+   ],
+   "unidades": [
+    "10 ms",
+    "µs",
+    "µs",
+    "µs",
+    "µs",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GUGPS",
+   "descripcion": "GNSS (5 Hz)",
+   "campos": [
+    "tick",
+    "utc",
+    "lat",
+    "lon",
+    "alt",
+    "vel",
+    "cog",
+    "sats",
+    "fix",
+    "hacc"
+   ],
+   "unidades": [
+    "10 ms",
+    "hhmmss.ss",
+    "°",
+    "°",
+    "m",
+    "m/s",
+    "°",
+    "",
+    "",
+    "m"
+   ]
+  },
+  {
+   "etiqueta": "GUBAT",
+   "descripcion": "Batería, Pico + INA226 (1 Hz)",
+   "campos": [
+    "tick",
+    "mv",
+    "ma",
+    "mah",
+    "pct",
+    "celdas",
+    "estado"
+   ],
+   "unidades": [
+    "10 ms",
+    "mV",
+    "mA",
+    "mAh",
+    "%",
+    "",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GUSYS",
+   "descripcion": "Salud y enlace (1 Hz)",
+   "campos": [
+    "tick",
+    "sensores",
+    "armado",
+    "bloqueo",
+    "rx_ok",
+    "rx_perd",
+    "err_crc",
+    "desbordes"
+   ],
+   "unidades": [
+    "10 ms",
+    "hex",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GUHDR",
+   "descripcion": "Cabecera del log (al abrir el archivo)",
+   "tipo": "evento",
+   "campos": [
+    "tick",
+    "fw",
+    "log_hz",
+    "vehiculo"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "Hz",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GUMIS",
+   "descripcion": "Misión recibida de GRIFO",
+   "tipo": "evento",
+   "campos": [
+    "tick",
+    "n_wp",
+    "crc",
+    "resultado"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "hex",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GUWPT",
+   "descripcion": "Waypoint de la misión (seq 0 = Home)",
+   "tipo": "waypoint",
+   "campos": [
+    "tick",
+    "seq",
+    "lat",
+    "lon",
+    "radio"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "°",
+    "°",
+    "m"
+   ]
+  },
+  {
+   "etiqueta": "GUCMD",
+   "descripcion": "Comando recibido de GRIFO",
+   "tipo": "evento",
+   "campos": [
+    "tick",
+    "comando",
+    "p1",
+    "p2",
+    "resultado"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GUREF",
+   "descripcion": "Consigna de sintonización recibida (al cambiar)",
+   "tipo": "evento",
+   "campos": [
+    "tick",
+    "test_id",
+    "seq",
+    "lazo",
+    "referencia",
+    "aux"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "",
+    "",
+    "",
+    "m/s"
+   ]
+  },
+  {
+   "etiqueta": "GUPAR",
+   "descripcion": "Parámetro (al arrancar y al cambiar)",
+   "tipo": "evento",
+   "campos": [
+    "tick",
+    "nombre",
+    "valor",
+    "resultado"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "etiqueta": "GUEVT",
+   "descripcion": "Evento del vehículo",
+   "tipo": "evento",
+   "campos": [
+    "tick",
+    "codigo",
+    "texto"
+   ],
+   "unidades": [
+    "10 ms",
+    "",
+    ""
+   ]
+  }
+ ],
+ "trayectoria": {
+  "lat": "GUGPS.lat",
+  "lon": "GUGPS.lon",
+  "alt": "GUGPS.alt"
+ },
+ "reporte": [
+  {
+   "titulo": "Trayectoria y waypoints",
+   "tipo": "trayectoria"
+  },
+  {
+   "titulo": "Modos y origen de las referencias",
+   "graficas": [
+    [
+     "GUCTL.modo"
+    ],
+    [
+     "GUCTL.fuente_ref"
+    ],
+    [
+     "GUCTL.test_id"
+    ]
+   ]
+  },
+  {
+   "titulo": "Velocidad: referencia y medida",
+   "graficas": [
+    [
+     "GUCTL.v_ref",
+     "GUCTL.v"
+    ]
+   ]
+  },
+  {
+   "titulo": "Rumbo y guiñada",
+   "graficas": [
+    [
+     "GUCTL.psi_ref",
+     "GUCTL.psi"
+    ],
+    [
+     "GUCTL.r_ref",
+     "GUCTL.r"
+    ]
+   ]
+  },
+  {
+   "titulo": "Ruedas: referencia, medida y salida del PID",
+   "graficas": [
+    [
+     "GURUE.wr_ref",
+     "GURUE.wr"
+    ],
+    [
+     "GURUE.wl_ref",
+     "GURUE.wl"
+    ],
+    [
+     "GURUE.u_r",
+     "GURUE.u_l"
+    ]
+   ]
+  },
+  {
+   "titulo": "Dirección y servo",
+   "graficas": [
+    [
+     "GUCTL.delta_ref"
+    ],
+    [
+     "GUCTL.pwm_servo"
+    ]
+   ]
+  },
+  {
+   "titulo": "IMU: actitud, giro y aceleración",
+   "graficas": [
+    [
+     "GUIMU.yaw"
+    ],
+    [
+     "GUIMU.pitch",
+     "GUIMU.roll"
+    ],
+    [
+     "GUIMU.p",
+     "GUIMU.q",
+     "GUIMU.r"
+    ],
+    [
+     "GUIMU.ax",
+     "GUIMU.ay",
+     "GUIMU.az"
+    ]
+   ]
+  },
+  {
+   "titulo": "Guiado",
+   "graficas": [
+    [
+     "GUNAV.xte"
+    ],
+    [
+     "GUNAV.dist_wp"
+    ],
+    [
+     "GUNAV.wp"
+    ]
+   ]
+  },
+  {
+   "titulo": "Fusión del rumbo (IMU + GPS)",
+   "graficas": [
+    [
+     "GUNAV.psi_fus",
+     "GUIMU.yaw",
+     "GUGPS.cog"
+    ],
+    [
+     "GUNAV.sesgo_gyro"
+    ],
+    [
+     "GUNAV.psi_valido"
+    ]
+   ]
+  },
+  {
+   "titulo": "Radio Futaba",
+   "graficas": [
+    [
+     "GURCI.ch1",
+     "GURCI.ch3"
+    ],
+    [
+     "GURCI.ch5",
+     "GURCI.ch6"
+    ],
+    [
+     "GURCI.modo_pedido",
+     "GURCI.rc_perdida"
+    ]
+   ]
+  },
+  {
+   "titulo": "GNSS",
+   "graficas": [
+    [
+     "GUGPS.sats"
+    ],
+    [
+     "GUGPS.fix"
+    ],
+    [
+     "GUGPS.hacc"
+    ],
+    [
+     "GUGPS.vel"
+    ]
+   ]
+  },
+  {
+   "titulo": "Batería",
+   "graficas": [
+    [
+     "GUBAT.mv"
+    ],
+    [
+     "GUBAT.ma"
+    ],
+    [
+     "GUBAT.mah"
+    ],
+    [
+     "GUBAT.pct"
+    ]
+   ]
+  },
+  {
+   "titulo": "Salud y enlace",
+   "graficas": [
+    [
+     "GUSYS.rx_perd",
+     "GUSYS.err_crc"
+    ],
+    [
+     "GUSYS.desbordes"
+    ],
+    [
+     "GUSYS.armado",
+     "GUSYS.bloqueo"
+    ]
+   ]
+  },
+  {
+   "titulo": "Eventos",
+   "tipo": "eventos"
+  }
+ ]
+}

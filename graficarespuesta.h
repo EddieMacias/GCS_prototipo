@@ -26,9 +26,11 @@ public:
     void setDuracion(double segundos);
     void setLineaHorizontal(double y, const QString &texto);   // p. ej. banda o valor final
     void quitarLineaHorizontal();
+    // Marcas verticales (eventos del log): t en el eje de la gráfica y un texto corto
+    void setMarcas(const QVector<QPair<double, QString>> &marcas) { m_marcas = marcas; update(); }
     void limpiar();
     void quitarSeries();
-    void setImpresion(bool impresion) { m_impresion = impresion; update(); }   // fondo blanco (PDF)   // borra también las series (para volver a definirlas)
+    void setImpresion(bool impresion) { m_impresion = impresion; update(); }   // fondo blanco (PDF)
 
     QSize minimumSizeHint() const override { return QSize(320, 150); }
 
@@ -50,6 +52,7 @@ private:
     bool m_hayLinea = false;
     double m_lineaY = 0;
     QString m_lineaTexto;
+    QVector<QPair<double, QString>> m_marcas;
 };
 
 #endif // GRAFICARESPUESTA_H
