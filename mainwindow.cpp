@@ -97,7 +97,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     // Punto inicial de los dos mapas (Misión y Operación)
     ui->mapa->centrarEn(kLatInicio, kLonInicio);
-    m_operacion->mapa()->centrarEn(kLatInicio, kLonInicio);
+    for (OperacionWidget *o : vistasOperacion())
+        o->mapa()->centrarEn(kLatInicio, kLonInicio);
     prepararUbicacionPc();   // la 1.ª vez localiza el PC por su IP; después usa la última ubicación
 
     connect(ui->btnArriba,    &QPushButton::clicked, this, &MainWindow::moverArriba);
@@ -417,8 +418,8 @@ void MainWindow::crearPestanas()
                        [this] { return !m_sintUgv->bloqueadas(); });
     m_sintonia->setUav(pidUav, m_sintUav->panel(), [this] { return !m_sintUav->bloqueadas(); });
     m_sintonia->setVehiculoAereo(m_modoAereo);
-    if (m_operacion)
-        m_operacion->setVehiculoAereo(m_modoAereo);
+    for (OperacionWidget *o : vistasOperacion())
+        o->setVehiculoAereo(m_modoAereo);
 
     ChecklistMision::Proveedores prov;
     prov.elementosMision = [this] { return elementosMision(); };
@@ -510,37 +511,40 @@ void MainWindow::crearPestanas()
     agregar(pestanaChecklist, "Lista de comprobación");
     seccion = Navegacion::Vuelo;
     agregar(m_operacion, "Operación");
+    // Cámara: la misma distribución que Operación, pero el video en el centro y el mapa pequeño a la derecha
     m_camara = new CamaraWidget(pestanas);
-    agregar(m_camara, "Cámara");
+    m_vistaCamara = new OperacionWidget(pestanas);
+    m_vistaCamara->ponerVideoEnCentro(m_camara);
+    QWidget *paginaCamara = agregar(m_vistaCamara, "Cámara");
+    connect(m_operacion, &OperacionWidget::miniaturaPulsada, this, [this, paginaCamara] { m_nav->irA(paginaCamara); });
     seccion = Navegacion::Analisis;
     agregar(new GraficasWidget(pestanas), "Gráficas");
     agregar(new SlamWidget(pestanas), "SLAM");
 
-    // Operación: mini System Health (solo lectura) y franja de alarma si algo cae en rojo
-    auto *miniSalud = new MiniSaludWidget(m_salud, m_checklist, m_operacion);
-    m_operacion->ponerSalud(miniSalud, new AlarmaSaludWidget(m_salud, m_operacion));
-    connect(miniSalud, &MiniSaludWidget::pulsada, this, [this, paginaSalud] {
-        m_nav->irA(paginaSalud);
-    });
     // Barra superior: qué vehículo se está operando (clic = cambiar su nombre)
     m_nav->chipVehiculo()->setClicable(true);
     connect(m_nav->chipVehiculo(), &ChipEstado::clicado, this, &MainWindow::renombrarVehiculo);
     actualizarChipVehiculo();
-    // Instrumentos de Operación: modo GNSS (GPS / DGPS / RTK float / RTK fixed) y satélites
-    if (auto *lblGps = m_operacion->findChild<QLabel *>("lblGps"))
-    {
-        lblGps->setWordWrap(true);
-        connect(m_salud, &SaludSistema::actualizado, lblGps, [this, lblGps] {
-            lblGps->setText(m_checklist->resumenGnssCompletoHtml());
+    // Operación y Cámara: mini Estado del sistema (solo lectura), franja de alarma, modo GNSS y enlace
+    for (OperacionWidget *vista : vistasOperacion()) {
+        auto *miniSalud = new MiniSaludWidget(m_salud, m_checklist, vista);
+        vista->ponerSalud(miniSalud, new AlarmaSaludWidget(m_salud, vista));
+        connect(miniSalud, &MiniSaludWidget::pulsada, this, [this, paginaSalud] {
+            m_nav->irA(paginaSalud);
         });
+        if (auto *lblGps = vista->findChild<QLabel *>("lblGps")) {
+            lblGps->setWordWrap(true);
+            connect(m_salud, &SaludSistema::actualizado, lblGps, [this, lblGps] {
+                lblGps->setText(m_checklist->resumenGnssCompletoHtml());
+            });
+        }
+        if (auto *lblEnlace = vista->findChild<QLabel *>("lblEnlace"))
+            connect(m_salud, &SaludSistema::actualizado, lblEnlace, [this, lblEnlace] {
+                const bool ok = m_salud->sano(SaludSistema::Enlace);
+                lblEnlace->setText(QString("<span style='color:%1'>● %2</span>")
+                                       .arg(ok ? Tema::hex(Tema::Ok) : Tema::hex(Tema::Error), ok ? "Enlace OK" : "Sin enlace"));
+            });
     }
-    // La etiqueta "Enlace" de la barra superior de Operación ahora refleja el enlace real
-    if (auto *lblEnlace = m_operacion->findChild<QLabel *>("lblEnlace"))
-        connect(m_salud, &SaludSistema::actualizado, lblEnlace, [this, lblEnlace] {
-            const bool ok = m_salud->sano(SaludSistema::Enlace);
-            lblEnlace->setText(QString("<span style='color:%1'>● %2</span>")
-                                   .arg(ok ? Tema::hex(Tema::Ok) : Tema::hex(Tema::Error), ok ? "Enlace OK" : "Sin enlace"));
-        });
     // Acciones principales de cada página: botón cian (regla: el cian es para acciones y navegación)
     for (QPushButton *b : m_nav->findChildren<QPushButton *>()) {
         const QString t = b->text();
@@ -603,7 +607,8 @@ void MainWindow::crearPestanas()
     m_simUgv = new SimuladorUgv(m_telemetria, this);
     pestanaSalud->setTelemetria(m_telemetria);
     auto mostrarVehiculo = [this, plataformaUgv] {
-        m_operacion->mostrarVehiculo(*m_telemetria, plataformaUgv->parametrosUgv());
+        for (OperacionWidget *o : vistasOperacion())
+            o->mostrarVehiculo(*m_telemetria, plataformaUgv->parametrosUgv());
     };
     connect(m_telemetria, &TelemetriaVehiculo::actualizada, this, mostrarVehiculo);
     // HUD de la cámara y miniatura del video en Operación
@@ -740,7 +745,8 @@ void MainWindow::fijarHome(double lat, double lon)
     m_home.agl = 0.0;          // Home está en el suelo
     m_hayHome = true;
     ui->mapa->setHome(true, lat, lon);
-    m_operacion->mapa()->setHome(true, lat, lon);
+    for (OperacionWidget *o : vistasOperacion())
+        o->mapa()->setHome(true, lat, lon);
     actualizarTabla();
     marcarModificada();
 }
@@ -753,7 +759,8 @@ void MainWindow::borrarPunto()
     if (fila == filaHome()) {   // borrar Home
         m_hayHome = false;
         ui->mapa->setHome(false);
-        m_operacion->mapa()->setHome(false);
+        for (OperacionWidget *o : vistasOperacion())
+            o->mapa()->setHome(false);
     } else {
         m_puntos.removeAt(indiceDeFila(fila));
     }
@@ -850,7 +857,8 @@ void MainWindow::actualizarAlturas()
 
     // Y que los DOS mapas dibujen los mismos puntos (una sola "verdad", varias vistas)
     ui->mapa->setPuntos(m_puntos);
-    m_operacion->mapa()->setPuntos(m_puntos);
+    for (OperacionWidget *o : vistasOperacion())
+        o->mapa()->setPuntos(m_puntos);
     if (m_checklist)
         m_checklist->marcarDatosCambiados();   // la huella de la misión debe recalcularse
     if (m_simUgv)
@@ -933,8 +941,8 @@ void MainWindow::aplicarModoVehiculo(int indice)
         m_simUgv->setActivo(m_simulacionActiva && !m_modoAereo);   // el simulador de movimiento es del UGV
     if (m_sintonia)
         m_sintonia->setVehiculoAereo(m_modoAereo);
-    if (m_operacion)
-        m_operacion->setVehiculoAereo(m_modoAereo);   // tarjetas del UGV o del dron
+    for (OperacionWidget *o : vistasOperacion())
+        o->setVehiculoAereo(m_modoAereo);   // tarjetas del UGV o del dron
     actualizarChipVehiculo();
 
     // UGV: ocultar todo lo de alturas. Quadcopter: mostrarlo
@@ -953,6 +961,23 @@ void MainWindow::aplicarModoVehiculo(int indice)
           "Tramo = distancia desde el punto anterior (para el 1, desde Home).");
 
     cargarDem(m_dem.carpeta());   // en modo aéreo, obtiene el terreno de los puntos que ya hay
+}
+
+QList<OperacionWidget *> MainWindow::vistasOperacion() const
+{
+    QList<OperacionWidget *> v;
+    for (OperacionWidget *o : {m_operacion, m_vistaCamara})
+        if (o)
+            v << o;
+    return v;
+}
+
+QList<MapWidget *> MainWindow::mapasTodos() const
+{
+    QList<MapWidget *> m{ui->mapa};
+    for (OperacionWidget *o : vistasOperacion())
+        m << o->mapa();
+    return m;
 }
 
 QString MainWindow::nombreVehiculoActivo() const
@@ -1170,7 +1195,8 @@ bool MainWindow::abrirMisionDe(const QString &ruta, QString *error)
     m_hayHome = hayHome;
     m_home = home;
     ui->mapa->setHome(hayHome, home.lat, home.lon);
-    m_operacion->mapa()->setHome(hayHome, home.lat, home.lon);
+    for (OperacionWidget *o : vistasOperacion())
+        o->mapa()->setHome(hayHome, home.lat, home.lon);
     actualizarTabla();
     const int indiceVehiculo = vehiculo == "Quadcopter" ? 1 : 0;
     {
@@ -1187,7 +1213,8 @@ bool MainWindow::abrirMisionDe(const QString &ruta, QString *error)
         double lat = 0, lon = 0;
         for (const PuntoMision &p : todos) { lat += p.lat; lon += p.lon; }
         ui->mapa->centrarEn(lat / todos.size(), lon / todos.size());
-        m_operacion->mapa()->centrarEn(lat / todos.size(), lon / todos.size());
+        for (OperacionWidget *o : vistasOperacion())
+            o->mapa()->centrarEn(lat / todos.size(), lon / todos.size());
     }
     m_archivoMision = ruta;
     marcarModificada(false);
@@ -1308,7 +1335,7 @@ void MainWindow::prepararUbicacionPc()
     auto aplicarPartes = [this, verCruz, verCirculo] {
         QSettings().setValue("ubicacionPc/verCruz", verCruz->isChecked());
         QSettings().setValue("ubicacionPc/verCirculo", verCirculo->isChecked());
-        for (MapWidget *m : {ui->mapa, m_operacion->mapa()})
+        for (MapWidget *m : mapasTodos())
             m->setPartesUbicacionPc(verCruz->isChecked(), verCirculo->isChecked());
     };
     connect(verCruz, &QAction::toggled, this, aplicarPartes);
@@ -1329,7 +1356,7 @@ void MainWindow::prepararUbicacionPc()
 
 void MainWindow::mostrarUbicacionPc(double lat, double lon, const QString &lugar, double precisionKm, bool centrar)
 {
-    for (MapWidget *m : {ui->mapa, m_operacion->mapa()}) {
+    for (MapWidget *m : mapasTodos()) {
         m->setUbicacionPc(true, lat, lon, lugar, precisionKm);
         if (centrar)
             m->irA(lat, lon, 13);   // zoom de ciudad: la ubicación por IP no da la calle

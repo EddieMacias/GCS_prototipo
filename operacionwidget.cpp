@@ -12,8 +12,6 @@
 #include <QPixmap>
 #include <QEvent>
 #include <QProgressBar>
-#include <QPushButton>
-#include <QSettings>
 
 namespace {
 // Tarjeta de telemetría: título pequeño en gris y valor grande (como un instrumento)
@@ -86,11 +84,12 @@ void OperacionWidget::organizar()
     // Miniatura 16:9: su tamaño no depende de la imagen (si no, cada cuadro la agrandaría)
     for (QWidget *w : {static_cast<QWidget *>(grpTelemetria), static_cast<QWidget *>(ui->grpCamaraOp)})
         w->setFixedWidth(340);
-    // Botón para intercambiar mapa y video (también con doble clic en la miniatura)
-    m_btnIntercambiar = new QPushButton(ui->grpCamaraOp);
-    m_btnIntercambiar->setCursor(Qt::PointingHandCursor);
-    ui->colVideoOp->addWidget(m_btnIntercambiar);
-    connect(m_btnIntercambiar, &QPushButton::clicked, this, [this] { setVideoGrande(!m_videoGrande); });
+    // Miniatura 16:9: su tamaño no depende de la imagen (si no, cada cuadro la agrandaría).
+    // Doble clic = ir a la pestaña Cámara (video grande)
+    ui->lblVideoOp->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    ui->lblVideoOp->setMinimumSize(213, 120);
+    ui->lblVideoOp->setMaximumHeight(185);
+    ui->lblVideoOp->setToolTip("Doble clic: ver el video en grande (pestaña Cámara)");
     ui->lblVideoOp->installEventFilter(this);
     ui->cuerpoOperacion->setStretch(0, 1);   // mapa
     ui->cuerpoOperacion->setStretch(1, 0);   // columna derecha
@@ -109,39 +108,25 @@ void OperacionWidget::organizar()
         b->setMinimumHeight(30);
 
     setVehiculoAereo(false);
-    m_videoGrande = true;   // fuerza a aplicar la distribución guardada
-    setVideoGrande(QSettings().value("operacion/videoGrande", false).toBool());
 }
 
-void OperacionWidget::setVideoGrande(bool grande)
+void OperacionWidget::ponerVideoEnCentro(QWidget *video)
 {
-    if (grande == m_videoGrande)
-        return;
-    m_videoGrande = grande;
-    QSettings().setValue("operacion/videoGrande", grande);
-    QWidget *mapa = ui->mapaOperacion, *video = ui->lblVideoOp;
-    ui->cuerpoOperacion->removeWidget(grande ? mapa : video);
-    ui->colVideoOp->removeWidget(grande ? video : mapa);
-    QWidget *centro = grande ? video : mapa, *mini = grande ? mapa : video;
-    // Centro: ocupa todo el espacio libre. Miniatura: 16:9 en la columna derecha (340 px)
-    centro->setMinimumSize(400, 300);
-    centro->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
-    centro->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    mini->setMinimumSize(213, 120);
-    mini->setMaximumSize(QWIDGETSIZE_MAX, 185);
-    mini->setSizePolicy(QSizePolicy::Ignored, grande ? QSizePolicy::Fixed : QSizePolicy::Ignored);
-    if (grande)
-        mini->setFixedHeight(185);   // el mapa necesita altura fija para no aplastarse
-    video->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);   // su tamaño no depende de la imagen
-    ui->cuerpoOperacion->insertWidget(0, centro, 1);
-    ui->colVideoOp->insertWidget(0, mini);
-    ui->grpCamaraOp->setTitle(grande ? "Mapa" : "Cámara");
-    m_btnIntercambiar->setText(grande ? "⇄  Mapa grande" : "⇄  Video grande");
-    m_btnIntercambiar->setToolTip(grande ? "Volver a poner el mapa en el centro y el video a la derecha"
-                                         : "Ver el video en el centro y el mapa pequeño a la derecha "
-                                           "(también con doble clic en la miniatura)");
-    video->setToolTip(grande ? QString() : "Doble clic: ver el video en grande");
-    pintarCuadro();
+    // Vista «Cámara»: el video ocupa el sitio del mapa y el mapa pasa a la miniatura de la derecha
+    m_vistaCamara = true;
+    QWidget *mapa = ui->mapaOperacion;
+    ui->cuerpoOperacion->removeWidget(mapa);
+    ui->colVideoOp->removeWidget(ui->lblVideoOp);
+    ui->lblVideoOp->hide();
+    video->setParent(this);
+    video->setMinimumSize(400, 300);
+    video->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    ui->cuerpoOperacion->insertWidget(0, video, 1);
+    mapa->setMinimumSize(213, 120);
+    mapa->setFixedHeight(220);
+    ui->colVideoOp->insertWidget(0, mapa);
+    ui->grpCamaraOp->setTitle("Mapa");
+    video->show();
 }
 
 bool OperacionWidget::eventFilter(QObject *objeto, QEvent *evento)
@@ -150,7 +135,7 @@ bool OperacionWidget::eventFilter(QObject *objeto, QEvent *evento)
         if (evento->type() == QEvent::Resize)
             pintarCuadro();   // reescalar el último cuadro al nuevo tamaño
         else if (evento->type() == QEvent::MouseButtonDblClick)
-            setVideoGrande(!m_videoGrande);
+            emit miniaturaPulsada();
     }
     return QWidget::eventFilter(objeto, evento);
 }

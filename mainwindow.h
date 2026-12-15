@@ -8,6 +8,7 @@
 #include "checklistmision.h"
 
 class OperacionWidget;
+class MapWidget;
 class SaludSistema;
 class SemaforoWidget;
 class SintonizacionGanancias;
@@ -68,6 +69,8 @@ private:
     void aplicarModoVehiculo(int indice);   // 0 = UGV (terrestre), 1 = Quadcopter (aéreo)
     // Indicador «Vehículo» de la barra superior: nombre (editable con un clic) y tipo
     QString nombreVehiculoActivo() const;
+    QList<OperacionWidget *> vistasOperacion() const;   // Operación y Cámara (las que existan)
+    QList<MapWidget *> mapasTodos() const;              // Planificación + los de Operación y Cámara
     void actualizarChipVehiculo();
     void renombrarVehiculo();
     void marcarModificada(bool modificada = true);
@@ -90,6 +93,7 @@ private:
     class CamaraWidget *m_camara = nullptr;
     class Navegacion *m_nav = nullptr;
     OperacionWidget *m_operacion = nullptr;
+    OperacionWidget *m_vistaCamara = nullptr;   // pestaña Cámara: video grande + mapa pequeño
     UbicacionPc *m_ubicacionPc = nullptr;   // ubicación aproximada del PC (por IP)
     QPushButton *m_btnUbicacion = nullptr;        // botón "◎" sobre el mapa de Misión
     void prepararUbicacionPc();
