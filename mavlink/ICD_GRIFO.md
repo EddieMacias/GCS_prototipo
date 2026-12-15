@@ -9,7 +9,7 @@ Si algo de aquí cambia, se cambia **primero aquí y en `grifo.xml`**, y despué
 | Dialecto | `grifo.xml` (incluye `common.xml`) · versión 1 |
 | Enlace | XBee-PRO 900HP en modo transparente · UART 115200 8N1 |
 | Orden de bytes | little-endian (igual que el ARM de la Zynq: no hay que convertir nada) |
-| Base de tiempo | **Ticks de 100 Hz** (10 ms) leídos del **Global Timer del PS**, común a las dos CPU. Se captura al armar cada mensaje (ver 4.6) |
+| Base de tiempo | **Ticks de 100 Hz** (10 ms) del IP **`MAINLOOP_COUNTER`** de la PL, que leen las dos CPU. Se captura al armar cada mensaje (ver 4.6) |
 | Frecuencias hacia GRIFO | Cada mensaje periódico sale a **5 Hz o 1 Hz**, según el perfil que elija el operador (ver 4.9) |
 | Librerías | `c/` (Zynq y GRIFO) y `python/` (emulador y pruebas), generadas con `./generar_mavlink.sh` |
 
@@ -190,7 +190,7 @@ La Zynq suma 1 en `frames_ok[i]` por cada trama válida del sensor i, y en `fram
 
 ### 4.6 Tiempo
 
-- **Ticks de 100 Hz** (suman 1 cada 10 ms desde el arranque; en uint32 tardan 497 días en dar la vuelta). Salen del **Global Timer del PS** (64 bits, 325 MHz en la Zybo): `ticks` = cuenta / 3 250 000 y `subticks` = el resto, así que `clk_hz` nominal = 325 000 000. Es **uno solo para las dos CPU**, que leen la misma hora sin pasar por la memoria compartida (`reloj_ticks()` en GRIFO_Zynq `sdk/src/comun/reloj.h`).
+- **Ticks de 100 Hz** (suman 1 cada 10 ms desde el arranque; en uint32 tardan 497 días en dar la vuelta). Salen del IP **`MAINLOOP_COUNTER`** de la PL (contador de 32 bits con divisor de 100 MHz a 100 Hz). Es **uno solo para las dos CPU**, que lo leen por AXI sin pasar por la memoria compartida (`reloj_ticks()` en GRIFO_Zynq `sdk/src/comun/reloj.h`). Mientras el IP no saque su divisor, `subticks` = 0. Si el IP no está en el diseño, `reloj.h` puede usar el Global Timer del PS.
 - Las **interrupciones periódicas** de cada CPU no salen de este reloj: son IP `fit_timer` en la PL (CPU0: 100/50/10 Hz al GIC; CPU1: 100/5/1 Hz al AXI INTC), con FCLK_CLK1 = 1 MHz. Detalle en GRIFO_Zynq `hdl/LEEME.md`.
 - **Se captura al armar cada mensaje**: cada contador de envío (el de cada mensaje periódico, a 5 Hz o 1 Hz) toma el valor del tick en el instante en que arma el mensaje y lo pone en `ticks`/`subticks` (mensajes propios). `subticks` es el valor del divisor de reloj dentro del tick, para separar eventos dentro de los 10 ms.
 - **`time_boot_ms = ticks × 10`** en **todos** los mensajes, también en los estándar (`ATTITUDE`, `GLOBAL_POSITION_INT`…). Así todo lo que llega a GRIFO y al datalogger comparte la misma base de tiempo.
@@ -395,7 +395,7 @@ Además, en los dos vehículos: `TELEMPROFILE` (Comunicaciones), entero 0..2, de
 | `ANCHO` | Plataforma | Ancho total | mm | 50..2000 | 285 |
 | `LARGO` | Plataforma | Largo total | mm | 50..2000 | 450 |
 | `BATALLA` | Plataforma | Batalla (entre ejes) | m | 0.05..3 | 0.34 |
-| `ENCODERCPR` | Plataforma | Encoder (CPR) | pulsos/vuelta | 1..100000 | 2048 |
+| `ENCODERCPR` | Plataforma | Encoder (CPR) | pulsos/vuelta | 1..100000 | 2048 (medido: 4 × CPR × reducción = 679,2) |
 | `RADIORUEDA` | Plataforma | Radio de rueda | m | 0.01..1 | 0.055 |
 | `REDUCCION` | Plataforma | Reducción del motor | : 1 | 1..1000 | 30 |
 | `VIA` | Plataforma | Ancho de vía trasero | m | 0.05..3 | 0.233 |
@@ -520,7 +520,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
 - Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el rumbo de 9 ejes (magnetómetro) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
 - IMU (10.2): configurarla a 115200 y 100 Hz desde el programa de Yahboom, calibrar el acelerómetro montada en el UGV y hacer la prueba de signos.
-- Encoders (10.3): medir las cuentas por vuelta de rueda (¿2048 u 11–16 pulsos por vuelta del motor?) y la reducción real.
+- Encoders (10.3): ✅ 679,2 cuentas ×4 por vuelta de rueda (de tus pruebas). Falta: sacar el signo del IP.
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
 - Radio (10.6): CH1 = dirección, CH2 = no usado y CH3 = acelerador confirmados; CH5 = modo (SA) y CH6 = sentido (SC) confirmados; falta programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
@@ -619,7 +619,7 @@ Error esperado: el M9N saca el NMEA unos decenas de ms después de la época, y 
 
 En resumen: menos piezas (sin fase 2, sin Clocking Wizard, sin librería SH-2), el giróscopo desde el primer día y el mismo tipo de UART que el resto.
 
-#### Configuración (una vez, desde el programa de Yahboom para PC por USB)
+#### Configuración (una vez, desde el programa de Yahboom en un PC con Windows, por USB, antes de instalarla en el UGV)
 
 La configuración se guarda en el módulo. Los valores de fábrica son **9600 baudios y 10 Hz**, que no sirven para el control.
 
@@ -720,11 +720,12 @@ Parámetros propuestos (se añadirán a la pestaña Plataforma UGV cuando se pro
 | | |
 |---|---|
 | Tipo | **Efecto Hall**, de cuadratura (A y B), integrado en cada motor |
-| Resolución declarada | **2048 pulsos por vuelta del eje del motor**, por canal (parámetro `ENCODERCPR`) |
+| Resolución | **679,2 cuentas ×4 por vuelta de la rueda** (la que usa la fórmula de RPM de tus pruebas). Equivale a ~170 pulsos por canal por vuelta de rueda. `ENCODERCPR` × `REDUCCION` × 4 debe dar 679,2 |
 | Salida | Colector abierto con pull-up a **3.3 V**, directo a pines de la PL |
-| Decodificación | **En la PL** (FSM ya diseñada) |
+| Decodificación | **En la PL**: tu IP `GEARMOTOR_DECODER` (`FSM_ENCODER` + `CLK_DIV_100ms`). Da las cuentas ×4 de una ventana de 100 ms, cada 110 ms, **sin signo**. Driver: GRIFO_Zynq `sdk/src/cpu0/perifericos_pl.h` |
+| Mejoras previstas | Sacar el sentido (`ts_reg`) en el bit 16; sincronizar A y B con 2 flip-flops; pasar a contador libre de 32 bits con copia a 100 Hz (lo que describe esta ficha). Hasta entonces, la CPU0 pone el signo del último PWM pedido y la velocidad se actualiza a ~9 Hz |
 
-**⚠️ Comprobar la resolución en la primera prueba.** Los encoders Hall que vienen montados en motores de este tipo suelen dar **11–16 pulsos por vuelta del motor**; 2048 es más típico de un encoder óptico. Prueba: con el contador de la PL en ×4, girar la rueda **una vuelta exacta** a mano. El contador debe sumar `4 × ENCODERCPR × REDUCCION`:
+**Resuelto con tus pruebas (679,2 cuentas por vuelta).** Texto original de la comprobación: Los encoders Hall que vienen montados en motores de este tipo suelen dar **11–16 pulsos por vuelta del motor**; 2048 es más típico de un encoder óptico. Prueba: con el contador de la PL en ×4, girar la rueda **una vuelta exacta** a mano. El contador debe sumar `4 × ENCODERCPR × REDUCCION`:
 
 | Si es… | Cuentas por vuelta de rueda (×4) | Frecuencia por canal a 2 m/s | Resolución de velocidad a 100 Hz |
 |---|---:|---:|---:|
@@ -758,8 +759,8 @@ v_rueda = ω_rueda · RADIORUEDA                                [m/s]
 |---|---|
 | Motores | 2 × motorreductor de 12 V, **500 rpm** en la salida (sin carga), rueda de 11 cm |
 | Driver | **Cytron MDD10A** (2 canales, hasta 10 A), sin medida de corriente ni salida de fallo |
-| Mando | PWM a **20 kHz** desde la PL. ⚠️ El MDD10A tiene por canal un pin **PWM** y un pin **DIR** (modo signo-magnitud: PWM = cuánto, DIR = sentido). Confirmar con la PCB que se usa así |
-| Servo de dirección | Futaba S3102 (micro), **50 Hz, 1000–2000 µs** |
+| Mando | Tu IP `PWM_2KHZ_PULSE` (hoy **2 kHz**, periodo 50 000 a 100 MHz) + 2 pines de sentido por motor (`MOTOR_xF`, `MOTOR_xR`, como un L298N). Con el MDD10A: `PWM_OUT_x` → PWM y `MOTOR_xF` → DIR (`MOTOR_xR` sin conectar). Recomendado: subir a **20 kHz** (periodo 5000) para que no pite |
+| Servo de dirección | Futaba S3102 (micro), **50 Hz, 1000–2000 µs**, con tu IP `STD_SERVO` (1 µs = 100 ciclos de 100 MHz) |
 | PID de velocidad | En el **PS**, función generada desde MATLAB/Simulink (`VELOCITY_CONTROLLER_STEP()` o similar), llamada a **100 Hz** |
 
 **Velocidad máxima real.** 500 rpm × π × 0.11 m = **2.88 m/s sin carga**; con carga, unos 2.3–2.6 m/s. `VELMAX` = 2.0 m/s deja margen para que el PID pueda corregir.
@@ -1215,7 +1216,8 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
-| Dic. 2026 | **Timers por CPU:** las interrupciones periódicas pasan a ser IP **`fit_timer`** de Xilinx (como ASM_TEST1, reloj FCLK_CLK1 = 1 MHz): CPU0 100/50/10 Hz → GIC (IDs 61–63; GPS 64, IMU 65, F9P 66); CPU1 100/5/1 Hz → `axi_intc_0` bits 0–2 (XBee 3, RPi4 4, BAT 5). La base de tiempo (ticks de 10 ms) pasa al **Global Timer del PS**. Sustituyen al bloque propio `ticks_grifo` |
+| Dic. 2026 | **Integración de tus IP** (proyecto en Drive): `GEARMOTOR_DECODER` (encoders, 679,2 cuentas por vuelta de rueda), `RX_RCV` ×5 (CH1–CH5; el cable RX4 pasa a CH6), `PWM_2KHZ_PULSE` + pines F/R, `STD_SERVO` y `MAINLOOP_COUNTER` (base de tiempo). Pinout en GRIFO_Zynq `constraints/grifo_zybo.xdc` |
+| Dic. 2026 | **Timers por CPU:** las interrupciones periódicas pasan a ser IP **`fit_timer`** de Xilinx (como ASM_TEST1, reloj FCLK_CLK1 = 1 MHz): CPU0 100/50/10 Hz → GIC (IDs 61–63; GPS 64, IMU 65, F9P 66); CPU1 100/5/1 Hz → `axi_intc_0` bits 0–2 (XBee 3, RPi4 4, BAT 5). La base de tiempo (ticks de 10 ms) es el IP **`MAINLOOP_COUNTER`**. Sustituyen al bloque propio `ticks_grifo` |
 | Dic. 2026 | **Reparto de los dos ARM:** la **CPU0 (ARM0)** lee IMU, GPS M9N, DGPS ZED-F9P (futuro), encoders y radio Futaba, calcula guiado y control y escribe los PWM de motores y del servo S3102; la **CPU1 (ARM1)** lleva MAVLink por el XBee, la RPi4 (y el lidar en el futuro), el log en la SD y la lectura de la batería (que publica a la CPU0). Detalle en GRIFO_Zynq `sdk/LEEME_AMP.md` |
 | Dic. 2026 | **SENSOR STATUS pasa a 16 bits** (`status`, `present` y arrays de 16 en `GRIFO_SENSOR_HEALTH`, 50 → 69 B); bit 8 = **BAT** (Pico + INA226). Bits 9–15 libres |
 | Dic. 2026 | Batería: medida con **INA226 + Raspberry Pi Pico** por UART (trama `$BAT` a 10 Hz, ficha 10.7); la Zynq no usa I²C. Sexta AXI UART Lite (la lee la CPU1) |

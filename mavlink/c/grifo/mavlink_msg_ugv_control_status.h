@@ -8,8 +8,8 @@
 
 typedef struct __mavlink_ugv_control_status_t {
  uint32_t time_boot_ms; /*< [ms] Tiempo desde el arranque.*/
- uint32_t ticks; /*<  Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.*/
- uint32_t subticks; /*<  Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.*/
+ uint32_t ticks; /*<  Ticks de 100 Hz del IP MAINLOOP_COUNTER de la PL (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.*/
+ uint32_t subticks; /*<  Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. 0 mientras MAINLOOP_COUNTER no lo saque.*/
  float v_ref; /*< [m/s] Velocidad lineal de referencia.*/
  float kappa_ref; /*<  Curvatura de referencia [1/m].*/
  float delta_ref; /*< [deg] Ángulo de dirección de referencia.*/
@@ -98,8 +98,8 @@ typedef struct __mavlink_ugv_control_status_t {
  * @param msg The MAVLink message to compress the data into
  *
  * @param time_boot_ms [ms] Tiempo desde el arranque.
- * @param ticks  Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
- * @param subticks  Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.
+ * @param ticks  Ticks de 100 Hz del IP MAINLOOP_COUNTER de la PL (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
+ * @param subticks  Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. 0 mientras MAINLOOP_COUNTER no lo saque.
  * @param v_ref [m/s] Velocidad lineal de referencia.
  * @param kappa_ref  Curvatura de referencia [1/m].
  * @param delta_ref [deg] Ángulo de dirección de referencia.
@@ -181,8 +181,8 @@ static inline uint16_t mavlink_msg_ugv_control_status_pack(uint8_t system_id, ui
  * @param msg The MAVLink message to compress the data into
  *
  * @param time_boot_ms [ms] Tiempo desde el arranque.
- * @param ticks  Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
- * @param subticks  Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.
+ * @param ticks  Ticks de 100 Hz del IP MAINLOOP_COUNTER de la PL (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
+ * @param subticks  Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. 0 mientras MAINLOOP_COUNTER no lo saque.
  * @param v_ref [m/s] Velocidad lineal de referencia.
  * @param kappa_ref  Curvatura de referencia [1/m].
  * @param delta_ref [deg] Ángulo de dirección de referencia.
@@ -267,8 +267,8 @@ static inline uint16_t mavlink_msg_ugv_control_status_pack_status(uint8_t system
  * @param chan The MAVLink channel this message will be sent over
  * @param msg The MAVLink message to compress the data into
  * @param time_boot_ms [ms] Tiempo desde el arranque.
- * @param ticks  Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
- * @param subticks  Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.
+ * @param ticks  Ticks de 100 Hz del IP MAINLOOP_COUNTER de la PL (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
+ * @param subticks  Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. 0 mientras MAINLOOP_COUNTER no lo saque.
  * @param v_ref [m/s] Velocidad lineal de referencia.
  * @param kappa_ref  Curvatura de referencia [1/m].
  * @param delta_ref [deg] Ángulo de dirección de referencia.
@@ -389,8 +389,8 @@ static inline uint16_t mavlink_msg_ugv_control_status_encode_status(uint8_t syst
  * @param chan MAVLink channel to send the message
  *
  * @param time_boot_ms [ms] Tiempo desde el arranque.
- * @param ticks  Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
- * @param subticks  Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.
+ * @param ticks  Ticks de 100 Hz del IP MAINLOOP_COUNTER de la PL (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
+ * @param subticks  Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. 0 mientras MAINLOOP_COUNTER no lo saque.
  * @param v_ref [m/s] Velocidad lineal de referencia.
  * @param kappa_ref  Curvatura de referencia [1/m].
  * @param delta_ref [deg] Ángulo de dirección de referencia.
@@ -553,7 +553,7 @@ static inline uint32_t mavlink_msg_ugv_control_status_get_time_boot_ms(const mav
 /**
  * @brief Get field ticks from ugv_control_status message
  *
- * @return  Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
+ * @return  Ticks de 100 Hz del IP MAINLOOP_COUNTER de la PL (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.
  */
 static inline uint32_t mavlink_msg_ugv_control_status_get_ticks(const mavlink_message_t* msg)
 {
@@ -563,7 +563,7 @@ static inline uint32_t mavlink_msg_ugv_control_status_get_ticks(const mavlink_me
 /**
  * @brief Get field subticks from ugv_control_status message
  *
- * @return  Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.
+ * @return  Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. 0 mientras MAINLOOP_COUNTER no lo saque.
  */
 static inline uint32_t mavlink_msg_ugv_control_status_get_subticks(const mavlink_message_t* msg)
 {
