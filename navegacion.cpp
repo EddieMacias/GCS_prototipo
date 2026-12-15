@@ -54,9 +54,11 @@ QPixmap Iconos::dibujar(Tipo tipo, const QColor &color, int tam)
         p.drawEllipse(QPointF(12, 12), 9, 9);
         p.drawPolyline(QPolygonF({{7.8, 12.2}, {10.7, 15}, {16.3, 9.2}}));
         break;
-    case Vuelo:   // avión de papel
-        p.drawPolygon(QPolygonF({{3, 11}, {21, 3}, {14, 21}, {11, 13}}));
-        p.drawLine(QPointF(11, 13), QPointF(21, 3));
+    case Vuelo:   // brújula: sección «Navegación», sirve igual para el UGV y el cuadricóptero
+        p.drawEllipse(QPointF(12, 12), 9, 9);
+        p.drawPolygon(QPolygonF({{15.5, 8.5}, {13.4, 13.4}, {8.5, 15.5}, {10.6, 10.6}}));
+        p.setBrush(color);
+        p.drawEllipse(QPointF(12, 12), 1.1, 1.1);
         break;
     case Analisis:   // barras
         p.drawRoundedRect(QRectF(4, 13, 3.4, 7), 1, 1);
@@ -249,7 +251,7 @@ Navegacion::Navegacion(QWidget *parent)
 
     const struct { const char *nombre; Iconos::Tipo icono; } defs[NumSecciones] = {
         {"Preparación", Iconos::Preparacion}, {"Planificación", Iconos::Planificacion},
-        {"Verificación", Iconos::Verificacion}, {"Vuelo", Iconos::Vuelo}, {"Análisis", Iconos::Analisis}};
+        {"Verificación", Iconos::Verificacion}, {"Navegación", Iconos::Vuelo}, {"Análisis", Iconos::Analisis}};
     for (int i = 0; i < NumSecciones; ++i) {
         InfoSeccion s;
         s.boton = new QToolButton(m_lateral);

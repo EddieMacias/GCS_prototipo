@@ -483,7 +483,7 @@ void MainWindow::crearPestanas()
     auto *pestanaSalud = new SaludSistemaWidget(m_salud, m_checklist, pestanas);
     // Cada pestaña va dentro de un área con desplazamiento: si la pantalla es más pequeña
     // que el contenido aparecen barras de desplazamiento, en vez de que la ventana se salga.
-    // Secciones: Preparación (conectar y configurar) → Planificación → Verificación → Vuelo → Análisis
+    // Secciones: Preparación (conectar y configurar) → Planificación → Verificación → Navegación → Análisis
     Navegacion::Seccion seccion = Navegacion::Preparacion;
     auto agregar = [this, &seccion](QWidget *contenido, const QString &titulo) {
         return m_nav->agregar(seccion, contenido, titulo);
