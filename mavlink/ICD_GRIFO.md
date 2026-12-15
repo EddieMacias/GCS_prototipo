@@ -773,7 +773,14 @@ Cada época del GPS (5 Hz), solo si es fiable:
 - **Arranque:** mientras no haya rumbo inicial, ψ̂ no es válido y el Checklist debe marcarlo. Se inicializa con el primer `cog` fiable (avanzando unos metros) o, con el algoritmo de 9 ejes, con el rumbo absoluto de la IMU + `DECLINACION`.
 - El GPS da **norte verdadero**: `DECLINACION` solo se usa con el rumbo del magnetómetro.
 
-Parámetros propuestos (se añadirán a la pestaña Plataforma UGV cuando se programe la fusión):
+**Implementación** (GRIFO_Zynq, `sdk/src/cpu0/fusion_cpu0.c`; probada en el PC con `sdk/test/test_fusion_cpu0.c`, UGV simulado con sesgo de 0,5 °/s y cog con ±3° de ruido: error máximo 1,1° en un circuito con curvas, deriva de 0,2° en 60 s parado). Además de lo anterior:
+- **Arranque:** ψ̂ se inicializa con el `cog` cuando **3 épocas fiables seguidas** coinciden en ±10° (unos 0,6 s avanzando a más de `FUSVMIN`). Hasta entonces `rumbo_valido = 0` y la CPU0 **rechaza AUTO y RTL** con el evento 18 «Sin rumbo: avanza unos metros». En la práctica: tras encender, avanzar unos metros en MANUAL.
+- **Sin girar fuerte:** una época solo corrige si |r| < 30 °/s, porque en curva el `cog` va retrasado.
+- **Sesgo parado:** con los encoders a 0 durante 1 s el giro real es 0, así que b̂ sigue la media del giróscopo (constante de 5 s). El rumbo apenas deriva mientras el UGV espera.
+- **Sin IMU** durante 1 s: `rumbo_valido = 0` (vuelve solo cuando vuelve la IMU).
+- El rumbo de 9 ejes (magnetómetro) aún no se usa para arrancar.
+
+Parámetros (de momento fijos en el código con estos defectos; se añadirán a la pestaña Plataforma UGV):
 
 | Nombre | Descripción | Unidad | Rango | Defecto |
 |---|---|---|---|---|
@@ -1304,6 +1311,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Fusión del rumbo (10.2):** filtro complementario en la CPU0, arranque con 3 épocas del GPS, sesgo estimado también parado; AUTO y RTL exigen rumbo válido |
 | Dic. 2026 | **Parser NMEA del M9N (10.1):** lector por interrupciones en la CPU0 (GGA, RMC, GST, GSA), época GGA + RMC, `cog` = -1 parado, bit 1 de SENSOR STATUS y `GPS_RAW_INT` a 1 Hz desde la CPU1 |
 | Dic. 2026 | **Guiado del UGV (10.4):** persecución pura sobre los tramos de la misión, RTL a Home, MANUAL desde la radio, rampa de velocidad y diferencial; eventos `$GUEVT` 19 (llegada a Home) y 20 (sin posición GPS) |
 | Dic. 2026 | **Carga de la misión en el UGV (4.2):** subida todo o nada con reintentos (1 s, 3 veces), relectura, borrado y rechazos con `MISSION_ACK`; el log graba `$GUMIS` solo en las subidas, no en la relectura |
