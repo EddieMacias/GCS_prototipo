@@ -864,7 +864,7 @@ v_rueda = ω_rueda · RADIORUEDA                                [m/s]
 | | |
 |---|---|
 | Motores | 2 × motorreductor de 12 V, **500 rpm** en la salida (sin carga), rueda de 11 cm |
-| Driver | **Cytron MDD10A** (2 canales, hasta 10 A), sin medida de corriente ni salida de fallo |
+| Driver | **Cytron MDD10A Rev 2.0** (2 canales, hasta 10 A, 5–30 V), sin medida de corriente ni salida de fallo |
 | Mando | **PWM + DIR por canal** (modo signo-magnitud del MDD10A), PWM a **20 kHz**. Con tus IP: `PWM_OUT_x` → PWMx y `MOTOR_xF` → DIRx (DIR = 1 adelante); `MOTOR_xR` viene de un diseño para L298N y no se usa (la CPU0 lo deja a 0). El IP `PWM_2KHZ_PULSE` debe ir a periodo 5000 (`counter = 4999`); la CPU0 usa `PWM_PERIODO` = 5000. Si un motor gira al revés: `INVERTIRMOTORIZQ` / `INVERTIRMOTORDER` |
 | Servo de dirección | Futaba S3102 (micro), **50 Hz, 1000–2000 µs**, con tu IP `STD_SERVO` (1 µs = 100 ciclos de 100 MHz) |
 | PID de velocidad | En el **PS**, función generada desde MATLAB/Simulink (`VELOCITY_CONTROLLER_STEP()` o similar), llamada a **100 Hz** |
@@ -1045,7 +1045,7 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
 **⚠️ Revisar la alimentación de los motores.**
 - El LM2596 solo **baja** el voltaje: con la **3S** (12.6 → 9.9 V) la salida de "12 V" da ~10.5 V llena y ~8 V baja. Con la 6S sí da 12 V.
 - Un LM2596 entrega **2–3 A**. Dos motores al arrancar, o con una rueda frenada, piden más: el regulador se calienta o se corta, y la caída puede **reiniciar la Zynq**, que cuelga de la misma batería.
-- **Recomendado:** el MDD10A **directo a la batería**, con su propio fusible (10–15 A) y su interruptor. El MDD10A Rev 2.0 admite de 5 a 30 V, así que vale para la 3S y la 6S (25.2 V llena). ⚠️ La primera versión del MDD10A llegaba solo a 25 V: mira la revisión impresa en la placa antes de conectar la 6S. Los LM2596 quedan solo para la electrónica.
+- **Recomendado:** el MDD10A **directo a la batería**, con su propio fusible (10–15 A) y su interruptor. El MDD10A es la **Rev 2.0** (confirmado): admite de 5 a 30 V, así que vale para la 3S y la 6S (25.2 V llena). Los LM2596 quedan solo para la electrónica.
 - Con la **6S** directa, los motores de 12 V recibirían hasta 25 V: el PS limita el PWM con **compensación de voltaje**: `u_aplicado = u · MOTORVNOM / V_bat` (con `MOTORVNOM` = 12 V), recortado a ±100 %. Con la 3S el factor queda en ~1 y además el PID ve siempre la misma "ganancia" de motor aunque la batería baje.
 - El condensador de 35 V aguanta los 25.2 V de la 6S, pero justo para los picos que devuelven los motores: mejor **50 V**.
 
