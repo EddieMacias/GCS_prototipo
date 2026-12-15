@@ -4,3 +4,4 @@ build/
 *.user.*
 .DS_Store
 *.autosave
+__pycache__/
