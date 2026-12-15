@@ -162,7 +162,8 @@ typedef struct {                                  /* ---------- HEARTBEAT (1 Hz)
     uint8_t  armado;                              /* HEARTBEAT.base_mode bit SAFETY_ARMED */
     uint8_t  system_status;                       /* HEARTBEAT.system_status (MAV_STATE): 3 STANDBY, 4 ACTIVE, 5 CRITICAL, 6 EMERGENCY */
     uint8_t  bloqueo_ganancias;                   /* GRIFO_GAIN_LOCK_STATE */
-    uint32_t crc_ganancias;
+    uint32_t crc_ganancias;                       /* CRC guardado al bloquear (crc32_locked) */
+    uint32_t crc_ganancias_actual;                /* CRC de las ganancias actuales (crc32_current) */
     uint32_t tick;                                /* tick de la PL a 100 Hz; time_boot_ms = tick * 10 */
     uint16_t test_id;                             /* prueba de Sintonización en curso (GRIFO_TUNING_SETPOINT.test_id); 0 = ninguna. Va al log ($GUCTL) */
 } Estado;

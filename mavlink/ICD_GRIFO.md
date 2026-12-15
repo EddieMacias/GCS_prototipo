@@ -132,6 +132,13 @@ GRIFO                                   Vehículo
 - Los valores viajan en float32; GRIFO compara exactamente en float32.
 - `PARAM_REQUEST_LIST` → el vehículo envía todos sus parámetros (botón "Leer del UGV").
 
+**Implementación en el UGV** (`GRIFO_Zynq/sdk/src/cpu0/config_cpu0.c`): una tabla de 55 parámetros (las 16 ganancias, la plataforma, los límites, la seguridad, `LOG_HZ` y `VOLTMIN`) con su rango y valor por defecto (sección 7).
+- **Ganancias:** solo con el bloqueo en UNLOCKED; se pueden cambiar armado en TUNING para sintonizar.
+- **Plataforma, límites y seguridad:** solo en HOLD y desarmado. También se comprueba la coherencia entre campos: `PWMMIN < PWMCENTRO < PWMMAX`, `VCELDAAVISO > VCELDACRIT > VCELDAHOLD`, `CELDAS` 0, 3 o 6, `MOTORVNOM` 0 o de 3 a 48, `ANGULOIZQ/DER ≤ ANGULOMAX`.
+- **`LOG_HZ`** (10, 20, 50 o 100) se cambia en cualquier momento.
+- Un nombre desconocido solo recibe el aviso (evento 18), sin `PARAM_VALUE`. `PARAM_REQUEST_LIST` se envía a 2 parámetros por tick (≈ 0,3 s), con reintento si la cola está llena; `PARAM_REQUEST_READ` acepta nombre o índice.
+- `MOTORVNOM` vale 0 por defecto (sin compensación del PWM), porque los motores van por el LM2596 de 12 V.
+
 ### 4.2 Misión con eco por relectura
 
 ```
@@ -180,6 +187,8 @@ uint32_t crc32_grifo(const uint8_t *d, size_t n) {   /* mismo resultado que zlib
     return c ^ 0xFFFFFFFFu;
 }
 ```
+
+**Implementación en el UGV:** el vehículo recalcula su CRC en cada cambio de ganancia (`crc32_current`, va en el `GRIFO_GAIN_LOCK_STATUS` de 1 Hz). LOCK y UNLOCK solo desarmado; con el CRC distinto se queda en UNLOCKED y avisa con el evento 18. Al bloquear guarda el `platform_id` recibido. El vector de prueba `0xD3A3470D` se comprueba en `sdk/test/test_config_cpu0.c`. Falta guardarlo en la flash / SD.
 
 ### 4.4 Modos, armado e inicio de misión
 
@@ -320,6 +329,8 @@ GRIFO                                          Vehículo (HOLD y desarmado)
 - Rangos: los de la sección 7. Los mismos valores siguen existiendo como **parámetros sueltos** (`PARAM_SET` con eco), útiles para cambiar uno solo.
 - Las **ganancias** de los PID **no** van aquí: siguen con `PARAM_SET` y el bloqueo con CRC (4.3).
 - Ocupan 41 + 42 + 45 + 42 = 170 B (UGV) y 66 B (Quadcopter) en el enlace: una configuración completa del UGV con sus ecos son ~340 B (≈ 0,07 s), frente a ~1.5 kB con parámetros sueltos.
+
+**Implementación en el UGV:** cada bloque se valida entero y se aplica todo o nada; cada bloque solo toca sus banderas (STEERING: INVERT_SERVO; DRIVE: el resto). Además, DRIVE exige `vel_crucero ≤ vel_max`. `MAV_CMD_REQUEST_MESSAGE` (512) con 42510, 42512, 42513, 42514 o 42504 (estado del bloqueo) responde el mensaje y un `COMMAND_ACK` ACCEPTED; los demás ids los atiende la FSM. Falta guardarlo en la flash / SD.
 
 ### 4.12 Log de la SD: tramas `$GU` (pestaña Análisis → Log)
 
@@ -1331,6 +1342,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Configuración y ganancias (4.1, 4.3, 4.11):** en la CPU0, 55 parámetros con eco y rango, bloqueo de ganancias con CRC propio (vector 0xD3A3470D comprobado), bloques UGV_CONFIG_* todo o nada y REQUEST_MESSAGE; nuevo campo `crc_ganancias_actual` |
 | Dic. 2026 | **Telemetría del UGV (2b):** la CPU1 envía los 16 mensajes periódicos y responde TIMESYNC; salida por anillo con interrupción; ≈ 1,3 kB/s medidos |
 | Dic. 2026 | **Umbrales de batería (10.7):** en la CPU0, filtro de 2 s, celdas 3S/6S, aviso / crítica (AUTO → RTL) / protección (HOLD), evento 7, % restante, compensación de voltaje; MANUAL tras la protección solo rebajando CH5 |
 | Dic. 2026 | **Fusión del rumbo (10.2):** filtro complementario en la CPU0, arranque con 3 épocas del GPS, sesgo estimado también parado; AUTO y RTL exigen rumbo válido |
