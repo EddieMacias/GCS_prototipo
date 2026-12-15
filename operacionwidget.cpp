@@ -149,8 +149,16 @@ void OperacionWidget::mostrarCuadro(const QImage &cuadro)
 void OperacionWidget::pintarCuadro()
 {
     if (m_ultimoCuadro.isNull()) {
-        ui->lblVideoOp->setPixmap(QPixmap());
-        ui->lblVideoOp->setText("Sin video");
+        // Sin video: la imagen "SIN SEÑAL DE VIDEO" (si el recuadro tiene tamaño), o el texto
+        static const QImage sinVideo(":/imagenes/sin_video.jpg");
+        const QSize tam = ui->lblVideoOp->size() - QSize(2, 2);
+        if (sinVideo.isNull() || tam.width() < 40 || tam.height() < 30) {
+            ui->lblVideoOp->setPixmap(QPixmap());
+            ui->lblVideoOp->setText("Sin video");
+        } else {
+            ui->lblVideoOp->setPixmap(QPixmap::fromImage(
+                sinVideo.scaled(tam, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+        }
         return;
     }
     // Escalada al tamaño del recuadro, con su proporción (sin estirar)

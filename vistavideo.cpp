@@ -1,6 +1,7 @@
 #include "vistavideo.h"
 
 #include <QDateTime>
+#include <QFontMetrics>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -83,8 +84,22 @@ void VistaVideo::pintar(QPainter &p, const QRect &zona) const
         video.moveCenter(zona.center());
         p.drawImage(video, m_cuadro);
     } else {
-        p.setPen(kTextoSec);
-        p.drawText(zona, Qt::AlignCenter, m_aviso);
+        // Sin video: la imagen "SIN SEÑAL DE VIDEO" sobre su mismo fondo, y el aviso en una pastilla abajo
+        static const QImage sinVideo(":/imagenes/sin_video.jpg");
+        p.fillRect(zona, QColor(3, 24, 33));
+        QRect img(QPoint(0, 0), sinVideo.size().scaled(zona.size(), Qt::KeepAspectRatio));
+        img.moveCenter(zona.center());
+        p.drawImage(img, sinVideo);
+        if (!m_aviso.isEmpty()) {
+            const QFontMetrics fm(p.font());
+            QRect pastilla(0, 0, fm.horizontalAdvance(m_aviso) + 24, fm.height() + 10);
+            pastilla.moveCenter(QPoint(zona.center().x(), zona.bottom() - pastilla.height()));
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 0, 0, 170));
+            p.drawRoundedRect(pastilla, pastilla.height() / 2.0, pastilla.height() / 2.0);
+            p.setPen(kTextoSec);
+            p.drawText(pastilla, Qt::AlignCenter, m_aviso);
+        }
     }
 
     if (!m_hud || m_cuadro.isNull())

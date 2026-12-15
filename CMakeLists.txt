@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(miniGcs VERSION 0.20.0 LANGUAGES CXX)
+project(miniGcs VERSION 0.20.1 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -69,6 +69,7 @@ qt_add_resources(miniGcs "imagenes"
         imagenes/ugv_geometria.png
         imagenes/logo_grifo.png
         imagenes/login_grifo.jpg
+        imagenes/sin_video.jpg
 )
 
 # Formato de las tramas del log del UGV ($GU…, ICD 4.12)

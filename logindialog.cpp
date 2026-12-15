@@ -26,8 +26,9 @@ QByteArray derivar(const QString &contrasena, const QByteArray &sal, int iteraci
     return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, contrasena.toUtf8(), sal, iteraciones, 32);
 }
 
-// Recuadro del formulario dentro de la imagen de presentación (en coordenadas de la imagen original)
-const QRectF kCajaOriginal(1105, 225, 440, 515);
+// Dónde va la tarjeta del formulario (en coordenadas de la imagen original): en el cielo, a la derecha,
+// debajo del dron y encima de la base del fondo
+const QRectF kCajaOriginal(1105, 272, 440, 480);
 const QSizeF kTamOriginal(1586, 992);
 
 // La imagen de presentación (GRIFO, el grifo, el UGV y el dron) con la versión arriba a la derecha
@@ -45,7 +46,7 @@ QPixmap crearPresentacion()
     fuente.setPixelSize(12);
     p.setFont(fuente);
     p.setPen(QColor(155, 170, 181));
-    p.drawText(QRectF(0, 10, tam.width() - 16, 20), Qt::AlignRight, "Estación de control · v0.20.0");
+    p.drawText(QRectF(0, 10, tam.width() - 16, 20), Qt::AlignRight, "Estación de control · v0.20.1");
     return lienzo;
 }
 }
@@ -245,10 +246,10 @@ void LoginDialog::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.drawPixmap(0, 0, m_fondo);
-    // Tarjeta del formulario: tapa el recuadro de la imagen y da un fondo legible
+    // Tarjeta del formulario, semitransparente para que se vea el cielo de la imagen
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(QPen(QColor(52, 67, 79), 1));
-    p.setBrush(QColor(22, 32, 42));
+    p.setBrush(QColor(17, 24, 32, 225));
     p.drawRoundedRect(QRectF(m_caja).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
     // Raya cian bajo el título y separador sobre el pie
     const QRect t = m_titulo->geometry().translated(m_tituloPanel->pos());
