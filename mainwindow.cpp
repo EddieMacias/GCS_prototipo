@@ -2,6 +2,7 @@
 #include "./ui_mainwindow.h"
 
 #include "camarawidget.h"
+#include "logwidget.h"
 #include "navegacion.h"
 #include "tema.h"
 #include "comunicacioneswidget.h"
@@ -520,6 +521,7 @@ void MainWindow::crearPestanas()
     seccion = Navegacion::Analisis;
     agregar(new GraficasWidget(pestanas), "Gráficas");
     agregar(new SlamWidget(pestanas), "SLAM");
+    agregar(new LogWidget(pestanas), "Log");   // log de la SD tras la misión: sintonización fina
 
     // Barra superior: qué vehículo se está operando (clic = cambiar su nombre)
     m_nav->chipVehiculo()->setClicable(true);

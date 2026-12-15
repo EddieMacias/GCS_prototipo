@@ -27,6 +27,7 @@ public:
     void setLineaHorizontal(double y, const QString &texto);   // p. ej. banda o valor final
     void quitarLineaHorizontal();
     void limpiar();
+    void quitarSeries();   // borra también las series (para volver a definirlas)
 
     QSize minimumSizeHint() const override { return QSize(320, 150); }
 

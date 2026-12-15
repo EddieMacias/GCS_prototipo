@@ -305,6 +305,34 @@ GRIFO                                          Vehículo (HOLD y desarmado)
 - Las **ganancias** de los PID **no** van aquí: siguen con `PARAM_SET` y el bloqueo con CRC (4.3).
 - Ocupan 41 + 42 + 45 + 42 = 170 B (UGV) y 66 B (Quadcopter) en el enlace: una configuración completa del UGV con sus ecos son ~340 B (≈ 0,07 s), frente a ~1.5 kB con parámetros sueltos.
 
+### 4.12 Log de la SD: formato del archivo de control (pestaña Análisis → Log)
+
+Lo escribe la **CPU1** en la micro SD a **100 Hz** (una línea por tick) con las fotos del estado que le pasa la CPU0. Al terminar la misión se copia la tarjeta al PC y se abre en **Análisis → Log** para el ajuste fino (también se lee directamente en MATLAB o Excel).
+
+- **Archivo:** `CTRL_nnnn.CSV` (un archivo por arranque; `nnnn` sube en cada arranque). Las tramas crudas (NMEA del GPS, tramas de la IMU) van en archivos aparte (`GPS_nnnn.TXT`, `IMU_nnnn.BIN`) para no engordar este.
+- **Texto CSV**, separador coma, punto decimal, fin de línea `\n`. Las líneas que empiezan por `#` son comentarios (versión del firmware, ganancias en uso, fecha): GRIFO las ignora.
+- **Primera línea sin `#`: el encabezado** con los nombres de las columnas. GRIFO acepta cualquier columna extra y cualquier orden: las reconoce por el nombre.
+- Si se corta la alimentación, la última línea puede quedar a medias: GRIFO la descarta.
+
+| Columna | Unidad | Qué es |
+|---|---|---|
+| `tick` | 10 ms | Tick del `MAINLOOP_COUNTER` (4.6). GRIFO también acepta `t_s` (s) o `time_boot_ms` |
+| `test_id` | — | Prueba de Sintonización en curso (4.10); 0 = misión normal. GRIFO lista cada prueba para verla sola |
+| `modo` | — | `GRIFO_MODE` (0 MANUAL, 1 HOLD, 2 AUTO, 3 RTL, 4 TUNING) |
+| `ref_src` | — | `GRIFO_REF_SOURCE` (de dónde salen las referencias) |
+| `v_ref`, `v` | m/s | Velocidad: referencia y medida |
+| `psi_ref`, `psi` | ° | Rumbo: referencia y fusionado (GRIFO calcula el error envuelto a ±180°) |
+| `r_ref`, `r` | °/s | Guiñada: referencia (lazo interno) y giróscopo |
+| `delta_ref` | ° | Ángulo de dirección comandado |
+| `wl_ref`, `wl`, `wr_ref`, `wr` | rad/s | Cada rueda: referencia (tras el diferencial) y medida |
+| `u_l`, `u_r` | % | Salidas de los PID de las ruedas |
+| `pwm_servo` | µs | Pulso del servo S3102 |
+| `xte` | m | Error transversal del guiado |
+| `wp` | — | Waypoint activo |
+| `bat_mv`, `bat_ma` | mV · mA | Batería (Pico + INA226, se repite el último valor entre tramas) |
+
+**Qué hace GRIFO con él (pestaña Log):** dibuja las variables elegidas en un tramo o en una prueba; compara una referencia con su medida (tiempo de subida 10–90 %, sobreimpulso, establecimiento al 2 %, error permanente, IAE, RMS); muestra mínimo, máximo y media; y exporta el tramo a CSV. Hay un archivo de ejemplo en `ejemplos/log_sd_ejemplo.csv`.
+
 ## 5. Reglas que debe cumplir el vehículo (seguridad)
 
 GRIFO **avisa**; el vehículo **decide**. Lo crítico no puede depender de la GCS:
@@ -1216,6 +1244,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Log de la SD (4.12):** formato CSV del archivo de control a 100 Hz (columnas con nombre, `tick`, `test_id`, referencias y medidas). GRIFO lo abre en **Análisis → Log** para la sintonización fina |
 | Dic. 2026 | **Integración de tus IP** (proyecto en Drive): `GEARMOTOR_DECODER` (encoders, 679,2 cuentas por vuelta de rueda), `RX_RCV` ×5 (CH1–CH5; el cable RX4 pasa a CH6), `PWM_2KHZ_PULSE` + pines F/R, `STD_SERVO` y `MAINLOOP_COUNTER` (base de tiempo). Pinout en GRIFO_Zynq `constraints/grifo_zybo.xdc` |
 | Dic. 2026 | **Timers por CPU:** las interrupciones periódicas pasan a ser IP **`fit_timer`** de Xilinx (como ASM_TEST1, reloj FCLK_CLK1 = 1 MHz): CPU0 100/50/10 Hz → GIC (IDs 61–63; GPS 64, IMU 65, F9P 66); CPU1 100/5/1 Hz → `axi_intc_0` bits 0–2 (XBee 3, RPi4 4, BAT 5). La base de tiempo (ticks de 10 ms) es el IP **`MAINLOOP_COUNTER`**. Sustituyen al bloque propio `ticks_grifo` |
 | Dic. 2026 | **Reparto de los dos ARM:** la **CPU0 (ARM0)** lee IMU, GPS M9N, DGPS ZED-F9P (futuro), encoders y radio Futaba, calcula guiado y control y escribe los PWM de motores y del servo S3102; la **CPU1 (ARM1)** lleva MAVLink por el XBee, la RPi4 (y el lidar en el futuro), el log en la SD y la lectura de la batería (que publica a la CPU0). Detalle en GRIFO_Zynq `sdk/LEEME_AMP.md` |

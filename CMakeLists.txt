@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(miniGcs VERSION 0.17.2 LANGUAGES CXX)
+project(miniGcs VERSION 0.18.0 LANGUAGES CXX)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -54,6 +54,7 @@ qt_add_executable(miniGcs
     simuladorugv.h simuladorugv.cpp
     simuladorsintonizacion.h simuladorsintonizacion.cpp
     graficarespuesta.h graficarespuesta.cpp
+    logwidget.h logwidget.cpp
     sintonizacionwidget.h sintonizacionwidget.cpp
 )
 

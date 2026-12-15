@@ -103,6 +103,13 @@ void GraficaRespuesta::limpiar()
     update();
 }
 
+void GraficaRespuesta::quitarSeries()
+{
+    m_series.clear();
+    m_hayLinea = false;
+    update();
+}
+
 void GraficaRespuesta::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
