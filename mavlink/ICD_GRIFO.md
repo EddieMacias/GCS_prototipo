@@ -653,6 +653,13 @@ Con este margen se podría subir el M9N a 10 Hz (~4.6 kB/s, 40 %) si el guiado l
 - Campos vacíos = dato no disponible (no 0). Sin fix, GGA trae lat/lon vacíos.
 - **Una época** = GGA + RMC (+ GST) con la misma hora `hhmmss.ss`. Solo cuando está completa se actualiza la posición que usan el guiado y la telemetría.
 
+**Implementación** (GRIFO_Zynq, `sdk/src/comun/gps_nmea.c`, CPU0; probado en el PC con `sdk/test/test_gps_nmea.c`):
+- Anillo de 1024 B que llena la interrupción (ID 64) y anillo de 32 ticks, uno por `$`. Se analiza cada 10 ms (~115 B), así que cabe ~0,9 s de datos si el bucle se retrasa; si se llena, los bytes perdidos se cuentan (`desbordes`) y las frases rotas van a `frames_err[1]`.
+- La época se publica al tener GGA + RMC con la misma hora. Su `tick_epoca` es el del `$` de la primera de las dos. La GST de esa hora, que u-blox saca después, completa `h_acc` y `v_acc` de la época ya publicada.
+- `fix_type`: GGA calidad 0 → 1; 1 → 2 o 3 según la última GSA (3 si no llegó); 2 → 4; 4 → 6; 5 → 5; 6 (estima) → 1. RMC `V` fuerza 1.
+- Parado, el RMC trae el rumbo vacío: en la pizarra `cog_deg = -1` (en `GPS_RAW_INT`, 65535; en `$GUGPS`, -1.0). El guiado no corrige la dirección mientras no haya rumbo (hasta que esté la fusión).
+- `SENSOR STATUS` bit 1: frase válida en los últimos 1,5 s. El ZED-F9P usa el mismo lector (bit 4, ID 66).
+
 **Tiempo sin PPS.** `GRIFO_TIME_SYNC` (1 Hz) se rellena así mientras no haya PPS:
 - `time_unix_usec` = hora UTC de la época (GGA + RMC);
 - `ticks_pps` / `subticks_pps` = tick capturado en el `$` de la **primera frase** de esa época;
@@ -1297,6 +1304,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Parser NMEA del M9N (10.1):** lector por interrupciones en la CPU0 (GGA, RMC, GST, GSA), época GGA + RMC, `cog` = -1 parado, bit 1 de SENSOR STATUS y `GPS_RAW_INT` a 1 Hz desde la CPU1 |
 | Dic. 2026 | **Guiado del UGV (10.4):** persecución pura sobre los tramos de la misión, RTL a Home, MANUAL desde la radio, rampa de velocidad y diferencial; eventos `$GUEVT` 19 (llegada a Home) y 20 (sin posición GPS) |
 | Dic. 2026 | **Carga de la misión en el UGV (4.2):** subida todo o nada con reintentos (1 s, 3 veces), relectura, borrado y rechazos con `MISSION_ACK`; el log graba `$GUMIS` solo en las subidas, no en la relectura |
 | Dic. 2026 | **FSM de modo (10.4):** interruptor CH5 con histéresis, comandos de modo y armado con `COMMAND_ACK`, condiciones de cada modo y evento `$GUEVT` 18 (cambio rechazado, con el motivo) |
