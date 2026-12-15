@@ -134,6 +134,12 @@ typedef struct {                                  /* ---------- SYS_STATUS (1 Hz
     float    consumido_mah;
     uint8_t  celdas;                              /* 3 o 6 */
     uint8_t  estado;                              /* 0 OK, 1 aviso, 2 crítica, 3 protección */
+    /* --- de la Pico (trama $BAT a 10 Hz, ICD 10.7) --- */
+    uint16_t pico_seq;                            /* último seq recibido */
+    uint8_t  pico_estado;                         /* 0 bien, 1 INA226 sin respuesta, 2 shunt saturado */
+    uint8_t  sin_medida;                          /* 1 = más de 1 s sin tramas $BAT */
+    uint32_t tick_ultima;                         /* tick de la última trama válida */
+    uint32_t tramas_ok, tramas_err;               /* solo log (la batería no tiene bit en SENSOR STATUS) */
 } Bateria;
 
 /* =================================== ESTADO ======================================= */

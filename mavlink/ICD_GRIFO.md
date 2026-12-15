@@ -99,6 +99,8 @@ Cambios respecto a lo definido antes: `UGV_TIME_SYNC` → **`GRIFO_TIME_SYNC`** 
 | 6 | **ENC_R**: encoder de la rueda derecha | cuenta con el motor en marcha, o el motor está parado | 0.5 s | reserva |
 | 7 | **ENC_L**: encoder de la rueda izquierda | igual que ENC_R | 0.5 s | reserva |
 
+**La batería no tiene bit** (los 8 están ocupados). La Pico que la mide (ficha 10.7) se vigila por su timeout de 1 s: sin medida, `SYS_STATUS.current_battery` = −1 y un `STATUSTEXT`. Si hace falta verla en el System Health, se ampliará `status` a 16 bits (decisión abierta).
+
 Ejemplo: `status = 0b11101111` (0xEF) = todo bien salvo el DGPS (bit 4), que no está instalado.
 
 ## 4. Protocolos
@@ -519,7 +521,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
 - Radio (10.6): CH1 = dirección, CH2 = no usado y CH3 = acelerador confirmados; CH5 = modo (SA) y CH6 = sentido (SC) confirmados; falta programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
-- Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; elegir el sensor (recomendado INA226); sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
+- Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; montar el INA226 con un shunt externo de 1,5–2 mΩ y programar la Pico (trama `$BAT`); decidir qué hace el UGV en una misión si se pierde la medida y si se amplía SENSOR STATUS a 16 bits para la Pico; sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
 - RPi4 (10.8): unir las masas (GND) de la RPi y la Zynq; alimentar la RPi con su propio regulador de 5.1 V / 3 A; enviar el HEARTBEAT por la UART; elegir el lidar.
 - XBee (10.9): comprobar en XCTU que `BR` = 1 (200 kbps) en los dos módulos y que las antenas son de 900 MHz; hacer la prueba de líneas numeradas a 10 m, 100 m, 500 m y 1 km.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
@@ -915,7 +917,7 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
 | Baterías | **LiPo 3S 5000 mAh** o **LiPo 6S 5000 mAh** (las dos sirven en la misma centralita) |
 | Centralita | Condensador de 1000 µF / 35 V en la entrada y 3 × LM2596: **3.3 V**, **5 V** y **12 V** |
 | Motores | MDD10A alimentado desde la salida de **12 V** del LM2596 (situación actual) |
-| Medida | Sensor **externo** de voltaje (por definir) |
+| Medida | **INA226** (voltaje y corriente) leído por una **Raspberry Pi Pico**, que filtra y envía por UART a la Zynq (ver «Medida») |
 
 **⚠️ Revisar la alimentación de los motores.**
 - El LM2596 solo **baja** el voltaje: con la **3S** (12.6 → 9.9 V) la salida de "12 V" da ~10.5 V llena y ~8 V baja. Con la 6S sí da 12 V.
@@ -924,15 +926,46 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
 - Con la **6S** directa, los motores de 12 V recibirían hasta 25 V: el PS limita el PWM con **compensación de voltaje**: `u_aplicado = u · MOTORVNOM / V_bat` (con `MOTORVNOM` = 12 V), recortado a ±100 %. Con la 3S el factor queda en ~1 y además el PID ve siempre la misma "ganancia" de motor aunque la batería baje.
 - El condensador de 35 V aguanta los 25.2 V de la 6S, pero justo para los picos que devuelven los motores: mejor **50 V**.
 
-**Medida (sensor externo).** Opciones:
+**Medida: INA226 → Raspberry Pi Pico → UART → Zynq.** La Pico hace el trabajo lento y delicado (I²C, filtros, carga consumida) y la Zynq solo recibe un dato limpio, como con el resto de sensores. Así la Zynq no usa I²C.
 
-| Sensor | Mide | Conexión | Comentario |
-|---|---|---|---|
-| **INA226** (recomendado) | Voltaje (hasta 36 V) **y corriente** (con una resistencia shunt) | I²C a 3.3 V | Preciso. No estira el reloj: el I²C del PS funciona bien con él (el problema era solo la antigua BNO085) |
-| Módulo de potencia analógico (tipo "power module" de drones) | Voltaje y corriente como dos tensiones analógicas | XADC de la Zynq (con divisor a 0–1 V) | Sin bus, pero hay que calibrarlo |
-| Divisor de voltaje (módulo "0–25 V") | Solo voltaje | XADC (con divisor a 0–1 V) | Lo más barato; sin corriente no se puede contar la carga consumida |
+```
+Batería ──[shunt externo]──► INA226 (módulo) ──I²C──► Pico ──UART 115200, $BAT a 10 Hz──► AXI UART Lite · BAT ──► CPU0
+```
 
-Se lee a **10 Hz** y se filtra con un paso bajo de **2 s** antes de comparar con los umbrales: al acelerar, el voltaje cae un momento y no debe disparar un failsafe.
+| | |
+|---|---|
+| INA226 | Mide el voltaje del bus (hasta **36 V**: vale para 3S y 6S) y la caída en el shunt (±81,92 mV, resolución 2,5 µV). Dirección I²C `0x40` |
+| Shunt | **Externo, en el positivo de la batería**, en serie con todo el consumo. ⚠️ Los módulos INA226 baratos traen un shunt `R100` (0,1 Ω → solo **0,8 A**) o `R010` (10 mΩ → 8 A): no sirven para los picos de los motores. Usar un shunt de **75 mV / 50 A (1,5 mΩ)** o de 2 mΩ, quitar el del módulo y llevar sus dos extremos a IN+ / IN− |
+| Rango con 1,5 mΩ | Hasta **54 A**, resolución ~1,7 mA |
+| Pico | Alimentada desde los **5 V** de la centralita (VSYS). I²C0 (GP4 SDA, GP5 SCL) al INA226; UART0 TX (GP0) → RX de la Zynq. **GND común** con la Zynq y el INA226 |
+| Zynq | Sexta **AXI UART Lite · BAT** a 115200 → `IRQ_F2P[3]` (ID 64) → **CPU0** (los failsafes de batería son de la CPU0) |
+
+**En la Pico:**
+1. INA226 en modo continuo (voltaje y shunt), 1,1 ms por conversión y promedio interno de 4 → un dato cada ~9 ms (~110 Hz).
+2. Por cada dato: voltaje = registro bus × 1,25 mV; corriente = registro shunt × 2,5 µV / R_shunt.
+3. **Mediana de 5** (quita los picos sueltos al arrancar o invertir los motores) y **media móvil de 32 muestras** (~0,3 s). Los dos búferes de 32 valores de 16 bits ocupan los **128 bytes** previstos.
+4. **Carga consumida (mAh):** suma de la corriente **sin filtrar** × dt, con todas las muestras.
+5. Cada 100 ms envía una trama `$BAT`.
+
+**Trama `$BAT`** (texto, estilo NMEA, ~35 B → 3 % de la UART):
+
+```
+$BAT,<seq>,<mV>,<mA>,<mAh>,<estado>*hh\r\n
+```
+
+| Campo | Qué es |
+|---|---|
+| `seq` | Contador 0..65535: la Zynq detecta tramas perdidas y si la Pico se reinició (vuelve a 0) |
+| `mV` | Voltaje filtrado de la batería |
+| `mA` | Corriente filtrada (negativa = carga) |
+| `mAh` | Carga consumida desde que arrancó la Pico |
+| `estado` | 0 = bien · 1 = el INA226 no responde · 2 = shunt saturado (> 81,9 mV) |
+| `*hh` | Checksum: XOR de los caracteres entre `$` y `*`, en hexadecimal (igual que NMEA) |
+
+**En la Zynq (CPU0):** el lector guarda la última trama con su tick. A **10 Hz** (`leer_bateria()`):
+- Filtra el voltaje con un paso bajo de **2 s** antes de compararlo con los umbrales por celda (abajo): al acelerar, el voltaje cae un momento y no debe disparar un failsafe.
+- Si la Pico se reinicia (`seq` vuelve a 0), suma los mAh que llevaba para no perder la cuenta.
+- **Sin tramas durante 1 s:** `current_battery` = −1, `battery_remaining` = −1 y `STATUSTEXT` «Sin medida de batería»; el Checklist no deja iniciar una misión. En una misión en curso se **sigue** (propuesta: la batería no falla de golpe), pero sin protección por voltaje.
 
 **Número de celdas.** Parámetro `CELDAS` (0 = detectar, 3 o 6). Con 0, la Zynq lo detecta **al arrancar**: más de 13.5 V → 6S; si no, 3S. Todos los umbrales van **por celda**, así sirven para las dos baterías:
 
@@ -945,7 +978,7 @@ Se lee a **10 Hz** y se filtra con un paso bajo de **2 s** antes de comparar con
 
 Cada estado se activa si el voltaje **filtrado** queda por debajo de su umbral durante **3 s** seguidos, y no se desactiva aunque el voltaje se recupere al parar (un LiPo descansado sube unas décimas): solo se rearma al reiniciar o cambiar la batería.
 
-**Carga restante.** Con el INA226 se **cuenta la carga consumida** (integrando la corriente) y `battery_remaining = 100 · (1 − consumido / CAPACIDAD)`. Sin corriente, se estima por el voltaje en reposo (curva típica de LiPo), solo orientativa.
+**Carga restante.** La Pico **cuenta la carga consumida** (integrando la corriente del INA226) y `battery_remaining = 100 · (1 − consumido / CAPACIDAD)`. Sin corriente, se estima por el voltaje en reposo (curva típica de LiPo), solo orientativa.
 
 **Qué va a GRIFO y qué al log**
 
@@ -1178,4 +1211,5 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | Batería: medida con **INA226 + Raspberry Pi Pico** por UART (trama `$BAT` a 10 Hz, ficha 10.7); la Zynq no usa I²C. Sexta AXI UART Lite (ID 64, CPU0) |
 | Dic. 2026 | IMU: la **Yahboom de 10 ejes (CMP10A)** sustituye a la BNO085 (ficha 10.2). La fusión del rumbo usa su giróscopo desde el principio; desaparecen la fase SH-2 a 3 Mbaud y el Clocking Wizard. Cambian `estado_ugv.h` (struct `Imu`), las descripciones de `grifo.xml` (sin cambios en el formato de los mensajes), el Excel y el resumen |
