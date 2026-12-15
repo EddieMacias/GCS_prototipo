@@ -21,7 +21,7 @@ typedef struct __mavlink_ugv_control_status_t {
  float psi_ref; /*< [deg] Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING.*/
  float psi; /*< [deg] Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED.*/
  float r_ref; /*< [deg/s] Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa).*/
- float r; /*< [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).*/
+ float r; /*< [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo).*/
  int16_t u_l; /*< [d%] Salida del PID izquierdo.*/
  int16_t u_r; /*< [d%] Salida del PID derecho.*/
  uint16_t servo_pwm; /*< [us] PWM enviado al servo de dirección.*/
@@ -114,7 +114,7 @@ typedef struct __mavlink_ugv_control_status_t {
  * @param psi_ref [deg] Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING.
  * @param psi [deg] Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED.
  * @param r_ref [deg/s] Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa).
- * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).
+ * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo).
  * @param ref_source  De dónde salen las referencias en este instante.
  * @return length of the message in bytes (excluding serial stream start sign)
  */
@@ -197,7 +197,7 @@ static inline uint16_t mavlink_msg_ugv_control_status_pack(uint8_t system_id, ui
  * @param psi_ref [deg] Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING.
  * @param psi [deg] Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED.
  * @param r_ref [deg/s] Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa).
- * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).
+ * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo).
  * @param ref_source  De dónde salen las referencias en este instante.
  * @return length of the message in bytes (excluding serial stream start sign)
  */
@@ -283,7 +283,7 @@ static inline uint16_t mavlink_msg_ugv_control_status_pack_status(uint8_t system
  * @param psi_ref [deg] Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING.
  * @param psi [deg] Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED.
  * @param r_ref [deg/s] Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa).
- * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).
+ * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo).
  * @param ref_source  De dónde salen las referencias en este instante.
  * @return length of the message in bytes (excluding serial stream start sign)
  */
@@ -405,7 +405,7 @@ static inline uint16_t mavlink_msg_ugv_control_status_encode_status(uint8_t syst
  * @param psi_ref [deg] Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING.
  * @param psi [deg] Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED.
  * @param r_ref [deg/s] Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa).
- * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).
+ * @param r [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo).
  * @param ref_source  De dónde salen las referencias en este instante.
  */
 #ifdef MAVLINK_USE_CONVENIENCE_FUNCTIONS
@@ -713,7 +713,7 @@ static inline float mavlink_msg_ugv_control_status_get_r_ref(const mavlink_messa
 /**
  * @brief Get field r from ugv_control_status message
  *
- * @return [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).
+ * @return [deg/s] Velocidad de guiñada medida (giróscopo, sin sesgo).
  */
 static inline float mavlink_msg_ugv_control_status_get_r(const mavlink_message_t* msg)
 {

@@ -92,7 +92,7 @@ Cambios respecto a lo definido antes: `UGV_TIME_SYNC` → **`GRIFO_TIME_SYNC`** 
 |---:|---|---|---|---|
 | 0 | **XBEE**: recepción de datos del XBee | llegó un paquete MAVLink válido de GRIFO (`HEARTBEAT` cada 1 s) | `FSDATALINK` (2 s) | XBEE |
 | 1 | **GPS**: UART del M9N | llegó una frase NMEA válida | 1.5 s | GPS |
-| 2 | **IMU**: UART de la BNO085 | llegó una trama válida | 1.0 s | IMU |
+| 2 | **IMU**: UART de la IMU Yahboom CMP10A | llegó una trama válida | 1.0 s | IMU |
 | 3 | **RC**: canal de modo de la radio | hay pulso válido en el canal de modo y la radio no está en failsafe | `FSRC` (1 s) | RC |
 | 4 | **DGPS**: UART del ZED-F9P, **opcional** | llegó una frase válida (0 e INSTALADOS = 0 mientras no esté) | 1.5 s | DGPS, opcional |
 | 5 | **RPI**: UART de la Raspberry Pi 4 | llegó su `HEARTBEAT` | 2.0 s | Barómetro (I²C) |
@@ -261,7 +261,7 @@ GRIFO                                              Vehículo (Zynq)
 - **Métricas en GRIFO** (sobrepaso, subida 10–90 %, establecimiento ±2 %, error permanente; RMS en señales que no son escalón): con el vehículo real salen de `GRIFO_TUNING_STATUS` a 5 Hz y son **aproximadas**. El tiempo del escalón se cuenta desde que la Zynq **aplica** la consigna (`seq` del eco), no desde que GRIFO la envía.
 
 - **Rumbo del UGV = fusión IMU + GPS** (en la Zynq, a 100 Hz). Con `DIRVARIABLE = 0`, la variable medida es el rumbo **fusionado**:
-  - **corto plazo, giróscopo** de la BNO085: integra la velocidad de guiñada en cada tick (rápido y suave, pero se desvía);
+  - **corto plazo, giróscopo** de la IMU (Yahboom CMP10A): integra la velocidad de guiñada en cada tick (rápido y suave, pero se desvía);
   - **largo plazo, rumbo de avance del GPS** (M9N, o ZED-F9P con RTK): corrige el rumbo y el sesgo del giróscopo solo cuando la velocidad supera un umbral (~0.3–0.5 m/s); parado no hay rumbo del GPS y se sigue con el giróscopo (o el magnetómetro como respaldo, con `DECLINACION`, porque el GPS da norte verdadero);
   - por eso **el lazo de rumbo se sintoniza en el suelo, avanzando** (`aux`), nunca en el banco;
   - el estimador forma parte de la planta: un salto cuando llega una corrección del GPS el PID lo ve como una perturbación. El **log de la SD** debe guardar, a 100 Hz y con el `test_id`: rumbo fusionado, rumbo de avance del GPS crudo (y su velocidad), velocidad de guiñada del giróscopo y sesgo estimado. Así en MATLAB se separa lo que es del controlador y lo que es del estimador;
@@ -513,8 +513,8 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Confirmar el bus del barómetro del quad y su frecuencia.
 - Definir los modos propios del quad (despegue, aterrizaje) cuando se desarrolle su autopiloto.
 - Sintonización: confirmar que el PID de la Zynq (Simulink) tiene la forma de 4.10 (derivada sobre la medida, anti-windup por recorte) y las unidades de las ganancias (motores: m/s → % PWM). Si no, ajustar el simulador de GRIFO para que coincida.
-- Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el magnetómetro (fase 2) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
-- IMU (10.2): en la fase 1, comprobar si el yaw de UART-RVC es absoluto o relativo al arranque, y hacer la prueba de signos.
+- Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el rumbo de 9 ejes (magnetómetro) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
+- IMU (10.2): configurarla a 115200 y 100 Hz desde el programa de Yahboom, calibrar el acelerómetro montada en el UGV y hacer la prueba de signos.
 - Encoders (10.3): medir las cuentas por vuelta de rueda (¿2048 u 11–16 pulsos por vuelta del motor?) y la reducción real.
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
@@ -588,74 +588,80 @@ Error esperado: el M9N saca el NMEA unos decenas de ms después de la época, y 
 
 **Log de la SD.** Todas las frases NMEA crudas, cada una con el tick de su `$` (≈ 2.3 kB/s). Así se puede reprocesar el GPS en MATLAB sin depender del parser.
 
-### 10.2 IMU · CEVA BNO085
+### 10.2 IMU · Yahboom 10 ejes (módulo CMP10A)
 
 | | |
 |---|---|
-| Montaje | **Alineada con los ejes del UGV** (sin rotación de montaje) |
-| Modo (jumper PS1/PS0) | **Fase 1: UART-RVC** (`01`) · **Fase 2: UART SH-2** (`10`). El I²C (`00`) se descarta: la BNO085 estira el reloj y el controlador I²C del PS se bloquea |
-| Conexión | UART al **PS**, directa (sin Arduino ni IP core) |
-| Parser | C en el PS, por interrupciones (igual que el GPS: la interrupción guarda bytes y captura el tick) |
+| Módulo | Yahboom IMU de 10 ejes con núcleo **CMP10A**, versión sin GPS: giróscopo, acelerómetro, magnetómetro y barómetro, con su propio procesador que calcula la actitud (filtro de Kalman) |
+| Alimentación | 3,3–5 V (regulador propio). Pines TTL compatibles con 3,3 V: **va directa a la Zybo** |
+| Conexión | Pines TX/RX/GND/5V → **AXI UART Lite · IMU a 115200** (PL) → CPU0. El USB-C (CP2102) es solo para configurarla desde el PC |
+| Protocolo | Estilo WitMotion: tramas de **11 bytes** que empiezan por `0x55` |
+| Parser | C en la CPU0, por interrupciones: la interrupción guarda bytes y captura el tick (`sdk/src/comun/imu_cmp10a.c` en GRIFO_Zynq) |
 | Bit en SENSOR STATUS | 2 (`IMU`) · timeout 1.0 s |
 
-#### Fase 1 · UART-RVC (para empezar)
+Sustituye a la BNO085: ya no hay fase 1 / fase 2. **El giróscopo está desde el principio**, la UART va a 115200 como las demás y no hace falta el Clocking Wizard.
 
-**UART 115200 8N1, 100 Hz fijos**, sin configurar nada: al encender, la BNO085 empieza a enviar. Trama fija de **19 bytes** (little-endian):
+#### Configuración (una vez, desde el programa de Yahboom para PC por USB)
 
-| Byte | Campo | Tipo | Unidad |
+La configuración se guarda en el módulo. Los valores de fábrica son **9600 baudios y 10 Hz**, que no sirven para el control.
+
+| Ajuste en el programa | Registro | Valor para GRIFO | Fábrica |
 |---|---|---|---|
-| 0–1 | cabecera `0xAA 0xAA` | — | — |
-| 2 | índice (suma 1 por trama) | uint8 | — |
-| 3–4 | yaw | int16 | 0.01° |
-| 5–6 | pitch | int16 | 0.01° |
-| 7–8 | roll | int16 | 0.01° |
-| 9–10 · 11–12 · 13–14 | aceleración X · Y · Z | int16 | mg |
-| 15–17 | reservado | — | — |
-| 18 | checksum = suma de los bytes 2 a 17 (módulo 256) | uint8 | — |
+| Communication Rate | `BAUD` (0x04) | **115200** | 9600 |
+| Output Rate | `RRATE` (0x03) | **100 Hz** (código `0x09`) | 10 Hz (`0x06`) |
+| Content | `RSW` (0x02) | **Acceleration + Velocity + Angle** (`0x000E`); añadir Mag (`0x001E`) solo si se usa el rumbo de 9 ejes | — |
+| Algorithm | `AXIS6` (0x24) | **6 ejes** (`1`) para empezar; 9 ejes (`0`) cuando la IMU esté en su sitio y con el magnetómetro calibrado | — |
+| Installation direction | `ORIENT` (0x23) | Horizontal | Horizontal |
+| Gyro stabilization | — | Activado (corrige solo el sesgo del giróscopo cuando está quieta) | Activado |
 
-Ocupa 1 900 B/s (16 % de la UART).
+Ocupa 3 tramas × 11 B × 100 Hz = **3 300 B/s, el 29 % de la UART** (38 % con el magnetómetro).
+
+Si algún día hay que configurarla desde la Zynq, los comandos son de 5 bytes `FF AA reg dato_bajo dato_alto`:
+desbloquear `FF AA 69 88 B5` → escribir los registros → guardar `FF AA 00 00 00`.
+(El código de cada velocidad en `BAUD` no está en la documentación revisada: cambiarla siempre desde el programa del PC.)
+
+#### Tramas que se usan
+
+Cada trama: `0x55`, tipo, 8 bytes de datos (4 × int16 little-endian) y checksum = suma de los 10 bytes anteriores (módulo 256).
+
+| Tipo | Contenido | Escala |
+|---|---|---|
+| `0x51` | Aceleración X, Y, Z (+ temperatura) | valor / 32768 × 16 g |
+| `0x52` | Velocidad angular X, Y, Z | valor / 32768 × 2000 °/s |
+| `0x53` | Ángulos roll, pitch, yaw | valor / 32768 × 180 ° (±180°) |
+| `0x54` | Campo magnético X, Y, Z | crudo (solo 9 ejes y log) |
+
+El 4.º valor de `0x51`–`0x53` (temperatura o versión) solo va al log.
 
 **Reglas del parser.**
-- Sincronizar con `0xAA 0xAA` y leer 17 bytes más. Checksum bien → `frames_ok[2]++`; mal → `frames_err[2]++` y volver a buscar la cabecera.
-- Si el **índice** salta más de 1, se perdieron tramas: sumar la diferencia en `frames_err[2]`.
-- Guardar con cada trama el tick capturado en su primer `0xAA`.
+- Buscar `0x55`, leer 10 bytes más y comprobar el checksum. Bien → `frames_ok[2]++`; mal → `frames_err[2]++` y volver a buscar `0x55` desde el byte siguiente.
+- El conjunto `0x51`+`0x52`+`0x53` de un mismo instante llega seguido: la medida se da por **completa al llegar la `0x53`**, con el tick capturado en el `0x55` de la `0x51`.
+- Si pasan más de 20 ms sin un conjunto completo (100 Hz → 10 ms), se cuenta como perdido en `frames_err[2]`.
 
-**Limitaciones de la fase 1.**
-- **No hay giróscopo**: no hay velocidad de guiñada medida. El lazo de guiñada (`DIRVARIABLE = 1`) y la cascada esperan a la fase 2.
-- La BNO085 calcula el yaw internamente, con sus propias correcciones, que no se pueden controlar.
-- **Comprobar en la primera prueba** si el yaw es **absoluto** (respecto al norte magnético) o **relativo** al arranque. Prueba: encender el UGV dos veces apuntando a sitios distintos; si al arrancar marca siempre ~0°, es relativo.
+**Calibraciones** (desde el programa del PC, con la IMU ya montada en el UGV):
+- **Acelerómetro:** el UGV en una superficie horizontal → *Acceleration* y *Angle Reference*. Roll y pitch quedan cerca de 0°.
+- **Magnetómetro** (solo para 9 ejes): girar el UGV completo despacio, más de 360° sobre cada eje, con la IMU a **más de 20 cm** de motores, batería y cables de potencia.
+- **Poner el rumbo a 0** (solo 6 ejes): *Reset Z axis angle*. GRIFO no lo necesita, porque la fusión toma el rumbo del GPS.
 
-#### Fase 2 · UART SH-2 (para la fusión)
+#### Ejes y signos
 
-- **UART 3 000 000 baudios 8N1.** En el PS, con el reloj de la UART a 100 MHz: CD = 3, BDIV = 10 → 3.03 Mbaud (+1 %, aceptable). Confirmar el reloj real del diseño.
-- Protocolo SHTP sobre UART (tramas con `0x7E`, escape `0x7D`). Del PS a la BNO hay que dejar **≥ 100 µs entre bytes**.
-- Usar la **librería oficial de CEVA** (`sh2`, en C, de código abierto). Solo hay que escribir su HAL: abrir, cerrar, leer y escribir la UART, y `getTimeUs` (con el tick y el subtick de la PL, o el temporizador global del PS).
+GRIFO y MAVLink usan **NED**: X adelante, Y a la derecha, Z abajo; el rumbo crece **girando a la derecha** (0° = norte).
+El módulo usa **Z arriba**: su yaw y su giro en Z crecen girando a la **izquierda**. Con la IMU montada con su eje **X hacia el frente** del UGV, la conversión propuesta es:
 
-Informes a pedir:
+| Magnitud NED | Desde la IMU | Verificar |
+|---|---|---|
+| Velocidad de guiñada `r` | **−gz** | girar a la derecha → `r` positiva |
+| Rumbo relativo (6 ejes) | **−yaw** | girar a la derecha → aumenta |
+| Rumbo absoluto (9 ejes) | **90° − yaw** (con yaw = 0 su eje Y apunta al norte) | apuntar el frente al norte → ~0° + `DECLINACION` |
+| Pitch | pitch o −pitch | levantar el frente → positivo |
+| Roll | roll o −roll | bajar el lado derecho → positivo |
 
-| Informe | ID | Frecuencia | Para qué |
-|---|---|---|---|
-| Game Rotation Vector | 0x08 | 100 Hz | Orientación **sin magnetómetro** (no le afectan los motores) |
-| Gyroscope Calibrated | 0x02 | 100 Hz | Velocidad de giro: la fusión, el lazo de guiñada y la cascada |
-| Rotation Vector | 0x05 | 10 Hz | Orientación **con magnetómetro** y precisión estimada: rumbo de respaldo con el UGV parado |
-| Accelerometer | 0x01 | 50 Hz | Solo para el log (vibraciones, golpes) |
-
-#### Ejes y signos (vale para las dos fases)
-
-GRIFO y MAVLink usan **NED**: X adelante, Y a la derecha, Z abajo. El rumbo crece **girando a la derecha** (sentido horario, 0° = norte). La BNO085 usa Z **arriba**, así que el yaw suele crecer girando a la **izquierda**. Prueba de signos con el UGV en la mesa, que se hace una vez y se fija en el código:
-
-| Movimiento | Lo que debe dar tras la conversión |
-|---|---|
-| Girar el UGV a la derecha | el rumbo **aumenta** (si disminuye: ψ = −yaw) |
-| Levantar el frente | pitch **positivo** |
-| Bajar el lado derecho | roll **positivo** |
-| Girar a la derecha (fase 2) | velocidad de guiñada `r` **positiva** |
+**La tabla se confirma con la prueba de signos** en la mesa la primera vez, y los signos quedan fijos en el código (`imu_cmp10a.h`).
 
 #### Fusión del rumbo (IMU + GPS) · filtro complementario
 
-Se ejecuta en el PS a **100 Hz** (con cada trama de la IMU) y es la misma en las dos fases. Solo cambia de dónde sale el giro de cada paso:
-- **fase 1:** Δψ = diferencia del yaw RVC entre dos tramas (convertido a NED y ajustado a ±180°);
-- **fase 2:** Δψ = (r − b̂) · dt, con r del giróscopo y b̂ el sesgo estimado.
+Se ejecuta en la CPU0 a **100 Hz**, con cada medida completa de la IMU. El giro de cada paso sale del giróscopo:
+Δψ = (r − b̂) · dt, con r = −gz (NED) y b̂ el sesgo estimado. El yaw que calcula el propio módulo solo va al log (y sirve para comparar).
 
 ```
 Cada trama de la IMU (100 Hz):
@@ -665,12 +671,12 @@ Cada época del GPS (5 Hz), solo si es fiable:
     v_gps > FUSVMIN  y  el UGV va hacia adelante (encoders)  y  fix 3D o mejor  y  cog válido
     e  = ajustar_±180( cog_gps − ψ̂ )
     ψ̂ ← ψ̂ + (dt_gps / FUSTAU) · e        (corrige el rumbo)
-    b̂ ← b̂ − FUSKBIAS · e · dt_gps        (corrige el sesgo del giróscopo; solo fase 2)
+    b̂ ← b̂ − FUSKBIAS · e · dt_gps        (corrige el sesgo del giróscopo)
 ```
 
 - **Por qué funciona:** el giróscopo es bueno a corto plazo pero se desvía; el rumbo de avance del GPS no se desvía, pero solo existe en movimiento y es ruidoso. Con `FUSTAU` de 5–10 s, el GPS corrige despacio y el ruido no pasa al rumbo.
 - **Hacia adelante:** con un Ackermann a baja velocidad, el rumbo de avance del GPS coincide con el rumbo del vehículo. En **marcha atrás** difiere 180°, por eso solo se corrige avanzando.
-- **Arranque:** mientras no haya rumbo inicial, ψ̂ no es válido y el Checklist debe marcarlo. Se inicializa con el primer `cog` fiable (avanzando unos metros) o, en la fase 2, con el Rotation Vector con magnetómetro + `DECLINACION`.
+- **Arranque:** mientras no haya rumbo inicial, ψ̂ no es válido y el Checklist debe marcarlo. Se inicializa con el primer `cog` fiable (avanzando unos metros) o, con el algoritmo de 9 ejes, con el rumbo absoluto de la IMU + `DECLINACION`.
 - El GPS da **norte verdadero**: `DECLINACION` solo se usa con el rumbo del magnetómetro.
 
 Parámetros propuestos (se añadirán a la pestaña Plataforma UGV cuando se programe la fusión):
@@ -679,16 +685,16 @@ Parámetros propuestos (se añadirán a la pestaña Plataforma UGV cuando se pro
 |---|---|---|---|---|
 | `FUSTAU` | Constante de tiempo de la corrección del GPS | s | 1..60 | 8 |
 | `FUSVMIN` | Velocidad mínima para usar el rumbo del GPS | m/s | 0.1..2 | 0.5 |
-| `FUSKBIAS` | Ganancia de la corrección del sesgo (fase 2) | 1/s | 0..0.1 | 0.01 |
+| `FUSKBIAS` | Ganancia de la corrección del sesgo del giróscopo | 1/s | 0..0.1 | 0.01 |
 
 #### Qué va a GRIFO y qué al log
 
 | Destino | Qué | Frecuencia |
 |---|---|---|
-| XBee → GRIFO | `ATTITUDE`: roll, pitch, **yaw = ψ̂ fusionado**; `rollspeed`/`pitchspeed`/`yawspeed` del giróscopo (fase 2; 0 en la fase 1) | 5 Hz |
+| XBee → GRIFO | `ATTITUDE`: roll, pitch, **yaw = ψ̂ fusionado**; `rollspeed`/`pitchspeed`/`yawspeed` del giróscopo | 5 Hz |
 | XBee → GRIFO | `GLOBAL_POSITION_INT.hdg` = ψ̂ (cdeg) | 5 Hz |
 | XBee → GRIFO | `GRIFO_SENSOR_HEALTH`: bit 2 de `status`, `frames_ok[2]`, `frames_err[2]` | 5 Hz |
-| Log de la SD | Trama cruda de la IMU con su tick (fase 1: 19 B a 100 Hz ≈ 1.9 kB/s) | 100 Hz |
+| Log de la SD | Tramas crudas de la IMU con su tick (3 × 11 B a 100 Hz ≈ 3.3 kB/s) | 100 Hz |
 | Log de la SD | ψ̂, yaw de la IMU, `cog` del GPS, velocidad del GPS, b̂ y un indicador "corrigió en esta época" | 100 Hz (los del GPS, 5 Hz) |
 
 ### 10.3 Encoders de las ruedas traseras
@@ -909,7 +915,7 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
 
 | Sensor | Mide | Conexión | Comentario |
 |---|---|---|---|
-| **INA226** (recomendado) | Voltaje (hasta 36 V) **y corriente** (con una resistencia shunt) | I²C a 3.3 V | Preciso. No estira el reloj: el I²C del PS funciona bien con él (el problema era solo la BNO085) |
+| **INA226** (recomendado) | Voltaje (hasta 36 V) **y corriente** (con una resistencia shunt) | I²C a 3.3 V | Preciso. No estira el reloj: el I²C del PS funciona bien con él (el problema era solo la antigua BNO085) |
 | Módulo de potencia analógico (tipo "power module" de drones) | Voltaje y corriente como dos tensiones analógicas | XADC de la Zynq (con divisor a 0–1 V) | Sin bus, pero hay que calibrarlo |
 | Divisor de voltaje (módulo "0–25 V") | Solo voltaje | XADC (con divisor a 0–1 V) | Lo más barato; sin corriente no se puede contar la carga consumida |
 
@@ -1058,8 +1064,8 @@ Frecuencias a tierra: perfil **NORMAL** (sección 6). "Log" = solo en la SD.
 | | `gps.hdop_x100` | × 100 | 5 Hz | `GPS_RAW_INT.eph`, `.epv` | 1 Hz |
 | | `gps.h_acc_m`, `gps.v_acc_m` | mm | 5 Hz | `GPS_RAW_INT.h_acc`, `.v_acc` | 1 Hz |
 | | `gps.utc_us` (+ `hora_gps`, `min_gps`, `seg_gps`) | µs desde 1970 | 5 Hz | `GPS_RAW_INT.time_usec`, `GRIFO_TIME_SYNC` | 1 Hz |
-| **IMU BNO085** | `imu.yaw`, `imu.pitch`, `imu.roll` | ° (NED, tras la prueba de signos) | 100 Hz | (el yaw crudo, solo log; ver 11.2) | log |
-| | `imu.p_dps`, `imu.q_dps`, `imu.r_dps` | °/s (fase 2) | 100 Hz | `ATTITUDE.rollspeed`, `.pitchspeed`, `.yawspeed` (rad/s) | 5 Hz |
+| **IMU Yahboom CMP10A** | `imu.yaw`, `imu.pitch`, `imu.roll` | ° (NED, tras la prueba de signos) | 100 Hz | (el yaw crudo, solo log; ver 11.2) | log |
+| | `imu.p_dps`, `imu.q_dps`, `imu.r_dps` | °/s (NED) | 100 Hz | `ATTITUDE.rollspeed`, `.pitchspeed`, `.yawspeed` (rad/s) | 5 Hz |
 | | `imu.ax_mg`, `imu.ay_mg`, `imu.az_mg` | mg | 100 Hz | — | log |
 | **Encoders** | `motores.cuentas_r`, `motores.cuentas_l` | cuentas ×4 (int32) | 100 Hz | — | log |
 | | `motores.wr`, `motores.wl` | rad/s | 100 Hz | `UGV_CONTROL_STATUS.wl`, `.wr` | 5 Hz |

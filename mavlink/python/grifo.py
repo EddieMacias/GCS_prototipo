@@ -382,7 +382,7 @@ enums["GRIFO_UGV_SENSOR"][0] = EnumEntry("GRIFO_UGV_SENSOR_XBEE", """Recepción 
 GRIFO_UGV_SENSOR_GPS = 1
 enums["GRIFO_UGV_SENSOR"][1] = EnumEntry("GRIFO_UGV_SENSOR_GPS", """Recepción UART del GPS u-blox M9N (frases NMEA válidas).""")
 GRIFO_UGV_SENSOR_IMU = 2
-enums["GRIFO_UGV_SENSOR"][2] = EnumEntry("GRIFO_UGV_SENSOR_IMU", """Recepción UART de la IMU BNO085 (tramas válidas).""")
+enums["GRIFO_UGV_SENSOR"][2] = EnumEntry("GRIFO_UGV_SENSOR_IMU", """Recepción UART de la IMU Yahboom CMP10A (tramas válidas).""")
 GRIFO_UGV_SENSOR_RC = 3
 enums["GRIFO_UGV_SENSOR"][3] = EnumEntry("GRIFO_UGV_SENSOR_RC", """Recepción del canal de modo de la radio Futaba (PWM medido en la PL, sin failsafe).""")
 GRIFO_UGV_SENSOR_DGPS = 4
@@ -404,7 +404,7 @@ enums["GRIFO_UAV_SENSOR"][0] = EnumEntry("GRIFO_UAV_SENSOR_XBEE", """Recepción 
 GRIFO_UAV_SENSOR_GPS = 1
 enums["GRIFO_UAV_SENSOR"][1] = EnumEntry("GRIFO_UAV_SENSOR_GPS", """GPS u-blox M9N (UART).""")
 GRIFO_UAV_SENSOR_IMU = 2
-enums["GRIFO_UAV_SENSOR"][2] = EnumEntry("GRIFO_UAV_SENSOR_IMU", """IMU BNO085 (UART).""")
+enums["GRIFO_UAV_SENSOR"][2] = EnumEntry("GRIFO_UAV_SENSOR_IMU", """IMU (UART).""")
 GRIFO_UAV_SENSOR_RC = 3
 enums["GRIFO_UAV_SENSOR"][3] = EnumEntry("GRIFO_UAV_SENSOR_RC", """Radio Futaba (PWM por canal en la PL).""")
 GRIFO_UAV_SENSOR_DGPS = 4
@@ -19899,7 +19899,7 @@ class MAVLink(object):
         psi_ref                   : Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING. [deg] (type:float)
         psi                       : Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED. [deg] (type:float)
         r_ref                     : Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa). [deg/s] (type:float)
-        r                         : Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC). [deg/s] (type:float)
+        r                         : Velocidad de guiñada medida (giróscopo, sin sesgo). [deg/s] (type:float)
         ref_source                : De dónde salen las referencias en este instante. (type:uint8_t, values:GRIFO_REF_SOURCE)
 
         """
@@ -19929,7 +19929,7 @@ class MAVLink(object):
         psi_ref                   : Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING. [deg] (type:float)
         psi                       : Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED. [deg] (type:float)
         r_ref                     : Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa). [deg/s] (type:float)
-        r                         : Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC). [deg/s] (type:float)
+        r                         : Velocidad de guiñada medida (giróscopo, sin sesgo). [deg/s] (type:float)
         ref_source                : De dónde salen las referencias en este instante. (type:uint8_t, values:GRIFO_REF_SOURCE)
 
         """

@@ -23,7 +23,7 @@ QVector<SaludSistema::InfoSensor> SaludSistema::perfilSensores(Vehiculo v)
         return {
             {"enlace", "Enlace XBee (MAVLink)", "XBee-PRO 900HP · 115200", 3000, 2},
             {"gps",    "GPS1 u-blox M9N",       "UART Zynq · NMEA",         1500, 10},
-            {"imu",    "IMU BNO085",            "UART Zynq · UART-RVC",     1000, 100},
+            {"imu",    "IMU Yahboom CMP10A",    "UART Zynq · 115200",       1000, 100},
             {"rc",     "Radio Futaba",          "PWM por canal · PL",       1000, 50},
             {"gps2",   "DGPS u-blox ZED-F9P (RTK)", "UART Zynq · NMEA",     1500, 10, true},
             {"baro",   "Barómetro",             "I²C Zynq",                 1000, 50},
@@ -31,7 +31,7 @@ QVector<SaludSistema::InfoSensor> SaludSistema::perfilSensores(Vehiculo v)
     return {
         {"enlace", "Enlace XBee (MAVLink)", "XBee-PRO 900HP · 115200", 3000, 2},       // bit 0
         {"gps",    "GPS1 u-blox M9N",       "UART Zynq · NMEA",         1500, 10},       // bit 1
-        {"imu",    "IMU BNO085",            "UART Zynq · UART-RVC",     1000, 100},      // bit 2
+        {"imu",    "IMU Yahboom CMP10A",    "UART Zynq · 115200",       1000, 100},      // bit 2
         {"rc",     "Radio Futaba",          "PWM por canal · PL",       1000, 50},       // bit 3
         {"gps2",   "DGPS u-blox ZED-F9P (RTK)", "UART Zynq · NMEA",     1500, 10, true}, // bit 4
         {"rpi",    "Raspberry Pi 4",        "UART Zynq ↔ RPi4",         2000, 1},        // bit 5

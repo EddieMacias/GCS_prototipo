@@ -33,7 +33,7 @@
 enum {
     SENSOR_BIT_XBEE  = 0,   /* BIT0 - RECEPCION DATOS XBEE (paquetes de GRIFO)      timeout FSDATALINK */
     SENSOR_BIT_GPS   = 1,   /* BIT1 - RECEPCION UART DE GPS (M9N, NMEA)             timeout 1.5 s      */
-    SENSOR_BIT_IMU   = 2,   /* BIT2 - RECEPCION UART IMU (BNO085)                   timeout 1.0 s      */
+    SENSOR_BIT_IMU   = 2,   /* BIT2 - RECEPCION UART IMU (Yahboom CMP10A)           timeout 1.0 s      */
     SENSOR_BIT_RC    = 3,   /* BIT3 - RECEPCION CANAL MODO RADIOCONTROL             timeout FSRC       */
     SENSOR_BIT_DGPS  = 4,   /* BIT4 - RECEPCION UART DGPS (ZED-F9P, opcional)       timeout 1.5 s      */
     SENSOR_BIT_RPI   = 5,   /* BIT5 - RECEPCION UART RASPBERRY (HEARTBEAT)          timeout 2.0 s      */
@@ -70,16 +70,18 @@ typedef struct {                                  /* ---------- GPS_RAW_INT (1 H
 
 /* ===================================== IMU ======================================== */
 typedef struct {                                  /* ---------- ATTITUDE (5 Hz) */
-    float    yaw, pitch, roll;                    /* °, NED, tras la prueba de signos (yaw crudo: solo log) */
-    float    p_dps, q_dps, r_dps;                 /* .rollspeed/.pitchspeed/.yawspeed (rad/s) — fase SH-2 */
+    float    yaw, pitch, roll;                    /* °, NED, tras la prueba de signos (yaw del módulo: solo log) */
+    float    p_dps, q_dps, r_dps;                 /* °/s NED → .rollspeed/.pitchspeed/.yawspeed (rad/s) */
     int16_t  ax_mg, ay_mg, az_mg;                 /* solo log */
-    uint8_t  indice;                              /* índice de la trama RVC (detecta pérdidas) */
+    int16_t  temp_cc;                             /* temperatura del módulo, centésimas de °C (log) */
+    uint32_t tick_medida;                         /* tick capturado en el 0x55 de la trama 0x51 */
+    uint8_t  medida_nueva;                        /* 1 = hay un conjunto 0x51+0x52+0x53 sin usar */
 } Imu;
 
 /* ================================ FUSIÓN (rumbo) ================================== */
 typedef struct {                                  /* ---------- ATTITUDE.yaw, GLOBAL_POSITION_INT.hdg */
     float    rumbo_fusionado;                     /* ψ̂, ° 0..360 NED: el que usa el control */
-    float    sesgo_gyro_dps;                      /* b̂ (fase SH-2) */
+    float    sesgo_gyro_dps;                      /* b̂, sesgo del giróscopo estimado por la fusión */
     uint8_t  rumbo_valido;                        /* 0 hasta inicializarlo (el Checklist lo exige) */
 } Fusion;
 

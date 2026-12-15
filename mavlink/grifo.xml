@@ -54,7 +54,7 @@
       <description>Bit de cada sensor del UGV en el byte SENSOR STATUS (GRIFO_SENSOR_HEALTH.status y .present) y posición en los arreglos frames_ok / frames_err.</description>
       <entry value="0" name="GRIFO_UGV_SENSOR_XBEE"><description>Recepción de datos del XBee (paquetes MAVLink válidos de la GCS).</description></entry>
       <entry value="1" name="GRIFO_UGV_SENSOR_GPS"><description>Recepción UART del GPS u-blox M9N (frases NMEA válidas).</description></entry>
-      <entry value="2" name="GRIFO_UGV_SENSOR_IMU"><description>Recepción UART de la IMU BNO085 (tramas válidas).</description></entry>
+      <entry value="2" name="GRIFO_UGV_SENSOR_IMU"><description>Recepción UART de la IMU Yahboom CMP10A (tramas válidas).</description></entry>
       <entry value="3" name="GRIFO_UGV_SENSOR_RC"><description>Recepción del canal de modo de la radio Futaba (PWM medido en la PL, sin failsafe).</description></entry>
       <entry value="4" name="GRIFO_UGV_SENSOR_DGPS"><description>Recepción UART del DGPS u-blox ZED-F9P (RTK). Opcional.</description></entry>
       <entry value="5" name="GRIFO_UGV_SENSOR_RPI"><description>Recepción UART de la Raspberry Pi 4 (HEARTBEAT MAVLink).</description></entry>
@@ -66,7 +66,7 @@
       <description>Bit de cada sensor del Quadcopter en el byte SENSOR STATUS y posición en frames_ok / frames_err (mismo orden que el UGV en los bits 0-4).</description>
       <entry value="0" name="GRIFO_UAV_SENSOR_XBEE"><description>Recepción de datos del XBee.</description></entry>
       <entry value="1" name="GRIFO_UAV_SENSOR_GPS"><description>GPS u-blox M9N (UART).</description></entry>
-      <entry value="2" name="GRIFO_UAV_SENSOR_IMU"><description>IMU BNO085 (UART).</description></entry>
+      <entry value="2" name="GRIFO_UAV_SENSOR_IMU"><description>IMU (UART).</description></entry>
       <entry value="3" name="GRIFO_UAV_SENSOR_RC"><description>Radio Futaba (PWM por canal en la PL).</description></entry>
       <entry value="4" name="GRIFO_UAV_SENSOR_DGPS"><description>DGPS u-blox ZED-F9P (RTK). Opcional.</description></entry>
       <entry value="5" name="GRIFO_UAV_SENSOR_BARO"><description>Barómetro (I2C).</description></entry>
@@ -167,7 +167,7 @@
       <field type="float" name="psi_ref" units="deg">Rumbo (heading) de referencia, 0..360, NED (0 = norte, horario). Del guiado en AUTO; de GRIFO en TUNING.</field>
       <field type="float" name="psi" units="deg">Rumbo medido: el FUSIONADO IMU + GPS, 0..360, NED.</field>
       <field type="float" name="r_ref" units="deg/s">Velocidad de guiñada de referencia (lazo interno de la cascada; 0 si no se usa).</field>
-      <field type="float" name="r" units="deg/s">Velocidad de guiñada medida (giróscopo, sin sesgo; 0 en la fase UART-RVC).</field>
+      <field type="float" name="r" units="deg/s">Velocidad de guiñada medida (giróscopo, sin sesgo).</field>
       <field type="uint8_t" name="ref_source" enum="GRIFO_REF_SOURCE">De dónde salen las referencias en este instante.</field>
     </message>
 

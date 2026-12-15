@@ -54,7 +54,7 @@ typedef enum GRIFO_UGV_SENSOR
 {
    GRIFO_UGV_SENSOR_XBEE=0, /* Recepción de datos del XBee (paquetes MAVLink válidos de la GCS). | */
    GRIFO_UGV_SENSOR_GPS=1, /* Recepción UART del GPS u-blox M9N (frases NMEA válidas). | */
-   GRIFO_UGV_SENSOR_IMU=2, /* Recepción UART de la IMU BNO085 (tramas válidas). | */
+   GRIFO_UGV_SENSOR_IMU=2, /* Recepción UART de la IMU Yahboom CMP10A (tramas válidas). | */
    GRIFO_UGV_SENSOR_RC=3, /* Recepción del canal de modo de la radio Futaba (PWM medido en la PL, sin failsafe). | */
    GRIFO_UGV_SENSOR_DGPS=4, /* Recepción UART del DGPS u-blox ZED-F9P (RTK). Opcional. | */
    GRIFO_UGV_SENSOR_RPI=5, /* Recepción UART de la Raspberry Pi 4 (HEARTBEAT MAVLink). | */
@@ -71,7 +71,7 @@ typedef enum GRIFO_UAV_SENSOR
 {
    GRIFO_UAV_SENSOR_XBEE=0, /* Recepción de datos del XBee. | */
    GRIFO_UAV_SENSOR_GPS=1, /* GPS u-blox M9N (UART). | */
-   GRIFO_UAV_SENSOR_IMU=2, /* IMU BNO085 (UART). | */
+   GRIFO_UAV_SENSOR_IMU=2, /* IMU (UART). | */
    GRIFO_UAV_SENSOR_RC=3, /* Radio Futaba (PWM por canal en la PL). | */
    GRIFO_UAV_SENSOR_DGPS=4, /* DGPS u-blox ZED-F9P (RTK). Opcional. | */
    GRIFO_UAV_SENSOR_BARO=5, /* Barómetro (I2C). | */
