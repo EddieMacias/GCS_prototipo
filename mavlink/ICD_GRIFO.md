@@ -677,7 +677,7 @@ El módulo usa **Z arriba**: su yaw y su giro en Z crecen girando a la **izquier
 
 #### Fusión del rumbo (IMU + GPS) · filtro complementario
 
-Se ejecuta en la CPU0 a **100 Hz**, con cada medida completa de la IMU. El giro de cada paso sale del giróscopo:
+Se ejecuta en la **CPU1** (control) a **100 Hz**, con la medida de la IMU que le publica la CPU0. El giro de cada paso sale del giróscopo:
 Δψ = (r − b̂) · dt, con r = −gz (NED) y b̂ el sesgo estimado. El yaw que calcula el propio módulo solo va al log (y sirve para comparar).
 
 ```
@@ -941,7 +941,7 @@ Batería ──[shunt externo]──► INA226 (módulo) ──I²C──► Pic
 | Shunt | **Externo, en el positivo de la batería**, en serie con todo el consumo. ⚠️ Los módulos INA226 baratos traen un shunt `R100` (0,1 Ω → solo **0,8 A**) o `R010` (10 mΩ → 8 A): no sirven para los picos de los motores. Usar un shunt de **75 mV / 50 A (1,5 mΩ)** o de 2 mΩ, quitar el del módulo y llevar sus dos extremos a IN+ / IN− |
 | Rango con 1,5 mΩ | Hasta **54 A**, resolución ~1,7 mA |
 | Pico | Alimentada desde los **5 V** de la centralita (VSYS). I²C0 (GP4 SDA, GP5 SCL) al INA226; UART0 TX (GP0) → RX de la Zynq. **GND común** con la Zynq y el INA226 |
-| Zynq | Sexta **AXI UART Lite · BAT** a 115200 → `IRQ_F2P[3]` (ID 64) → **CPU0** (los failsafes de batería son de la CPU0) |
+| Zynq | Sexta **AXI UART Lite · BAT** a 115200 → `IRQ_F2P[3]` (ID 64) → **CPU0** (la lee y la publica; los failsafes de batería los aplica la CPU1, que lleva el modo) |
 
 **En la Pico:**
 1. INA226 en modo continuo (voltaje y shunt), 1,1 ms por conversión y promedio interno de 4 → un dato cada ~9 ms (~110 Hz).
@@ -1214,6 +1214,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Reparto de los dos ARM:** la CPU0 (ARM0) lee todos los sensores (IMU, GPS, radio, encoders, batería) y gestiona el XBee y la RPi4 (y el lidar en el futuro); la CPU1 (ARM1) hace fusión, modo, guiado, PID, PWM de motores y servo, y el log en la SD. Detalle en GRIFO_Zynq `sdk/LEEME_AMP.md` |
 | Dic. 2026 | **SENSOR STATUS pasa a 16 bits** (`status`, `present` y arrays de 16 en `GRIFO_SENSOR_HEALTH`, 50 → 69 B); bit 8 = **BAT** (Pico + INA226). Bits 9–15 libres |
 | Dic. 2026 | Batería: medida con **INA226 + Raspberry Pi Pico** por UART (trama `$BAT` a 10 Hz, ficha 10.7); la Zynq no usa I²C. Sexta AXI UART Lite (ID 64, CPU0) |
 | Dic. 2026 | IMU: la **Yahboom de 10 ejes (CMP10A)** sustituye a la BNO085 (ficha 10.2). La fusión del rumbo usa su giróscopo desde el principio; desaparecen la fase SH-2 a 3 Mbaud y el Clocking Wizard. Cambian `estado_ugv.h` (struct `Imu`), las descripciones de `grifo.xml` (sin cambios en el formato de los mensajes), el Excel y el resumen |
