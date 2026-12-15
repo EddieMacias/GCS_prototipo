@@ -365,9 +365,9 @@ El ritmo normal es el parámetro **`LOG_HZ`** (20 por defecto; admite 10, 20, 50
 
 **Quién escribe cada una:** la CPU1 graba las asíncronas al ver el **eco** de la CPU0 (`PARAM_VALUE` → `$GUPAR`, `COMMAND_ACK` → `$GUCMD`, `MISSION_ACK` → `$GUMIS` + `$GUWPT`), y `$GUREF` al recibir la consigna. Los cambios de modo, armado, waypoint y prueba los detecta en las fotos del estado. Los eventos que solo conoce la CPU0 (failsafes, watchdog de prueba, consigna rechazada, misión completa) los manda como `STATUSTEXT` con el texto `E<código> <texto>` (p. ej. `E5 Failsafe de enlace`): llega a GRIFO como mensaje y la CPU1 lo graba como `$GUEVT`. Código en GRIFO_Zynq `sdk/src/cpu1/log_sd.c`.
 
-Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba) · 18 petición rechazada (modo, armado o misión), con el motivo (`Vehiculo desarmado`, `Sin mision cargada`, `La radio tiene el control`, `Mision rechazada: en AUTO o RTL`…).
+Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba) · 18 petición rechazada (modo, armado o misión), con el motivo (`Vehiculo desarmado`, `Sin mision cargada`, `La radio tiene el control`, `Mision rechazada: en AUTO o RTL`…) · 19 llegada a Home (fin del RTL) · 20 sin posición GPS durante 1 s en AUTO o RTL → HOLD.
 
-**La CPU0 envía** los códigos 5, 6, 7, 10, 16, 17 y 18 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c` y `modos_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
+**La CPU0 envía** los códigos 5, 6, 7, 10 y 16 a 20 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c`, `modos_cpu0.c` y `guiado_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
 
 **Qué hace GRIFO con él:** junta las tramas en una tabla (la trama más frecuente marca las filas; las más lentas repiten su último valor); lista cada prueba por su `test_id`; marca los eventos, comandos y consignas como líneas verticales en las gráficas y en una pestaña «Eventos»; dibuja la misión de `$GUWPT` sobre la trayectoria; y genera el reporte en PDF y el KML. El formato de los campos va incluido en GRIFO (`formatos/grifo_ugv.json`). Hay un log de ejemplo en `ejemplos/log_ugv_ejemplo.txt`.
 
@@ -844,6 +844,15 @@ v_rueda = ω_rueda · RADIORUEDA                                [m/s]
 5. Escribir PWM + DIR en la PL; servo con δ_ref
 ```
 
+**Guiado** (GRIFO_Zynq `sdk/src/cpu0/guiado_cpu0.c`, cada 10 ms salvo en TUNING):
+- **AUTO: persecución pura** sobre el tramo wp[k−1] → wp[k]. Se proyecta la posición sobre el tramo y se toma un punto objetivo `LOOKAHEAD` metros por delante (sin pasar de wp[k]). Rumbo de referencia ψ_ref = rumbo al punto objetivo; α = ψ_ref − ψ (ψ fusionado, o el COG del GPS mientras la fusión no es válida); curvatura κ = 2·sen(α)/`LOOKAHEAD`; δ_ref = atan(`BATALLA`·κ), recortado a `ANGULOMAX`; r_ref = v·κ.
+- **Llegada:** dentro del radio del waypoint (`param2`, o `RADIOWP`) **o al pasarlo de largo** (avance sobre el tramo ≥ su longitud), para no dar vueltas alrededor. Tras el último: HOLD + evento 10.
+- **RTL:** el mismo guiado en línea recta desde donde estaba hasta Home; al llegar, HOLD + evento 19.
+- **Velocidad:** `VELCRUCERO`; en el último punto frena con la mitad de `FRENADOMAX` para parar dentro del radio; rampa de `ACELMAX` al acelerar y `FRENADOMAX` al frenar.
+- **MANUAL:** v_ref = sentido (CH6) × acelerador (CH3, 1000–2000 µs) × `VELMAX`; δ_ref = (CH1 − 1500)/500 × `ANGULOMAX`. **HOLD:** todo a 0 y dirección al centro.
+- **Sin posición** (fix < 3D o sin época nueva en 1 s) en AUTO o RTL: se para; si dura más de 1 s, HOLD + evento 20.
+- Probado en el PC en lazo cerrado con un modelo de bicicleta (misión de 4 WP, 1,2 m/s, lookahead 2,5 m): error transversal en recta < 0,2 m y parada a 1,9 m del último WP (`sdk/test/test_guiado_cpu0.c`, que también escribe un log `$GU` para GRIFO).
+
 **Diferencial electrónico (Ackermann).** En una curva la rueda exterior recorre más camino. Con el ángulo de dirección δ (positivo a la derecha, como el rumbo), la batalla L = `BATALLA` y el ancho de vía trasero T = `VIA`:
 ```
 k = T · tan(δ) / (2 · L)
@@ -1288,6 +1297,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Guiado del UGV (10.4):** persecución pura sobre los tramos de la misión, RTL a Home, MANUAL desde la radio, rampa de velocidad y diferencial; eventos `$GUEVT` 19 (llegada a Home) y 20 (sin posición GPS) |
 | Dic. 2026 | **Carga de la misión en el UGV (4.2):** subida todo o nada con reintentos (1 s, 3 veces), relectura, borrado y rechazos con `MISSION_ACK`; el log graba `$GUMIS` solo en las subidas, no en la relectura |
 | Dic. 2026 | **FSM de modo (10.4):** interruptor CH5 con histéresis, comandos de modo y armado con `COMMAND_ACK`, condiciones de cada modo y evento `$GUEVT` 18 (cambio rechazado, con el motivo) |
 | Dic. 2026 | **`GRIFO_TUNING_STATUS` (4.10):** la CPU0 lo rellena (`EstadoUgv.sint`, nuevo struct `Sintonizacion`) y la CPU1 lo envía a 5 Hz en TUNING, al salir y al cambiar de estado; rumbo relativo al de inicio |
