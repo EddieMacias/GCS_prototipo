@@ -599,7 +599,20 @@ Error esperado: el M9N saca el NMEA unos decenas de ms después de la época, y 
 | Parser | C en la CPU0, por interrupciones: la interrupción guarda bytes y captura el tick (`sdk/src/comun/imu_cmp10a.c` en GRIFO_Zynq) |
 | Bit en SENSOR STATUS | 2 (`IMU`) · timeout 1.0 s |
 
-Sustituye a la BNO085: ya no hay fase 1 / fase 2. **El giróscopo está desde el principio**, la UART va a 115200 como las demás y no hace falta el Clocking Wizard.
+**Sustituye a la BNO085** (decisión de diciembre de 2026). Comparación:
+
+| | BNO085 (antes) | Yahboom CMP10A (ahora) |
+|---|---|---|
+| Giróscopo para la fusión y el lazo de guiñada | Solo en la fase 2 (SH-2 a 3 Mbaud) | **Desde el principio** (trama `0x52`) |
+| Velocidad de la UART | 115200 (RVC) → **3 Mbaud** (SH-2), con Clocking Wizard en la PL | **115200**, como las demás UART |
+| Protocolo | RVC (19 B) y luego SHTP con la librería de CEVA | Una sola trama fija de 11 B: un lector de ~100 líneas de C |
+| Modo | Jumpers PS0/PS1; el I²C se bloqueaba en la Zynq | Siempre UART; se configura una vez por USB con el programa del PC |
+| Frecuencia | 100 Hz fijos (RVC) | Configurable, 0,2–200 Hz (usamos 100 Hz) |
+| Sensores | Giro, acel, magnetómetro | Giro, acel, magnetómetro **y barómetro** |
+| Rumbo absoluto | Rotation Vector (fase 2) | Algoritmo de 9 ejes (con el magnetómetro calibrado) |
+| Lo que se pierde | — | Su estimador es más sencillo que el de la BNO085 (sin calibración dinámica). No importa en GRIFO: el rumbo lo calcula nuestra fusión con el giróscopo y el GPS |
+
+En resumen: menos piezas (sin fase 2, sin Clocking Wizard, sin librería SH-2), el giróscopo desde el primer día y el mismo tipo de UART que el resto.
 
 #### Configuración (una vez, desde el programa de Yahboom para PC por USB)
 
@@ -1160,3 +1173,9 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 | **Correcciones RTK** (futuro) | `GPS_RTCM_DATA` | — (se ve en el `fix_type` del GPS2) | trozos de RTCM3 de hasta 180 B | se pasan tal cual a la UART del F9P |
 
 **Regla para la Zynq:** cada `PARAM_SET`, ítem de misión o comando se **valida** (existe, está en rango, el modo lo permite) antes de aplicarlo, y la respuesta dice siempre lo que quedó. Si se rechaza, además va un `STATUSTEXT` con el motivo.
+
+## 12. Historial de cambios
+
+| Fecha | Cambio |
+|---|---|
+| Dic. 2026 | IMU: la **Yahboom de 10 ejes (CMP10A)** sustituye a la BNO085 (ficha 10.2). La fusión del rumbo usa su giróscopo desde el principio; desaparecen la fase SH-2 a 3 Mbaud y el Clocking Wizard. Cambian `estado_ugv.h` (struct `Imu`), las descripciones de `grifo.xml` (sin cambios en el formato de los mensajes), el Excel y el resumen |
