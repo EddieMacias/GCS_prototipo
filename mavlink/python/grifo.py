@@ -393,8 +393,10 @@ GRIFO_UGV_SENSOR_ENC_R = 6
 enums["GRIFO_UGV_SENSOR"][6] = EnumEntry("GRIFO_UGV_SENSOR_ENC_R", """Recepción de datos del encoder de la rueda derecha (PL).""")
 GRIFO_UGV_SENSOR_ENC_L = 7
 enums["GRIFO_UGV_SENSOR"][7] = EnumEntry("GRIFO_UGV_SENSOR_ENC_L", """Recepción de datos del encoder de la rueda izquierda (PL).""")
-GRIFO_UGV_SENSOR_ENUM_END = 8
-enums["GRIFO_UGV_SENSOR"][8] = EnumEntry("GRIFO_UGV_SENSOR_ENUM_END", """""")
+GRIFO_UGV_SENSOR_BAT = 8
+enums["GRIFO_UGV_SENSOR"][8] = EnumEntry("GRIFO_UGV_SENSOR_BAT", """Recepción UART de la Raspberry Pi Pico con el INA226 (trama $BAT válida, ICD 10.7).""")
+GRIFO_UGV_SENSOR_ENUM_END = 9
+enums["GRIFO_UGV_SENSOR"][9] = EnumEntry("GRIFO_UGV_SENSOR_ENUM_END", """""")
 
 # GRIFO_UAV_SENSOR
 enums["GRIFO_UAV_SENSOR"] = Enum()
@@ -411,8 +413,10 @@ GRIFO_UAV_SENSOR_DGPS = 4
 enums["GRIFO_UAV_SENSOR"][4] = EnumEntry("GRIFO_UAV_SENSOR_DGPS", """DGPS u-blox ZED-F9P (RTK). Opcional.""")
 GRIFO_UAV_SENSOR_BARO = 5
 enums["GRIFO_UAV_SENSOR"][5] = EnumEntry("GRIFO_UAV_SENSOR_BARO", """Barómetro (I2C).""")
-GRIFO_UAV_SENSOR_ENUM_END = 6
-enums["GRIFO_UAV_SENSOR"][6] = EnumEntry("GRIFO_UAV_SENSOR_ENUM_END", """""")
+GRIFO_UAV_SENSOR_BAT = 6
+enums["GRIFO_UAV_SENSOR"][6] = EnumEntry("GRIFO_UAV_SENSOR_BAT", """Recepción de la medida de batería (voltaje y corriente).""")
+GRIFO_UAV_SENSOR_ENUM_END = 7
+enums["GRIFO_UAV_SENSOR"][7] = EnumEntry("GRIFO_UAV_SENSOR_ENUM_END", """""")
 
 # GRIFO_GNSS_SOURCE
 enums["GRIFO_GNSS_SOURCE"] = Enum()
@@ -7246,42 +7250,43 @@ setattr(MAVLink_grifo_time_sync_message, "name", mavlink_msg_deprecated_name_pro
 
 class MAVLink_grifo_sensor_health_message(MAVLink_message):
     """
-    System Health: byte SENSOR STATUS (bit n = sensor n recibiendo
-    datos) y contadores de tramas por sensor. GRIFO también marca un
-    sensor en rojo si su contador frames_ok no cambia durante su
-    timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
+    System Health: palabra SENSOR STATUS de 16 bits (bit n = sensor n
+    recibiendo datos) y contadores de tramas por sensor. GRIFO también
+    marca un sensor en rojo si su contador frames_ok no cambia durante
+    su timeout. 5 Hz (1 Hz en el perfil MÍNIMO). Con MAVLink 2 los
+    ceros finales de frames_err (sensores 9..15, sin usar) no viajan.
     """
 
     id = MAVLINK_MSG_ID_GRIFO_SENSOR_HEALTH
     msgname = "GRIFO_SENSOR_HEALTH"
-    fieldnames = ["time_boot_ms", "frames_ok", "frames_err", "present", "status"]
-    ordered_fieldnames = ["time_boot_ms", "frames_ok", "frames_err", "present", "status"]
-    fieldtypes = ["uint32_t", "uint16_t", "uint16_t", "uint8_t", "uint8_t"]
+    fieldnames = ["time_boot_ms", "present", "status", "frames_ok", "frames_err"]
+    ordered_fieldnames = ["time_boot_ms", "present", "status", "frames_ok", "frames_err"]
+    fieldtypes = ["uint32_t", "uint16_t", "uint16_t", "uint16_t", "uint16_t"]
     fielddisplays_by_name: Dict[str, str] = {"present": "bitmask", "status": "bitmask"}
     fieldenums_by_name: Dict[str, str] = {}
     fieldunits_by_name: Dict[str, str] = {"time_boot_ms": "ms"}
-    native_format = bytearray(b"<IHHBB")
+    native_format = bytearray(b"<IHHHH")
     orders = [0, 1, 2, 3, 4]
-    lengths = [1, 8, 8, 1, 1]
-    array_lengths = [0, 8, 8, 0, 0]
-    crc_extra = 135
-    unpacker = struct.Struct("<I8H8HBB")
+    lengths = [1, 1, 1, 16, 16]
+    array_lengths = [0, 0, 0, 16, 16]
+    crc_extra = 160
+    unpacker = struct.Struct("<IHH16H16H")
     instance_field = None
     instance_offset = -1
 
-    def __init__(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int, status: int):
+    def __init__(self, time_boot_ms: int, present: int, status: int, frames_ok: Sequence[int], frames_err: Sequence[int]):
         MAVLink_message.__init__(self, MAVLink_grifo_sensor_health_message.id, MAVLink_grifo_sensor_health_message.msgname)
         self._fieldnames = MAVLink_grifo_sensor_health_message.fieldnames
         self._instance_field = MAVLink_grifo_sensor_health_message.instance_field
         self._instance_offset = MAVLink_grifo_sensor_health_message.instance_offset
         self.time_boot_ms = time_boot_ms
-        self.frames_ok = frames_ok
-        self.frames_err = frames_err
         self.present = present
         self.status = status
+        self.frames_ok = frames_ok
+        self.frames_err = frames_err
 
     def pack(self, mav: "MAVLink", force_mavlink1: bool = False) -> bytes:
-        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.time_boot_ms, self.frames_ok[0], self.frames_ok[1], self.frames_ok[2], self.frames_ok[3], self.frames_ok[4], self.frames_ok[5], self.frames_ok[6], self.frames_ok[7], self.frames_err[0], self.frames_err[1], self.frames_err[2], self.frames_err[3], self.frames_err[4], self.frames_err[5], self.frames_err[6], self.frames_err[7], self.present, self.status), force_mavlink1=force_mavlink1)
+        return self._pack(mav, self.crc_extra, self.unpacker.pack(self.time_boot_ms, self.present, self.status, self.frames_ok[0], self.frames_ok[1], self.frames_ok[2], self.frames_ok[3], self.frames_ok[4], self.frames_ok[5], self.frames_ok[6], self.frames_ok[7], self.frames_ok[8], self.frames_ok[9], self.frames_ok[10], self.frames_ok[11], self.frames_ok[12], self.frames_ok[13], self.frames_ok[14], self.frames_ok[15], self.frames_err[0], self.frames_err[1], self.frames_err[2], self.frames_err[3], self.frames_err[4], self.frames_err[5], self.frames_err[6], self.frames_err[7], self.frames_err[8], self.frames_err[9], self.frames_err[10], self.frames_err[11], self.frames_err[12], self.frames_err[13], self.frames_err[14], self.frames_err[15]), force_mavlink1=force_mavlink1)
 
 
 # Define name on the class for backwards compatibility (it is now msgname).
@@ -19965,37 +19970,41 @@ class MAVLink(object):
         """
         self.send(self.grifo_time_sync_encode(time_unix_usec, ticks_pps, subticks_pps, clk_hz), force_mavlink1=force_mavlink1)
 
-    def grifo_sensor_health_encode(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int, status: int) -> MAVLink_grifo_sensor_health_message:
+    def grifo_sensor_health_encode(self, time_boot_ms: int, present: int, status: int, frames_ok: Sequence[int], frames_err: Sequence[int]) -> MAVLink_grifo_sensor_health_message:
         """
-        System Health: byte SENSOR STATUS (bit n = sensor n recibiendo datos)
-        y contadores de tramas por sensor. GRIFO también marca un
-        sensor en rojo si su contador frames_ok no cambia durante su
-        timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
+        System Health: palabra SENSOR STATUS de 16 bits (bit n = sensor n
+        recibiendo datos) y contadores de tramas por sensor. GRIFO
+        también marca un sensor en rojo si su contador frames_ok no
+        cambia durante su timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
+        Con MAVLink 2 los ceros finales de frames_err (sensores 9..15,
+        sin usar) no viajan.
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
+        present                   : INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo. (type:uint16_t)
+        status                    : SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq). Bits 0..8 en uso (GRIFO_UGV_SENSOR), 9..15 libres. (type:uint16_t)
         frames_ok                 : Tramas válidas (checksum OK) por sensor. Índice = bit de GRIFO_UGV_SENSOR / GRIFO_UAV_SENSOR. Encoders: ticks de 10 ms con datos válidos. Dan la vuelta en 65535. (type:uint16_t)
         frames_err                : Tramas con error (checksum, formato; encoders: errores de cuadratura) por sensor. Dan la vuelta en 65535. (type:uint16_t)
-        present                   : INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo. (type:uint8_t)
-        status                    : SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq). (type:uint8_t)
 
         """
-        return MAVLink_grifo_sensor_health_message(time_boot_ms, frames_ok, frames_err, present, status)
+        return MAVLink_grifo_sensor_health_message(time_boot_ms, present, status, frames_ok, frames_err)
 
-    def grifo_sensor_health_send(self, time_boot_ms: int, frames_ok: Sequence[int], frames_err: Sequence[int], present: int, status: int, force_mavlink1: bool = False) -> None:
+    def grifo_sensor_health_send(self, time_boot_ms: int, present: int, status: int, frames_ok: Sequence[int], frames_err: Sequence[int], force_mavlink1: bool = False) -> None:
         """
-        System Health: byte SENSOR STATUS (bit n = sensor n recibiendo datos)
-        y contadores de tramas por sensor. GRIFO también marca un
-        sensor en rojo si su contador frames_ok no cambia durante su
-        timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
+        System Health: palabra SENSOR STATUS de 16 bits (bit n = sensor n
+        recibiendo datos) y contadores de tramas por sensor. GRIFO
+        también marca un sensor en rojo si su contador frames_ok no
+        cambia durante su timeout. 5 Hz (1 Hz en el perfil MÍNIMO).
+        Con MAVLink 2 los ceros finales de frames_err (sensores 9..15,
+        sin usar) no viajan.
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
+        present                   : INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo. (type:uint16_t)
+        status                    : SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq). Bits 0..8 en uso (GRIFO_UGV_SENSOR), 9..15 libres. (type:uint16_t)
         frames_ok                 : Tramas válidas (checksum OK) por sensor. Índice = bit de GRIFO_UGV_SENSOR / GRIFO_UAV_SENSOR. Encoders: ticks de 10 ms con datos válidos. Dan la vuelta en 65535. (type:uint16_t)
         frames_err                : Tramas con error (checksum, formato; encoders: errores de cuadratura) por sensor. Dan la vuelta en 65535. (type:uint16_t)
-        present                   : INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo. (type:uint8_t)
-        status                    : SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq). (type:uint8_t)
 
         """
-        self.send(self.grifo_sensor_health_encode(time_boot_ms, frames_ok, frames_err, present, status), force_mavlink1=force_mavlink1)
+        self.send(self.grifo_sensor_health_encode(time_boot_ms, present, status, frames_ok, frames_err), force_mavlink1=force_mavlink1)
 
     def grifo_gain_lock_encode(self, target_system: int, target_component: int, action: int, crc32: int, platform_id: bytes) -> MAVLink_grifo_gain_lock_message:
         """

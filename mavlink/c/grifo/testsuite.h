@@ -176,7 +176,7 @@ static void mavlink_test_grifo_sensor_health(uint8_t system_id, uint8_t componen
         uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
         uint16_t i;
     mavlink_grifo_sensor_health_t packet_in = {
-        963497464,{ 17443, 17444, 17445, 17446, 17447, 17448, 17449, 17450 },{ 18275, 18276, 18277, 18278, 18279, 18280, 18281, 18282 },113,180
+        963497464,17443,17547,{ 17651, 17652, 17653, 17654, 17655, 17656, 17657, 17658, 17659, 17660, 17661, 17662, 17663, 17664, 17665, 17666 },{ 19315, 19316, 19317, 19318, 19319, 19320, 19321, 19322, 19323, 19324, 19325, 19326, 19327, 19328, 19329, 19330 }
     };
     mavlink_grifo_sensor_health_t packet1, packet2;
         memset(&packet1, 0, sizeof(packet1));
@@ -184,8 +184,8 @@ static void mavlink_test_grifo_sensor_health(uint8_t system_id, uint8_t componen
         packet1.present = packet_in.present;
         packet1.status = packet_in.status;
         
-        mav_array_memcpy(packet1.frames_ok, packet_in.frames_ok, sizeof(uint16_t)*8);
-        mav_array_memcpy(packet1.frames_err, packet_in.frames_err, sizeof(uint16_t)*8);
+        mav_array_memcpy(packet1.frames_ok, packet_in.frames_ok, sizeof(uint16_t)*16);
+        mav_array_memcpy(packet1.frames_err, packet_in.frames_err, sizeof(uint16_t)*16);
         
 #ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
         if (status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) {
@@ -199,12 +199,12 @@ static void mavlink_test_grifo_sensor_health(uint8_t system_id, uint8_t componen
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_grifo_sensor_health_pack(system_id, component_id, &msg , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present , packet1.status );
+    mavlink_msg_grifo_sensor_health_pack(system_id, component_id, &msg , packet1.time_boot_ms , packet1.present , packet1.status , packet1.frames_ok , packet1.frames_err );
     mavlink_msg_grifo_sensor_health_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_grifo_sensor_health_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present , packet1.status );
+    mavlink_msg_grifo_sensor_health_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.time_boot_ms , packet1.present , packet1.status , packet1.frames_ok , packet1.frames_err );
     mavlink_msg_grifo_sensor_health_decode(&msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 
@@ -217,7 +217,7 @@ static void mavlink_test_grifo_sensor_health(uint8_t system_id, uint8_t componen
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
         
         memset(&packet2, 0, sizeof(packet2));
-    mavlink_msg_grifo_sensor_health_send(MAVLINK_COMM_1 , packet1.time_boot_ms , packet1.frames_ok , packet1.frames_err , packet1.present , packet1.status );
+    mavlink_msg_grifo_sensor_health_send(MAVLINK_COMM_1 , packet1.time_boot_ms , packet1.present , packet1.status , packet1.frames_ok , packet1.frames_err );
     mavlink_msg_grifo_sensor_health_decode(last_msg, &packet2);
         MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
 

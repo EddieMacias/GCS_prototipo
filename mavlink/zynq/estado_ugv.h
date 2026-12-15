@@ -25,9 +25,10 @@
 #define RC_CH_ACELERADOR    2   /* CH3 · stick THROTTLE · canal de failsafe */
 #define RC_CH_MODO          4   /* CH5 · AUX1 · SA: MANUAL / HOLD / AUTO */
 #define RC_CH_SENTIDO       5   /* CH6 · AUX2 · SC: adelante / neutro / atrás */
-#define UGV_SENSORES        8   /* bits del byte SENSOR STATUS */
+#define UGV_SENSORES        9   /* bits en uso de SENSOR STATUS (0..8) */
+#define SENSORES_MAX       16   /* ancho de SENSOR STATUS y de los arrays de GRIFO_SENSOR_HEALTH */
 
-/* ============================== SENSOR STATUS (8 bits) ==============================
+/* ============================== SENSOR STATUS (16 bits) =============================
  * bit n = 1 si el sensor n recibió datos válidos dentro de su timeout.
  * Mismo orden en GRIFO_SENSOR_HEALTH.status / .present / .frames_ok[n] / .frames_err[n]. */
 enum {
@@ -38,14 +39,16 @@ enum {
     SENSOR_BIT_DGPS  = 4,   /* BIT4 - RECEPCION UART DGPS (ZED-F9P, opcional)       timeout 1.5 s      */
     SENSOR_BIT_RPI   = 5,   /* BIT5 - RECEPCION UART RASPBERRY (HEARTBEAT)          timeout 2.0 s      */
     SENSOR_BIT_ENC_R = 6,   /* BIT6 - RECEPCION DATOS ENCODER R                     timeout 0.5 s      */
-    SENSOR_BIT_ENC_L = 7    /* BIT7 - RECEPCION DATOS ENCODER L                     timeout 0.5 s      */
+    SENSOR_BIT_ENC_L = 7,   /* BIT7 - RECEPCION DATOS ENCODER L                     timeout 0.5 s      */
+    SENSOR_BIT_BAT   = 8    /* BIT8 - RECEPCION UART BATERIA (Pico + INA226, $BAT)  timeout 1.0 s      */
+                            /* BIT9..BIT15 libres (lidar, F9P base, ...)                               */
 };
 
 typedef struct {                                  /* ---------- GRIFO_SENSOR_HEALTH (5 Hz) */
-    uint8_t  sensor_status;                       /* .status    : bit n = sensor n con datos */
-    uint8_t  sensores_instalados;                 /* .present   : bit n = sensor n instalado */
-    uint16_t frames_ok[UGV_SENSORES];             /* .frames_ok : tramas válidas por sensor  */
-    uint16_t frames_err[UGV_SENSORES];            /* .frames_err: tramas con error           */
+    uint16_t sensor_status;                       /* .status    : bit n = sensor n con datos */
+    uint16_t sensores_instalados;                 /* .present   : bit n = sensor n instalado */
+    uint16_t frames_ok[SENSORES_MAX];             /* .frames_ok : tramas válidas por sensor  */
+    uint16_t frames_err[SENSORES_MAX];            /* .frames_err: tramas con error           */
     uint32_t ultimo_tick[UGV_SENSORES];           /* tick del último dato válido (para el timeout) */
 } SensorStatus;
 

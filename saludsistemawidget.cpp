@@ -255,7 +255,7 @@ void SaludSistemaWidget::construirSensores()
         return rejilla;
     };
     QGridLayout *navegacion = crearColumna("Navegación");
-    QGridLayout *resto = crearColumna("Enlace, radio y cómputo");
+    QGridLayout *resto = crearColumna("Enlace, radio, cómputo y energía");
     int filaNav = 1, filaResto = 1;
 
     for (int s = 0; s < m_salud->numSensores(); ++s) {
@@ -346,7 +346,7 @@ void SaludSistemaWidget::refrescar()
     const quint32 v = m_salud->variable();
     m_lblVariable->setText(QString("systemHealth = 0b%1 (0x%2)   ·   bit n = 1 → sensor n OK")
                                .arg(textoBits(v, n))
-                               .arg(v, 2, 16, QChar('0')));
+                               .arg(QString("%1").arg(v, n > 8 ? 4 : 2, 16, QChar('0')).toUpper()));
 
     // Posicionamiento GNSS
     m_lblModoGnss->setText(m_checklist->resumenGnssCompletoHtml());

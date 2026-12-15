@@ -48,7 +48,7 @@ nav a:hover{text-decoration:underline}
 .hb .dir{font-weight:700;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .hb .dir span{color:var(--acc)}
 .hb ul{margin:8px 0 0;padding-left:18px;font-size:14px}
-.bits{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:16px 0 8px}
+.bits{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:16px 0 8px}
 .bit{border:1px solid var(--bor);border-radius:6px;padding:8px 6px;text-align:center;background:var(--bg)}
 .bit b{display:block;font-size:22px;font-family:"JetBrains Mono",monospace}
 .bit.on b{color:var(--ok)}.bit.off b{color:var(--sec)}
@@ -65,25 +65,25 @@ td.off{color:var(--sec)}
 .tag{display:inline-block;font-size:12px;padding:0 6px;border-radius:4px;border:1px solid var(--bor);color:var(--sec);white-space:nowrap}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
 .foot{font-size:14px;color:var(--sec)}
-@media(max-width:860px){.hbgrid{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}.bits{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:860px){.hbgrid{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}.bits{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--bor)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 10px;text-align:right}.stack td::before{content:attr(data-l);color:var(--sec);text-align:left}.stack tr.g{padding:0}.stack tr.g td{justify-content:flex-start}.stack tr.g td::before{content:none}.bars .nm{font-size:12px}}
 </style>
 
 <header class="band top"><div class="in">
 <h1>Resumen del ICD de GRIFO</h1>
-<p class="lead">En el perfil NORMAL el UGV envía <b>1 498 B/s</b> a tierra: el <b>13 %</b> de la UART a 115 200 y cerca del <b>30 %</b> del caudal estimado del XBee. Queda espacio de sobra para las ráfagas de misión, configuración y ganancias.</p>
+<p class="lead">En el perfil NORMAL el UGV envía <b>1 593 B/s</b> a tierra: el <b>14 %</b> de la UART a 115 200 y cerca del <b>32 %</b> del caudal estimado del XBee. Queda espacio de sobra para las ráfagas de misión, configuración y ganancias.</p>
 <div class="figs">
-<div class="fg"><span>Perfil MÍNIMO</span><b>370 B/s</b><span>3 % de la UART · 7 % del XBee</span></div>
-<div class="fg on"><span>Perfil NORMAL</span><b>1 498 B/s</b><span>13 % de la UART · 30 % del XBee</span></div>
-<div class="fg"><span>Perfil AJUSTE EN MESA</span><b>1 694 B/s</b><span>15 % de la UART · 34 % del XBee</span></div>
+<div class="fg"><span>Perfil MÍNIMO</span><b>389 B/s</b><span>3 % de la UART · 8 % del XBee</span></div>
+<div class="fg on"><span>Perfil NORMAL</span><b>1 593 B/s</b><span>14 % de la UART · 32 % del XBee</span></div>
+<div class="fg"><span>Perfil AJUSTE EN MESA</span><b>1 789 B/s</b><span>16 % de la UART · 36 % del XBee</span></div>
 <div class="fg"><span>Subida en reposo</span><b>27 B/s</b><span>HEARTBEAT + TIMESYNC de GRIFO</span></div></div>
-<div class="capl"><span>Ocupación de la UART en NORMAL</span><span>1 498 de 11 520 B/s</span></div>
-<div class="cap" role="img" aria-label="NORMAL ocupa 13 % de la UART"><em style="width:43.4%"></em><i style="width:13.0%"></i></div>
+<div class="capl"><span>Ocupación de la UART en NORMAL</span><span>1 593 de 11 520 B/s</span></div>
+<div class="cap" role="img" aria-label="NORMAL ocupa 14 % de la UART"><em style="width:43.4%"></em><i style="width:13.8%"></i></div>
 <div class="capl"><span>Cian intenso: telemetría NORMAL · cian claro: caudal útil estimado del XBee (5 000 B/s, por medir)</span></div>
 <h3>Qué ocupa cada mensaje (perfil NORMAL, bytes por segundo)</h3>
 <div class="bars">
 <span class="nm">UGV_CONTROL_STATUS</span><span class="tr"><i class="k" style="width:100.0%"></i></span><span class="v">395 B/s · 5 Hz</span>
-<span class="nm">GRIFO_SENSOR_HEALTH</span><span class="tr"><i class="" style="width:63.3%"></i></span><span class="v">250 B/s · 5 Hz</span>
+<span class="nm">GRIFO_SENSOR_HEALTH</span><span class="tr"><i class="" style="width:87.3%"></i></span><span class="v">345 B/s · 5 Hz</span>
 <span class="nm">ATTITUDE</span><span class="tr"><i class="" style="width:50.6%"></i></span><span class="v">200 B/s · 5 Hz</span>
 <span class="nm">GLOBAL_POSITION_INT</span><span class="tr"><i class="" style="width:50.6%"></i></span><span class="v">200 B/s · 5 Hz</span>
 <span class="nm">GPS_RAW_INT</span><span class="tr"><i class="" style="width:16.2%"></i></span><span class="v">64 B/s · 1 Hz</span>
@@ -115,7 +115,8 @@ td.off{color:var(--sec)}
 <tr><td data-l="Campo"><b>latido de GRIFO (subida)</b></td><td data-l="Valor">tick</td><td data-l="Variable"><code>enlace.ultimo_heartbeat_gcs_tick</code></td><td data-l="Mensaje">HEARTBEAT de GRIFO (MAV_TYPE_GCS = 6) · <code>— (bit 0 XBEE y failsafe de enlace)</code></td></tr>
 <tr><td data-l="Campo"><b>latido de la RPi4</b></td><td data-l="Valor">contador</td><td data-l="Variable"><code>salud.frames_ok[5]</code></td><td data-l="Mensaje">HEARTBEAT de la RPi (MAV_TYPE_ONBOARD_CONTROLLER = 18) · <code>— (bit 5 RPI)</code></td></tr>
 </tbody></table></div></div></section>
-<section class="band" id="status"><div class="in"><h2>Byte SENSOR STATUS</h2><p class="sec">Va en <code>GRIFO_SENSOR_HEALTH.status</code> a 5 Hz. Un bit por sensor: 1 = llegan datos válidos. Ejemplo: <code>0b11101111</code>, todo bien salvo el DGPS, que aún no está instalado.</p><div class="bits">
+<section class="band" id="status"><div class="in"><h2>SENSOR STATUS (16 bits)</h2><p class="sec">Va en <code>GRIFO_SENSOR_HEALTH.status</code> a 5 Hz. Un bit por sensor: 1 = llegan datos válidos. Bits 9–15 libres. Ejemplo: <code>0x01EF</code>, todo bien salvo el DGPS, que aún no está instalado.</p><div class="bits">
+<div class="bit on"><small>bit 8</small><b>1</b><span class="nm">BAT</span></div>
 <div class="bit on"><small>bit 7</small><b>1</b><span class="nm">ENC_L</span></div>
 <div class="bit on"><small>bit 6</small><b>1</b><span class="nm">ENC_R</span></div>
 <div class="bit on"><small>bit 5</small><b>1</b><span class="nm">RPI</span></div>
@@ -133,6 +134,7 @@ td.off{color:var(--sec)}
 <tr><td data-l="Bit" class="n">5</td><td data-l="Sensor"><b>RPI</b> · Recepción UART de la Raspberry Pi</td><td data-l="Se pone a 1 si">llegó su HEARTBEAT</td><td data-l="Timeout" class="n">2.0 s</td></tr>
 <tr><td data-l="Bit" class="n">6</td><td data-l="Sensor"><b>ENC_R</b> · Recepción de datos del encoder R</td><td data-l="Se pone a 1 si">cuenta con el motor en marcha, o el motor está parado</td><td data-l="Timeout" class="n">0.5 s</td></tr>
 <tr><td data-l="Bit" class="n">7</td><td data-l="Sensor"><b>ENC_L</b> · Recepción de datos del encoder L</td><td data-l="Se pone a 1 si">igual que ENC_R</td><td data-l="Timeout" class="n">0.5 s</td></tr>
+<tr><td data-l="Bit" class="n">8</td><td data-l="Sensor"><b>BAT</b> · Recepción UART de la batería (Pico + INA226)</td><td data-l="Se pone a 1 si">llegó una trama $BAT válida con estado 0</td><td data-l="Timeout" class="n">1.0 s</td></tr>
 </tbody></table></div></div></section>
 <section class="band alt" id="variables"><div class="in"><h2>Variables por bloque</h2><p class="sec">Nombre en <code>mavlink/zynq/estado_ugv.h</code>, unidad y mensaje en el que viajan a GRIFO. «+» marca lo que se añadió a tu lista; «log» = solo en la SD.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>Variable</th><th>En la Zynq</th><th>Unidad</th><th>Mensaje · campo</th><th>A GRIFO</th></tr></thead><tbody>
@@ -202,7 +204,7 @@ td.off{color:var(--sec)}
 <tr><td data-l="Mensaje"><b class="mono">SYS_STATUS</b></td><td data-l="ID" class="n">1</td><td data-l="Qué lleva">voltage_battery (mV), current_battery (cA), battery_remaining (%)</td><td data-l="Bytes" class="n">55</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">55</td></tr>
 <tr><td data-l="Mensaje"><b class="mono">GRIFO_GAIN_LOCK_STATUS</b></td><td data-l="ID" class="n">42504</td><td data-l="Qué lleva">state, crc32_locked, crc32_current, platform_id</td><td data-l="Bytes" class="n">41</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">41</td></tr>
 <tr class="g"><td colspan="6">SENSOR STATUS</td></tr>
-<tr><td data-l="Mensaje"><b class="mono">GRIFO_SENSOR_HEALTH</b></td><td data-l="ID" class="n">42502</td><td data-l="Qué lleva">status (byte SENSOR STATUS), present (instalados), frames_ok[8], frames_err[8]</td><td data-l="Bytes" class="n">50</td><td data-l="Hz" class="n">1 · 5 · 5</td><td data-l="B/s normal" class="n">250</td></tr>
+<tr><td data-l="Mensaje"><b class="mono">GRIFO_SENSOR_HEALTH</b></td><td data-l="ID" class="n">42502</td><td data-l="Qué lleva">status y present (16 bits, SENSOR STATUS), frames_ok[16], frames_err[16]</td><td data-l="Bytes" class="n">69</td><td data-l="Hz" class="n">1 · 5 · 5</td><td data-l="B/s normal" class="n">345</td></tr>
 <tr class="g"><td colspan="6">GPS</td></tr>
 <tr><td data-l="Mensaje"><b class="mono">GPS_RAW_INT</b></td><td data-l="ID" class="n">24</td><td data-l="Qué lleva">fix_type, lat, lon (×1e7), alt, eph, epv, vel, cog, satellites_visible, h_acc, v_acc, time_usec (UTC)</td><td data-l="Bytes" class="n">64</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">64</td></tr>
 <tr><td data-l="Mensaje" class="off"><b class="mono">GPS2_RAW</b></td><td data-l="ID" class="n">124</td><td data-l="Qué lleva" class="off">igual que GPS_RAW_INT + dgps_age (edad de la corrección RTK)</td><td data-l="Bytes" class="n">69</td><td data-l="Hz" class="n">1 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
@@ -231,7 +233,7 @@ td.off{color:var(--sec)}
 <tr class="g"><td colspan="6">FUTURO (lidar y SLAM)</td></tr>
 <tr><td data-l="Mensaje" class="off"><b class="mono">LOCAL_POSITION_NED</b></td><td data-l="ID" class="n">32</td><td data-l="Qué lleva" class="off">pose x, y, z y velocidades</td><td data-l="Bytes" class="n">40</td><td data-l="Hz" class="n">0 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
 <tr><td data-l="Mensaje" class="off"><b class="mono">OBSTACLE_DISTANCE</b></td><td data-l="ID" class="n">330</td><td data-l="Qué lleva" class="off">72 sectores de distancia</td><td data-l="Bytes" class="n">179</td><td data-l="Hz" class="n">0 · 1 · 1</td><td data-l="B/s normal" class="n">0</td></tr>
-<tr class="g"><td colspan="5">Total periódico (perfil NORMAL)</td><td class="n">1 498 B/s</td></tr></tbody></table></div></div></section>
+<tr class="g"><td colspan="5">Total periódico (perfil NORMAL)</td><td class="n">1 593 B/s</td></tr></tbody></table></div></div></section>
 <section class="band alt" id="subida"><div class="in"><h2>Mensajes de subida (GRIFO → UGV)</h2><p class="sec">Todo lo que cambia el vehículo va con eco. Tiempos calculados con 5 000 B/s de caudal del XBee y una misión de 20 waypoints.</p>
 <div class="cols" style="margin:12px 0 16px">
 <div class="fg"><span>Misión completa + relectura</span><b>0.58 s</b><span>2 911 bytes, ida y eco</span></div>

@@ -70,7 +70,7 @@ No están en `grifo.xml` porque ya existen en MAVLink: `grifo.xml` incluye `comm
 |---:|---|---|---:|---|---|
 | 42500 | `UGV_CONTROL_STATUS` | vehículo → GCS | 79 | 5 Hz | Referencias comandadas y medidas en el mismo instante (velocidad, rumbo, guiñada, ruedas), salidas de los PID, servo, origen de las referencias + tick/subtick |
 | 42501 | `GRIFO_TIME_SYNC` | vehículo → GCS | 32 | 1 Hz | Hora UTC del PPS + tick/subtick capturados en el PPS |
-| 42502 | `GRIFO_SENSOR_HEALTH` | vehículo → GCS | 50 | 5 Hz (1 Hz en MÍNIMO) | System Health: byte SENSOR STATUS, sensores instalados y tramas OK / con error por sensor |
+| 42502 | `GRIFO_SENSOR_HEALTH` | vehículo → GCS | 69 | 5 Hz (1 Hz en MÍNIMO) | System Health: palabra SENSOR STATUS de 16 bits, sensores instalados y tramas OK / con error por sensor |
 | 42503 | `GRIFO_GAIN_LOCK` | GCS → vehículo | 35 | bajo demanda | Bloquear / desbloquear / consultar ganancias |
 | 42504 | `GRIFO_GAIN_LOCK_STATUS` | vehículo → GCS | 41 | eco + al cambiar + 1 Hz | Estado del bloqueo y CRC de las ganancias |
 | 42505 | `GRIFO_LINK_STATS` | vehículo → GCS | 31 | 1 Hz | Calidad del enlace vista desde el vehículo |
@@ -86,7 +86,7 @@ No están en `grifo.xml` porque ya existen en MAVLink: `grifo.xml` incluye `comm
 
 Cambios respecto a lo definido antes: `UGV_TIME_SYNC` → **`GRIFO_TIME_SYNC`** y `UGV_SENSOR_HEALTH` → **`GRIFO_SENSOR_HEALTH`** (los usan los dos vehículos; mismos IDs y mismos campos de tiempo). `GRIFO_SENSOR_HEALTH` ahora también cuenta tramas con error (`frames_err`) y dice qué sensores hay (`present`).
 
-**Byte SENSOR STATUS e índices de `GRIFO_SENSOR_HEALTH`.** El mismo orden sirve para tres cosas: el bit n de `status` (el sensor n recibe datos válidos dentro de su timeout, lo decide la Zynq), el bit n de `present` (INSTALADOS: GRIFO muestra en gris "No instalado" los que tengan 0 y no los cuenta para el semáforo general) y la posición n de `frames_ok` / `frames_err`.
+**SENSOR STATUS (16 bits) e índices de `GRIFO_SENSOR_HEALTH`.** El mismo orden sirve para tres cosas: el bit n de `status` (el sensor n recibe datos válidos dentro de su timeout, lo decide la Zynq), el bit n de `present` (INSTALADOS: GRIFO muestra en gris "No instalado" los que tengan 0 y no los cuenta para el semáforo general) y la posición n de `frames_ok` / `frames_err`.
 
 | Bit / índice | UGV (`GRIFO_UGV_SENSOR`) | Se pone a 1 si… | Timeout | Quadcopter (`GRIFO_UAV_SENSOR`) |
 |---:|---|---|---|---|
@@ -96,12 +96,14 @@ Cambios respecto a lo definido antes: `UGV_TIME_SYNC` → **`GRIFO_TIME_SYNC`** 
 | 3 | **RC**: canal de modo de la radio | hay pulso válido en el canal de modo y la radio no está en failsafe | `FSRC` (1 s) | RC |
 | 4 | **DGPS**: UART del ZED-F9P, **opcional** | llegó una frase válida (0 e INSTALADOS = 0 mientras no esté) | 1.5 s | DGPS, opcional |
 | 5 | **RPI**: UART de la Raspberry Pi 4 | llegó su `HEARTBEAT` | 2.0 s | Barómetro (I²C) |
-| 6 | **ENC_R**: encoder de la rueda derecha | cuenta con el motor en marcha, o el motor está parado | 0.5 s | reserva |
+| 6 | **ENC_R**: encoder de la rueda derecha | cuenta con el motor en marcha, o el motor está parado | 0.5 s | BAT (batería) |
 | 7 | **ENC_L**: encoder de la rueda izquierda | igual que ENC_R | 0.5 s | reserva |
+| 8 | **BAT**: UART de la Pico con el INA226 (ficha 10.7) | llegó una trama `$BAT` válida con estado 0 (INA226 respondiendo) | 1.0 s | libre |
+| 9–15 | libres (lidar, base F9P…) | — | — | libres |
 
-**La batería no tiene bit** (los 8 están ocupados). La Pico que la mide (ficha 10.7) se vigila por su timeout de 1 s: sin medida, `SYS_STATUS.current_battery` = −1 y un `STATUSTEXT`. Si hace falta verla en el System Health, se ampliará `status` a 16 bits (decisión abierta).
+**16 bits desde la v0.16.0.** `status` y `present` son `uint16_t` y `frames_ok` / `frames_err` tienen 16 posiciones, para que la batería (bit 8) y futuros sensores tengan sitio. Con MAVLink 2 los ceros finales de `frames_err` (posiciones 9–15, sin usar) no viajan: el mensaje ocupa **69 B** en el enlace (antes 50).
 
-Ejemplo: `status = 0b11101111` (0xEF) = todo bien salvo el DGPS (bit 4), que no está instalado.
+Ejemplo: `status = 0x01EF` = todo bien salvo el DGPS (bit 4), que no está instalado.
 
 ## 4. Protocolos
 
@@ -336,13 +338,13 @@ Bytes = tamaño máximo en el enlace (payload completo + 12 de cabecera/CRC de M
 | MISSION_CURRENT | 30 | 1 | 30 | 1 | 30 | 1 | 30 |
 | SERVO_OUTPUT_RAW | 49 | — | — | 1 | 49 | 5 | 245 |
 | UGV_CONTROL_STATUS | 79 | — | — | 5 | 395 | 5 | 395 |
-| GRIFO_SENSOR_HEALTH | 50 | 1 | 50 | 5 | 250 | 5 | 250 |
+| GRIFO_SENSOR_HEALTH | 69 | 1 | 69 | 5 | 345 | 5 | 345 |
 | GRIFO_TIME_SYNC | 32 | 1 | 32 | 1 | 32 | 1 | 32 |
 | GRIFO_LINK_STATS | 31 | 1 | 31 | 1 | 31 | 1 | 31 |
 | GRIFO_GAIN_LOCK_STATUS | 41 | 1 | 41 | 1 | 41 | 1 | 41 |
 | TIMESYNC (respuesta) | 30 | 0.2 | 6 | 0.2 | 6 | 0.2 | 6 |
-| **Total** | | | **460** | | **1 534** | | **1 730** |
-| **% de la UART a 115200 (11 520 B/s)** | | | **4.0 %** | | **13.3 %** | | **15.0 %** |
+| **Total** | | | **479** | | **1 629** | | **1 825** |
+| **% de la UART a 115200 (11 520 B/s)** | | | **4.2 %** | | **14.1 %** | | **15.8 %** |
 
 **Durante una prueba de sintonización** (modo TUNING) se suma `GRIFO_TUNING_STATUS` 46 B × 5 Hz = **+230 B/s** de bajada (+2 %) y `GRIFO_TUNING_SETPOINT` 27 B × 5 Hz = **135 B/s** de subida. A 1 Hz: +46 B/s y 27 B/s.
 
@@ -362,13 +364,13 @@ Bytes = tamaño máximo en el enlace (payload completo + 12 de cabecera/CRC de M
 | MISSION_CURRENT | 30 | 1 | 30 | 1 | 30 | 1 | 30 |
 | SERVO_OUTPUT_RAW | 49 | — | — | 1 | 49 | 5 | 245 |
 | UAV_ATTITUDE_CONTROL_STATUS | 72 | — | — | 5 | 360 | 5 | 360 |
-| GRIFO_SENSOR_HEALTH | 50 | 1 | 50 | 5 | 250 | 5 | 250 |
+| GRIFO_SENSOR_HEALTH | 69 | 1 | 69 | 5 | 345 | 5 | 345 |
 | GRIFO_TIME_SYNC | 32 | 1 | 32 | 1 | 32 | 1 | 32 |
 | GRIFO_LINK_STATS | 31 | 1 | 31 | 1 | 31 | 1 | 31 |
 | GRIFO_GAIN_LOCK_STATUS | 41 | 1 | 41 | 1 | 41 | 1 | 41 |
 | TIMESYNC (respuesta) | 30 | 0.2 | 6 | 0.2 | 6 | 0.2 | 6 |
-| **Total** | | | **500** | | **1 499** | | **1 695** |
-| **% de la UART a 115200 (11 520 B/s)** | | | **4.3 %** | | **13.0 %** | | **14.7 %** |
+| **Total** | | | **519** | | **1 594** | | **1 790** |
+| **% de la UART a 115200 (11 520 B/s)** | | | **4.5 %** | | **13.8 %** | | **15.5 %** |
 
 Todas las frecuencias son 5 Hz o 1 Hz (contadores de 20 o 100 ticks). TIMESYNC no es periódico: es la respuesta a la petición de GRIFO cada 5 s. Los mensajes GPS2_RAW y GRIFO_GNSS_SELECT solo se envían si el ZED-F9P está instalado (sin él: −90 B/s). Los datos a 50 Hz para afinar controladores van al datalogger, no al XBee.
 
@@ -521,7 +523,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
 - Radio (10.6): CH1 = dirección, CH2 = no usado y CH3 = acelerador confirmados; CH5 = modo (SA) y CH6 = sentido (SC) confirmados; falta programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
-- Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; montar el INA226 con un shunt externo de 1,5–2 mΩ y programar la Pico (trama `$BAT`); decidir qué hace el UGV en una misión si se pierde la medida y si se amplía SENSOR STATUS a 16 bits para la Pico; sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
+- Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; montar el INA226 con un shunt externo de 1,5–2 mΩ y programar la Pico (trama `$BAT`); decidir qué hace el UGV en una misión si se pierde la medida; sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
 - RPi4 (10.8): unir las masas (GND) de la RPi y la Zynq; alimentar la RPi con su propio regulador de 5.1 V / 3 A; enviar el HEARTBEAT por la UART; elegir el lidar.
 - XBee (10.9): comprobar en XCTU que `BR` = 1 (200 kbps) en los dos módulos y que las antenas son de 900 MHz; hacer la prueba de líneas numeradas a 10 m, 100 m, 500 m y 1 km.
 - GPS1 (M9N): confirmar que están desactivadas GSV, GLL y VTG (ver 10.1) y si la placa del M9N saca el pin TIMEPULSE (PPS) para llevarlo a la PL.
@@ -915,6 +917,7 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
 | | |
 |---|---|
 | Baterías | **LiPo 3S 5000 mAh** o **LiPo 6S 5000 mAh** (las dos sirven en la misma centralita) |
+| Bit en SENSOR STATUS | 8 (`BAT`) · timeout 1.0 s (SENSOR STATUS ampliado a 16 bits) |
 | Centralita | Condensador de 1000 µF / 35 V en la entrada y 3 × LM2596: **3.3 V**, **5 V** y **12 V** |
 | Motores | MDD10A alimentado desde la salida de **12 V** del LM2596 (situación actual) |
 | Medida | **INA226** (voltaje y corriente) leído por una **Raspberry Pi Pico**, que filtra y envía por UART a la Zynq (ver «Medida») |
@@ -1123,7 +1126,7 @@ Frecuencias a tierra: perfil **NORMAL** (sección 6). "Log" = solo en la SD.
 | | `bateria.restante_pct` | % (−1 sin estimación) | 10 Hz | `SYS_STATUS.battery_remaining` | 1 Hz |
 | | `bateria.celdas`, `bateria.estado` | 3/6 · 0 OK, 1 aviso, 2 crítica, 3 protección | 10 Hz | (aviso por `STATUSTEXT`) | log |
 | **RPi4** | `rpi.ultimo_heartbeat_tick` | tick | 1 Hz | `GRIFO_SENSOR_HEALTH.frames_ok[5]`, bit 5 de `status` | 5 Hz |
-| **Todos los buses** | `sensor_status` (bit n = sensor n con datos), `sensores_instalados`, `frames_ok[8]`, `frames_err[8]` | byte · contadores | con cada trama | `GRIFO_SENSOR_HEALTH.status`, `.present`, `.frames_ok`, `.frames_err` | 5 Hz |
+| **Todos los buses** | `sensor_status` (bit n = sensor n con datos), `sensores_instalados`, `frames_ok[16]`, `frames_err[16]` | 16 bits · contadores | con cada trama | `GRIFO_SENSOR_HEALTH.status`, `.present`, `.frames_ok`, `.frames_err` | 5 Hz |
 | **Datalink** | `enlace.*` | contadores | con cada paquete | `GRIFO_LINK_STATS` | 1 Hz |
 
 ### 11.1b HEARTBEAT: el latido (1 Hz, en los dos sentidos)
@@ -1211,5 +1214,6 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **SENSOR STATUS pasa a 16 bits** (`status`, `present` y arrays de 16 en `GRIFO_SENSOR_HEALTH`, 50 → 69 B); bit 8 = **BAT** (Pico + INA226). Bits 9–15 libres |
 | Dic. 2026 | Batería: medida con **INA226 + Raspberry Pi Pico** por UART (trama `$BAT` a 10 Hz, ficha 10.7); la Zynq no usa I²C. Sexta AXI UART Lite (ID 64, CPU0) |
 | Dic. 2026 | IMU: la **Yahboom de 10 ejes (CMP10A)** sustituye a la BNO085 (ficha 10.2). La fusión del rumbo usa su giróscopo desde el principio; desaparecen la fase SH-2 a 3 Mbaud y el Clocking Wizard. Cambian `estado_ugv.h` (struct `Imu`), las descripciones de `grifo.xml` (sin cambios en el formato de los mensajes), el Excel y el resumen |

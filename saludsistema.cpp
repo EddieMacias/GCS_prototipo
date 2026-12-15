@@ -17,7 +17,7 @@ QVector<SaludSistema::InfoSensor> SaludSistema::perfilSensores(Vehiculo v)
     // Radio Futaba: SIN S.BUS. La PL mide el ancho de pulso de cada canal; una "trama" válida
     // = un periodo de 20 ms en el que todos los canales tienen un pulso dentro de 900–2100 µs.
     //
-    // El orden ES el byte SENSOR STATUS del vehículo (bit n = sensor n) y el índice de los
+    // El orden ES la palabra SENSOR STATUS (16 bits) del vehículo (bit n = sensor n) y el índice de los
     // contadores de GRIFO_SENSOR_HEALTH (ICD 4.5): no cambiarlo sin cambiar grifo.xml.
     if (v == Quadcopter)
         return {
@@ -27,6 +27,7 @@ QVector<SaludSistema::InfoSensor> SaludSistema::perfilSensores(Vehiculo v)
             {"rc",     "Radio Futaba",          "PWM por canal · PL",       1000, 50},
             {"gps2",   "DGPS u-blox ZED-F9P (RTK)", "UART Zynq · NMEA",     1500, 10, true},
             {"baro",   "Barómetro",             "I²C Zynq",                 1000, 50},
+            {"bat",    "Batería (voltaje y corriente)", "Medida de batería",    1000, 10},
         };
     return {
         {"enlace", "Enlace XBee (MAVLink)", "XBee-PRO 900HP · 115200", 3000, 2},       // bit 0
@@ -37,6 +38,7 @@ QVector<SaludSistema::InfoSensor> SaludSistema::perfilSensores(Vehiculo v)
         {"rpi",    "Raspberry Pi 4",        "UART Zynq ↔ RPi4",         2000, 1},        // bit 5
         {"encr",   "Encoder rueda R",       "Cuadratura · PL",          500, 100},       // bit 6
         {"encl",   "Encoder rueda L",       "Cuadratura · PL",          500, 100},       // bit 7
+        {"bat",    "Batería · Pico + INA226", "UART Zynq · $BAT 10 Hz",   1000, 10},       // bit 8
     };
 }
 

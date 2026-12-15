@@ -60,6 +60,7 @@
       <entry value="5" name="GRIFO_UGV_SENSOR_RPI"><description>Recepción UART de la Raspberry Pi 4 (HEARTBEAT MAVLink).</description></entry>
       <entry value="6" name="GRIFO_UGV_SENSOR_ENC_R"><description>Recepción de datos del encoder de la rueda derecha (PL).</description></entry>
       <entry value="7" name="GRIFO_UGV_SENSOR_ENC_L"><description>Recepción de datos del encoder de la rueda izquierda (PL).</description></entry>
+      <entry value="8" name="GRIFO_UGV_SENSOR_BAT"><description>Recepción UART de la Raspberry Pi Pico con el INA226 (trama $BAT válida, ICD 10.7).</description></entry>
     </enum>
 
     <enum name="GRIFO_UAV_SENSOR">
@@ -70,6 +71,7 @@
       <entry value="3" name="GRIFO_UAV_SENSOR_RC"><description>Radio Futaba (PWM por canal en la PL).</description></entry>
       <entry value="4" name="GRIFO_UAV_SENSOR_DGPS"><description>DGPS u-blox ZED-F9P (RTK). Opcional.</description></entry>
       <entry value="5" name="GRIFO_UAV_SENSOR_BARO"><description>Barómetro (I2C).</description></entry>
+      <entry value="6" name="GRIFO_UAV_SENSOR_BAT"><description>Recepción de la medida de batería (voltaje y corriente).</description></entry>
     </enum>
 
     <enum name="GRIFO_GNSS_SOURCE">
@@ -180,12 +182,12 @@
     </message>
 
     <message id="42502" name="GRIFO_SENSOR_HEALTH">
-      <description>System Health: byte SENSOR STATUS (bit n = sensor n recibiendo datos) y contadores de tramas por sensor. GRIFO también marca un sensor en rojo si su contador frames_ok no cambia durante su timeout. 5 Hz (1 Hz en el perfil MÍNIMO).</description>
+      <description>System Health: palabra SENSOR STATUS de 16 bits (bit n = sensor n recibiendo datos) y contadores de tramas por sensor. GRIFO también marca un sensor en rojo si su contador frames_ok no cambia durante su timeout. 5 Hz (1 Hz en el perfil MÍNIMO). Con MAVLink 2 los ceros finales de frames_err (sensores 9..15, sin usar) no viajan.</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Tiempo desde el arranque.</field>
-      <field type="uint16_t[8]" name="frames_ok">Tramas válidas (checksum OK) por sensor. Índice = bit de GRIFO_UGV_SENSOR / GRIFO_UAV_SENSOR. Encoders: ticks de 10 ms con datos válidos. Dan la vuelta en 65535.</field>
-      <field type="uint16_t[8]" name="frames_err">Tramas con error (checksum, formato; encoders: errores de cuadratura) por sensor. Dan la vuelta en 65535.</field>
-      <field type="uint8_t" name="present" display="bitmask">INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo.</field>
-      <field type="uint8_t" name="status" display="bitmask">SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq).</field>
+      <field type="uint16_t" name="present" display="bitmask">INSTALADOS: bit n = 1 si el sensor n está instalado en este vehículo.</field>
+      <field type="uint16_t" name="status" display="bitmask">SENSOR STATUS: bit n = 1 si el sensor n recibió datos válidos dentro de su timeout (lo decide la Zynq). Bits 0..8 en uso (GRIFO_UGV_SENSOR), 9..15 libres.</field>
+      <field type="uint16_t[16]" name="frames_ok">Tramas válidas (checksum OK) por sensor. Índice = bit de GRIFO_UGV_SENSOR / GRIFO_UAV_SENSOR. Encoders: ticks de 10 ms con datos válidos. Dan la vuelta en 65535.</field>
+      <field type="uint16_t[16]" name="frames_err">Tramas con error (checksum, formato; encoders: errores de cuadratura) por sensor. Dan la vuelta en 65535.</field>
     </message>
 
     <message id="42503" name="GRIFO_GAIN_LOCK">
