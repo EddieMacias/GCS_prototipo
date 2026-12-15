@@ -7206,7 +7206,7 @@ setattr(MAVLink_ugv_control_status_message, "name", mavlink_msg_deprecated_name_
 
 class MAVLink_grifo_time_sync_message(MAVLink_message):
     """
-    Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA
+    Hora UTC del pulso PPS del GPS y tick/subtick del Global Timer
     capturados en ese pulso. Permite alinear GCS, datalogger y
     vehículo. 1 Hz. Sin PPS: hora UTC de la época NMEA, tick capturado
     en el $ de su primera frase y clk_hz = 0 (ver ICD 10.1).
@@ -19888,8 +19888,8 @@ class MAVLink(object):
         también va al datalogger).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
-        ticks                     : Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
-        subticks                  : Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. (type:uint32_t)
+        ticks                     : Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
+        subticks                  : Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks. (type:uint32_t)
         v_ref                     : Velocidad lineal de referencia. [m/s] (type:float)
         kappa_ref                 : Curvatura de referencia [1/m]. (type:float)
         delta_ref                 : Ángulo de dirección de referencia. [deg] (type:float)
@@ -19918,8 +19918,8 @@ class MAVLink(object):
         también va al datalogger).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
-        ticks                     : Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
-        subticks                  : Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. (type:uint32_t)
+        ticks                     : Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
+        subticks                  : Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks. (type:uint32_t)
         v_ref                     : Velocidad lineal de referencia. [m/s] (type:float)
         kappa_ref                 : Curvatura de referencia [1/m]. (type:float)
         delta_ref                 : Ángulo de dirección de referencia. [deg] (type:float)
@@ -19942,10 +19942,11 @@ class MAVLink(object):
 
     def grifo_time_sync_encode(self, time_unix_usec: int, ticks_pps: int, subticks_pps: int, clk_hz: int) -> MAVLink_grifo_time_sync_message:
         """
-        Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA capturados en
-        ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz.
-        Sin PPS: hora UTC de la época NMEA, tick capturado en el $ de
-        su primera frase y clk_hz = 0 (ver ICD 10.1).
+        Hora UTC del pulso PPS del GPS y tick/subtick del Global Timer
+        capturados en ese pulso. Permite alinear GCS, datalogger y
+        vehículo. 1 Hz. Sin PPS: hora UTC de la época NMEA, tick
+        capturado en el $ de su primera frase y clk_hz = 0 (ver ICD
+        10.1).
 
         time_unix_usec            : Hora UTC del pulso PPS (0 = sin fix). [us] (type:uint64_t)
         ticks_pps                 : Tick (100 Hz) capturado en el flanco del PPS. (type:uint32_t)
@@ -19957,10 +19958,11 @@ class MAVLink(object):
 
     def grifo_time_sync_send(self, time_unix_usec: int, ticks_pps: int, subticks_pps: int, clk_hz: int, force_mavlink1: bool = False) -> None:
         """
-        Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA capturados en
-        ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz.
-        Sin PPS: hora UTC de la época NMEA, tick capturado en el $ de
-        su primera frase y clk_hz = 0 (ver ICD 10.1).
+        Hora UTC del pulso PPS del GPS y tick/subtick del Global Timer
+        capturados en ese pulso. Permite alinear GCS, datalogger y
+        vehículo. 1 Hz. Sin PPS: hora UTC de la época NMEA, tick
+        capturado en el $ de su primera frase y clk_hz = 0 (ver ICD
+        10.1).
 
         time_unix_usec            : Hora UTC del pulso PPS (0 = sin fix). [us] (type:uint64_t)
         ticks_pps                 : Tick (100 Hz) capturado en el flanco del PPS. (type:uint32_t)
@@ -20104,8 +20106,8 @@ class MAVLink(object):
         pitch, 2 = yaw (FRD).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
-        ticks                     : Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
-        subticks                  : Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. (type:uint32_t)
+        ticks                     : Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
+        subticks                  : Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks. (type:uint32_t)
         att_ref                   : Ángulo de referencia (roll, pitch, yaw). [rad] (type:float)
         rate_ref                  : Velocidad angular de referencia (salida del lazo de ángulo). [rad/s] (type:float)
         rate                      : Velocidad angular medida. [rad/s] (type:float)
@@ -20122,8 +20124,8 @@ class MAVLink(object):
         pitch, 2 = yaw (FRD).
 
         time_boot_ms              : Tiempo desde el arranque. [ms] (type:uint32_t)
-        ticks                     : Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
-        subticks                  : Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks. (type:uint32_t)
+        ticks                     : Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje. (type:uint32_t)
+        subticks                  : Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks. (type:uint32_t)
         att_ref                   : Ángulo de referencia (roll, pitch, yaw). [rad] (type:float)
         rate_ref                  : Velocidad angular de referencia (salida del lazo de ángulo). [rad/s] (type:float)
         rate                      : Velocidad angular medida. [rad/s] (type:float)

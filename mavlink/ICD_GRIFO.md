@@ -9,7 +9,7 @@ Si algo de aquí cambia, se cambia **primero aquí y en `grifo.xml`**, y despué
 | Dialecto | `grifo.xml` (incluye `common.xml`) · versión 1 |
 | Enlace | XBee-PRO 900HP en modo transparente · UART 115200 8N1 |
 | Orden de bytes | little-endian (igual que el ARM de la Zynq: no hay que convertir nada) |
-| Base de tiempo | Contador de **ticks de la PL a 100 Hz** (10 ms), independiente del PS. Se captura al armar cada mensaje (ver 4.6) |
+| Base de tiempo | **Ticks de 100 Hz** (10 ms) leídos del **Global Timer del PS**, común a las dos CPU. Se captura al armar cada mensaje (ver 4.6) |
 | Frecuencias hacia GRIFO | Cada mensaje periódico sale a **5 Hz o 1 Hz**, según el perfil que elija el operador (ver 4.9) |
 | Librerías | `c/` (Zynq y GRIFO) y `python/` (emulador y pruebas), generadas con `./generar_mavlink.sh` |
 
@@ -190,9 +190,10 @@ La Zynq suma 1 en `frames_ok[i]` por cada trama válida del sensor i, y en `fram
 
 ### 4.6 Tiempo
 
-- **Contador de ticks de la PL a 100 Hz** (suma 1 cada 10 ms desde el arranque; en uint32 tarda 497 días en dar la vuelta). Corre en la PL, independiente del PS.
+- **Ticks de 100 Hz** (suman 1 cada 10 ms desde el arranque; en uint32 tardan 497 días en dar la vuelta). Salen del **Global Timer del PS** (64 bits, 325 MHz en la Zybo): `ticks` = cuenta / 3 250 000 y `subticks` = el resto, así que `clk_hz` nominal = 325 000 000. Es **uno solo para las dos CPU**, que leen la misma hora sin pasar por la memoria compartida (`reloj_ticks()` en GRIFO_Zynq `sdk/src/comun/reloj.h`).
+- Las **interrupciones periódicas** de cada CPU no salen de este reloj: son IP `fit_timer` en la PL (CPU0: 100/50/10 Hz al GIC; CPU1: 100/5/1 Hz al AXI INTC), con FCLK_CLK1 = 1 MHz. Detalle en GRIFO_Zynq `hdl/LEEME.md`.
 - **Se captura al armar cada mensaje**: cada contador de envío (el de cada mensaje periódico, a 5 Hz o 1 Hz) toma el valor del tick en el instante en que arma el mensaje y lo pone en `ticks`/`subticks` (mensajes propios). `subticks` es el valor del divisor de reloj dentro del tick, para separar eventos dentro de los 10 ms.
-- **`time_boot_ms = ticks × 10`** en **todos** los mensajes, también en los estándar (`ATTITUDE`, `GLOBAL_POSITION_INT`…). Así todo lo que llega a GRIFO y al datalogger comparte la misma base de tiempo de la PL.
+- **`time_boot_ms = ticks × 10`** en **todos** los mensajes, también en los estándar (`ATTITUDE`, `GLOBAL_POSITION_INT`…). Así todo lo que llega a GRIFO y al datalogger comparte la misma base de tiempo.
 - `GRIFO_TIME_SYNC` (1 Hz) enlaza la hora UTC del PPS con el tick/subtick capturado en ese pulso: con eso, cualquier tick se convierte a hora UTC. **Mientras el UGV no use el PPS**, se usa la hora de la época NMEA con el tick del `$` de su primera frase y `clk_hz = 0` (ver 10.1).
 - `TIMESYNC` (estándar; GRIFO lo pide cada 5 s y la Zynq responde) mide la latencia ida y vuelta del enlace.
 
@@ -1214,6 +1215,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Timers por CPU:** las interrupciones periódicas pasan a ser IP **`fit_timer`** de Xilinx (como ASM_TEST1, reloj FCLK_CLK1 = 1 MHz): CPU0 100/50/10 Hz → GIC (IDs 61–63; GPS 64, IMU 65, F9P 66); CPU1 100/5/1 Hz → `axi_intc_0` bits 0–2 (XBee 3, RPi4 4, BAT 5). La base de tiempo (ticks de 10 ms) pasa al **Global Timer del PS**. Sustituyen al bloque propio `ticks_grifo` |
 | Dic. 2026 | **Reparto de los dos ARM:** la **CPU0 (ARM0)** lee IMU, GPS M9N, DGPS ZED-F9P (futuro), encoders y radio Futaba, calcula guiado y control y escribe los PWM de motores y del servo S3102; la **CPU1 (ARM1)** lleva MAVLink por el XBee, la RPi4 (y el lidar en el futuro), el log en la SD y la lectura de la batería (que publica a la CPU0). Detalle en GRIFO_Zynq `sdk/LEEME_AMP.md` |
 | Dic. 2026 | **SENSOR STATUS pasa a 16 bits** (`status`, `present` y arrays de 16 en `GRIFO_SENSOR_HEALTH`, 50 → 69 B); bit 8 = **BAT** (Pico + INA226). Bits 9–15 libres |
 | Dic. 2026 | Batería: medida con **INA226 + Raspberry Pi Pico** por UART (trama `$BAT` a 10 Hz, ficha 10.7); la Zynq no usa I²C. Sexta AXI UART Lite (la lee la CPU1) |

@@ -9,7 +9,7 @@
   Rango propio: mensajes 42500-42520 (comprobado libre en los 19 dialectos oficiales).
   Ver ICD_GRIFO.md para frecuencias, direcciones y el uso de cada mensaje por pestaña.
 
-  Base de tiempo: contador de ticks de la PL a 100 Hz. La Zynq captura su valor al armar cada
+  Base de tiempo: ticks de 100 Hz del Global Timer del PS (común a las dos CPU). La Zynq captura su valor al armar cada
   mensaje (ticks/subticks en los mensajes propios; time_boot_ms = ticks × 10 en todos).
 
   MENSAJES ESTÁNDAR que también usa GRIFO (vienen de common.xml / minimal.xml, no se redefinen aquí):
@@ -153,8 +153,8 @@
     <message id="42500" name="UGV_CONTROL_STATUS">
       <description>Referencias (comandadas) y medidas del control del UGV, en el mismo instante: velocidad, rumbo, guiñada, ruedas, salidas de los PID y servo (pestañas Gráficas, Operación y Sintonización; también va al datalogger).</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Tiempo desde el arranque.</field>
-      <field type="uint32_t" name="ticks">Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.</field>
-      <field type="uint32_t" name="subticks">Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks.</field>
+      <field type="uint32_t" name="ticks">Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.</field>
+      <field type="uint32_t" name="subticks">Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.</field>
       <field type="float" name="v_ref" units="m/s">Velocidad lineal de referencia.</field>
       <field type="float" name="kappa_ref">Curvatura de referencia [1/m].</field>
       <field type="float" name="delta_ref" units="deg">Ángulo de dirección de referencia.</field>
@@ -174,7 +174,7 @@
     </message>
 
     <message id="42501" name="GRIFO_TIME_SYNC">
-      <description>Hora UTC del pulso PPS del GPS y tick/subtick de la FPGA capturados en ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz. Sin PPS: hora UTC de la época NMEA, tick capturado en el $ de su primera frase y clk_hz = 0 (ver ICD 10.1).</description>
+      <description>Hora UTC del pulso PPS del GPS y tick/subtick del Global Timer capturados en ese pulso. Permite alinear GCS, datalogger y vehículo. 1 Hz. Sin PPS: hora UTC de la época NMEA, tick capturado en el $ de su primera frase y clk_hz = 0 (ver ICD 10.1).</description>
       <field type="uint64_t" name="time_unix_usec" units="us">Hora UTC del pulso PPS (0 = sin fix).</field>
       <field type="uint32_t" name="ticks_pps">Tick (100 Hz) capturado en el flanco del PPS.</field>
       <field type="uint32_t" name="subticks_pps">Subtick (divisor de reloj dentro del tick) capturado en el flanco del PPS.</field>
@@ -222,8 +222,8 @@
     <message id="42506" name="UAV_ATTITUDE_CONTROL_STATUS">
       <description>Referencias y salidas del control de actitud del Quadcopter (lazo externo de ángulo y lazo interno de velocidad angular). Para la pestaña Gráficas y la sintonización. Ejes: 0 = roll, 1 = pitch, 2 = yaw (FRD).</description>
       <field type="uint32_t" name="time_boot_ms" units="ms">Tiempo desde el arranque.</field>
-      <field type="uint32_t" name="ticks">Contador de ticks de la PL a 100 Hz (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.</field>
-      <field type="uint32_t" name="subticks">Valor del divisor de reloj dentro del tick actual (resolución 1/clk_hz), capturado junto con ticks.</field>
+      <field type="uint32_t" name="ticks">Ticks de 100 Hz del Global Timer del PS (suma 1 cada 10 ms desde el arranque), capturado al armar este mensaje.</field>
+      <field type="uint32_t" name="subticks">Resto del Global Timer dentro del tick actual (resolución 1/clk_hz, 325 MHz nominal), capturado junto con ticks.</field>
       <field type="float[3]" name="att_ref" units="rad">Ángulo de referencia (roll, pitch, yaw).</field>
       <field type="float[3]" name="rate_ref" units="rad/s">Velocidad angular de referencia (salida del lazo de ángulo).</field>
       <field type="float[3]" name="rate" units="rad/s">Velocidad angular medida.</field>
