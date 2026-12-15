@@ -362,9 +362,9 @@ El ritmo normal es el parámetro **`LOG_HZ`** (20 por defecto; admite 10, 20, 50
 
 **Quién escribe cada una:** la CPU1 graba las asíncronas al ver el **eco** de la CPU0 (`PARAM_VALUE` → `$GUPAR`, `COMMAND_ACK` → `$GUCMD`, `MISSION_ACK` → `$GUMIS` + `$GUWPT`), y `$GUREF` al recibir la consigna. Los cambios de modo, armado, waypoint y prueba los detecta en las fotos del estado. Los eventos que solo conoce la CPU0 (failsafes, watchdog de prueba, consigna rechazada, misión completa) los manda como `STATUSTEXT` con el texto `E<código> <texto>` (p. ej. `E5 Failsafe de enlace`): llega a GRIFO como mensaje y la CPU1 lo graba como `$GUEVT`. Código en GRIFO_Zynq `sdk/src/cpu1/log_sd.c`.
 
-Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba).
+Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba) · 18 cambio de modo o armado rechazado, con el motivo (`Vehiculo desarmado`, `Sin mision cargada`, `La radio tiene el control`…).
 
-**La CPU0 envía** los códigos 5, 6, 7, 10, 16 y 17 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
+**La CPU0 envía** los códigos 5, 6, 7, 10, 16, 17 y 18 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c` y `modos_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
 
 **Qué hace GRIFO con él:** junta las tramas en una tabla (la trama más frecuente marca las filas; las más lentas repiten su último valor); lista cada prueba por su `test_id`; marca los eventos, comandos y consignas como líneas verticales en las gráficas y en una pestaña «Eventos»; dibuja la misión de `$GUWPT` sobre la trayectoria; y genera el reporte en PDF y el KML. El formato de los campos va incluido en GRIFO (`formatos/grifo_ugv.json`). Hay un log de ejemplo en `ejemplos/log_ugv_ejemplo.txt`.
 
@@ -862,8 +862,11 @@ Con los valores actuales (T = 0.233 m, L = 0.340 m) y δ = 30°: k = 0.20, es de
 | 1200–1700 µs | **HOLD** (central) | Nadie mueve el vehículo: motores a 0 y dirección al centro. GRIFO solo puede leer y enviar parámetros |
 | > 1700 µs | **AUTO** | GRIFO: misión, HOLD, TUNING… con `MAV_CMD_DO_SET_MODE` |
 
-- Usar **histéresis** (por ejemplo, entrar en MANUAL por debajo de 1200 µs y salir por encima de 1250 µs) para que el ruido del pulso no haga saltar el modo.
+- **Histéresis de 50 µs:** se entra en MANUAL por debajo de 1200 µs y se sale por encima de 1250 µs; se entra arriba por encima de 1700 µs y se sale por debajo de 1650 µs. Lo mismo para el sentido (CH6: arriba > 1700 µs adelante, abajo atrás).
 - La radio en MANUAL **siempre** gana: es la seguridad del operador de campo.
+- **Cómo lo aplica la CPU0** (`sdk/src/cpu0/modos_cpu0.c`): abajo y centro mandan **siempre** (MANUAL y HOLD en cada tick). Arriba manda GRIFO: **al subir** el interruptor intenta AUTO (si no se puede, queda en HOLD con el evento 18 y el motivo); después GRIFO elige con `DO_SET_MODE` (176, `param2` = `GRIFO_MODE`), `NAV_RETURN_TO_LAUNCH` (20) o `MISSION_START` (300), y los failsafes pueden bajar a HOLD sin que el interruptor vuelva a subir el modo. Al arrancar no se actúa sobre la posición del interruptor (arriba no entra solo en AUTO). Con la radio perdida el interruptor no cuenta.
+- **Condiciones** (si no se cumplen: `COMMAND_ACK` DENIED + evento 18): **AUTO** interruptor arriba, enlace, armado, ganancias bloqueadas y misión con Home + 1 waypoint · **RTL** interruptor arriba, enlace, armado y Home · **TUNING** interruptor arriba, enlace, armado, radio presente y ganancias desbloqueadas · **HOLD** siempre (salvo con el interruptor abajo) · **MANUAL** solo con el interruptor.
+- **Armar** (`COMPONENT_ARM_DISARM`, 400, `param1` = 1): solo en HOLD y sin `CRC_MISMATCH`. **Desarmar** siempre se acepta y pasa a HOLD (en MANUAL sigue en MANUAL: MANUAL no necesita estar armado).
 - El modo actual va a GRIFO en `HEARTBEAT.custom_mode`.
 
 **Qué va a GRIFO y qué al log**
@@ -1282,6 +1285,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **FSM de modo (10.4):** interruptor CH5 con histéresis, comandos de modo y armado con `COMMAND_ACK`, condiciones de cada modo y evento `$GUEVT` 18 (cambio rechazado, con el motivo) |
 | Dic. 2026 | **`GRIFO_TUNING_STATUS` (4.10):** la CPU0 lo rellena (`EstadoUgv.sint`, nuevo struct `Sintonizacion`) y la CPU1 lo envía a 5 Hz en TUNING, al salir y al cambiar de estado; rumbo relativo al de inicio |
 | Dic. 2026 | **Eventos de la CPU0 (4.10, 4.12):** la CPU0 aplica los failsafes de enlace y radio, el watchdog de las pruebas de sintonización y pone `test_id`; avisa con `STATUSTEXT "E<código> <texto>"`. Nuevos códigos `$GUEVT` 16 (watchdog de prueba) y 17 (consigna rechazada) |
 | Dic. 2026 | **Log de la SD en tramas `$GU` (4.12):** sustituye al CSV. 8 tramas periódicas (control, ruedas e IMU a 20 Hz y a 100 Hz en TUNING; guiado y radio a 10 Hz; GNSS a 5 Hz; batería y salud a 1 Hz) y 7 asíncronas (cabecera, parámetros, misión, waypoints, comandos, consignas y eventos), con checksum NMEA. Nuevo parámetro `LOG_HZ` |
