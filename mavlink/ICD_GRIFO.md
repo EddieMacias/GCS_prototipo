@@ -1078,6 +1078,14 @@ $BAT,<seq>,<mV>,<mA>,<mAh>,<estado>*hh\r\n
 
 Cada estado se activa si el voltaje **filtrado** queda por debajo de su umbral durante **3 s** seguidos, y no se desactiva aunque el voltaje se recupere al parar (un LiPo descansado sube unas décimas): solo se rearma al reiniciar o cambiar la batería.
 
+**Implementación** (GRIFO_Zynq, `sdk/src/cpu0/bateria_cpu0.c`; probada en el PC con `sdk/test/test_bateria_cpu0.c`):
+- Cada estado se anuncia una vez con el **evento 7** (`$GUEVT` y `STATUSTEXT`): «Bateria en aviso», «Bateria critica: volviendo a Home» (o «Bateria critica» fuera de AUTO), «Bateria en proteccion: HOLD» y «Sin medida de bateria».
+- **Crítica en AUTO sin Home** cargado: HOLD.
+- **Protección en MANUAL:** pasa a HOLD aunque CH5 siga abajo. Para volver a conducir hay que llevar CH5 al centro y bajarlo otra vez: es una decisión consciente del piloto para sacar el UGV de un sitio peligroso.
+- **Peticiones rechazadas** (evento 18): AUTO con batería en aviso o peor, o sin medida («Bateria baja», «Sin medida de bateria»); TUNING en crítica; RTL en protección.
+- **Compensación de voltaje:** solo reduce el PWM (factor ≤ 1) y solo si GRIFO envió `MOTORVNOM` (> 0). Con los motores colgados del LM2596 de 12 V (situación actual) no debe enviarse.
+- La CPU0 conserva sus campos (`v_filtrada_mv`, `celdas`, `estado`, `restante_pct`) y de la CPU1 solo toma lo que mide la Pico.
+
 **Carga restante.** La Pico **cuenta la carga consumida** (integrando la corriente del INA226) y `battery_remaining = 100 · (1 − consumido / CAPACIDAD)`. Sin corriente, se estima por el voltaje en reposo (curva típica de LiPo), solo orientativa.
 
 **Qué va a GRIFO y qué al log**
@@ -1311,6 +1319,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Umbrales de batería (10.7):** en la CPU0, filtro de 2 s, celdas 3S/6S, aviso / crítica (AUTO → RTL) / protección (HOLD), evento 7, % restante, compensación de voltaje; MANUAL tras la protección solo rebajando CH5 |
 | Dic. 2026 | **Fusión del rumbo (10.2):** filtro complementario en la CPU0, arranque con 3 épocas del GPS, sesgo estimado también parado; AUTO y RTL exigen rumbo válido |
 | Dic. 2026 | **Parser NMEA del M9N (10.1):** lector por interrupciones en la CPU0 (GGA, RMC, GST, GSA), época GGA + RMC, `cog` = -1 parado, bit 1 de SENSOR STATUS y `GPS_RAW_INT` a 1 Hz desde la CPU1 |
 | Dic. 2026 | **Guiado del UGV (10.4):** persecución pura sobre los tramos de la misión, RTL a Home, MANUAL desde la radio, rampa de velocidad y diferencial; eventos `$GUEVT` 19 (llegada a Home) y 20 (sin posición GPS) |
