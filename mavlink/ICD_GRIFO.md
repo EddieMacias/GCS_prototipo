@@ -613,7 +613,7 @@ Compilar con `-Wno-address-of-packed-member` para silenciar avisos internos de l
 - Fusión del rumbo del UGV (IMU + GPS): filtro complementario definido en 10.2. Falta ajustar `FUSTAU`, `FUSVMIN` y `FUSKBIAS` en campo y decidir si el rumbo de 9 ejes (magnetómetro) se usa como respaldo parado. Más adelante, valorar un segundo ZED-F9P (moving base) para tener rumbo también parado.
 - IMU (10.2): configurarla a 115200 y 100 Hz desde el programa de Yahboom, calibrar el acelerómetro montada en el UGV y hacer la prueba de signos.
 - Encoders (10.3): ✅ 679,2 cuentas ×4 por vuelta de rueda (de tus pruebas). Falta: sacar el signo del IP.
-- Motores (10.4): confirmar que el MDD10A se usa en modo PWM + DIR; añadir el parámetro `DIFERENCIAL`.
+- Motores (10.4): ✅ MDD10A en modo PWM + DIR y parámetro `DIFERENCIAL` (bandera de UGV_CONFIG_DRIVE). Falta: pasar el IP PWM a 20 kHz y comprobar el sentido de cada motor en la mesa.
 - Servo (10.5): medir `ANGIZQ` y `ANGDER` (círculo a tope) y añadir en GRIFO el asistente de calibración con `MAV_CMD_DO_SET_SERVO`.
 - Radio (10.6): CH1 = dirección, CH2 = no usado y CH3 = acelerador confirmados; CH5 = modo (SA) y CH6 = sentido (SC) confirmados; falta programar el failsafe de la T14SG (CH3 ≈ 950 µs; CH5 en Hold). Añadir `RC_CHANNELS` (1 Hz, 42 B) al presupuesto de la sección 6.
 - Batería (10.7): alimentar el MDD10A directo de la batería (con fusible) en lugar de la salida de 12 V del LM2596; montar el INA226 con un shunt externo de 1,5–2 mΩ y programar la Pico (trama `$BAT`); decidir qué hace el UGV en una misión si se pierde la medida; sustituir `VOLTMIN` por los umbrales por celda en GRIFO; implementar volver a Home.
@@ -865,7 +865,7 @@ v_rueda = ω_rueda · RADIORUEDA                                [m/s]
 |---|---|
 | Motores | 2 × motorreductor de 12 V, **500 rpm** en la salida (sin carga), rueda de 11 cm |
 | Driver | **Cytron MDD10A** (2 canales, hasta 10 A), sin medida de corriente ni salida de fallo |
-| Mando | Tu IP `PWM_2KHZ_PULSE` (hoy **2 kHz**, periodo 50 000 a 100 MHz) + 2 pines de sentido por motor (`MOTOR_xF`, `MOTOR_xR`, como un L298N). Con el MDD10A: `PWM_OUT_x` → PWM y `MOTOR_xF` → DIR (`MOTOR_xR` sin conectar). Recomendado: subir a **20 kHz** (periodo 5000) para que no pite |
+| Mando | **PWM + DIR por canal** (modo signo-magnitud del MDD10A), PWM a **20 kHz**. Con tus IP: `PWM_OUT_x` → PWMx y `MOTOR_xF` → DIRx (DIR = 1 adelante); `MOTOR_xR` viene de un diseño para L298N y no se usa (la CPU0 lo deja a 0). El IP `PWM_2KHZ_PULSE` debe ir a periodo 5000 (`counter = 4999`); la CPU0 usa `PWM_PERIODO` = 5000. Si un motor gira al revés: `INVERTIRMOTORIZQ` / `INVERTIRMOTORDER` |
 | Servo de dirección | Futaba S3102 (micro), **50 Hz, 1000–2000 µs**, con tu IP `STD_SERVO` (1 µs = 100 ciclos de 100 MHz) |
 | PID de velocidad | En el **PS**, función generada desde MATLAB/Simulink (`VELOCITY_CONTROLLER_STEP()` o similar), llamada a **100 Hz** |
 
@@ -1045,7 +1045,7 @@ Parámetros nuevos (pestaña Plataforma UGV, grupo Tracción y límites):
 **⚠️ Revisar la alimentación de los motores.**
 - El LM2596 solo **baja** el voltaje: con la **3S** (12.6 → 9.9 V) la salida de "12 V" da ~10.5 V llena y ~8 V baja. Con la 6S sí da 12 V.
 - Un LM2596 entrega **2–3 A**. Dos motores al arrancar, o con una rueda frenada, piden más: el regulador se calienta o se corta, y la caída puede **reiniciar la Zynq**, que cuelga de la misma batería.
-- **Recomendado:** el MDD10A **directo a la batería**, con su propio fusible (10–15 A) y su interruptor. El MDD10A admite de 5 a 25 V, así que vale para la 3S y la 6S. Los LM2596 quedan solo para la electrónica.
+- **Recomendado:** el MDD10A **directo a la batería**, con su propio fusible (10–15 A) y su interruptor. El MDD10A Rev 2.0 admite de 5 a 30 V, así que vale para la 3S y la 6S (25.2 V llena). ⚠️ La primera versión del MDD10A llegaba solo a 25 V: mira la revisión impresa en la placa antes de conectar la 6S. Los LM2596 quedan solo para la electrónica.
 - Con la **6S** directa, los motores de 12 V recibirían hasta 25 V: el PS limita el PWM con **compensación de voltaje**: `u_aplicado = u · MOTORVNOM / V_bat` (con `MOTORVNOM` = 12 V), recortado a ±100 %. Con la 3S el factor queda en ~1 y además el PID ve siempre la misma "ganancia" de motor aunque la batería baje.
 - El condensador de 35 V aguanta los 25.2 V de la 6S, pero justo para los picos que devuelven los motores: mejor **50 V**.
 
@@ -1342,6 +1342,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Driver MDD10A (10.4, 10.7):** salida de motores nativa PWM + DIR a 20 kHz (sin el par F/R del L298N), inversiones de motor y servo aplicadas en la CPU0; rango de voltaje del MDD10A según su revisión |
 | Dic. 2026 | **Configuración y ganancias (4.1, 4.3, 4.11):** en la CPU0, 55 parámetros con eco y rango, bloqueo de ganancias con CRC propio (vector 0xD3A3470D comprobado), bloques UGV_CONFIG_* todo o nada y REQUEST_MESSAGE; nuevo campo `crc_ganancias_actual` |
 | Dic. 2026 | **Telemetría del UGV (2b):** la CPU1 envía los 16 mensajes periódicos y responde TIMESYNC; salida por anillo con interrupción; ≈ 1,3 kB/s medidos |
 | Dic. 2026 | **Umbrales de batería (10.7):** en la CPU0, filtro de 2 s, celdas 3S/6S, aviso / crítica (AUTO → RTL) / protección (HOLD), evento 7, % restante, compensación de voltaje; MANUAL tras la protección solo rebajando CH5 |
