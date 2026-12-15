@@ -64,6 +64,18 @@ No están en `grifo.xml` porque ya existen en MAVLink: `grifo.xml` incluye `comm
 | 111 | `TIMESYNC` | ↔ | 30 | cada 5 s | Latencia del enlace |
 | — | `PARAM_*`, `MISSION_*`, `COMMAND_LONG` / `COMMAND_ACK`, `STATUSTEXT` | ↔ | — | por evento | Parámetros y ganancias, misión, comandos y avisos (ver sección 4) |
 
+**Cómo los rellena el UGV** (GRIFO_Zynq, `sdk/src/cpu1/main_cpu1.c`; probado con `sdk/test/test_telemetria_cpu1.c`). Medido: 5 Hz = 188 B y 1 Hz = 393 B → **≈ 1,3 kB/s, el 12 % de la UART** a 115200 (los ceros del final no se envían).
+- `GLOBAL_POSITION_INT`: posición y altitud del GPS, `vx`/`vy` desde la velocidad y el `cog` (0 parado), `hdg` = rumbo fusionado (65535 sin rumbo válido), `relative_alt` = 0.
+- `SERVO_OUTPUT_RAW`: `servo1` motor izquierdo y `servo2` derecho como 1500 ± 5 µs por % de PWM (1000 = −100 %, 2000 = +100 %); `servo3` = pulso del servo de dirección en µs.
+- `MISSION_CURRENT`: `seq` = WP actual, `total` = ítems con Home, `mission_state` 1 sin misión · 2 sin empezar · 3 en curso (AUTO) · 4 pausada · 5 completa, `mission_id` = CRC de la misión.
+- `NAV_CONTROLLER_OUTPUT`: `nav_bearing` = rumbo de referencia, `target_bearing` = rumbo al WP, `wp_dist`, `aspd_error` = v_ref − v, `xtrack_error`.
+- `RC_CHANNELS`: CH1–CH6; `rssi` 0 con la radio perdida y 255 (desconocido) si no.
+- `VFR_HUD`: `airspeed` = velocidad de los encoders, `groundspeed` = la del GPS, `heading` = rumbo fusionado, `throttle` = media de |PWM|.
+- `GRIFO_SENSOR_HEALTH`: el bit 0 (XBee) lo pone la CPU1 con el HEARTBEAT de GRIFO; `present` = XBee, GPS, IMU, RC, encoders y batería, más el F9P en cuanto llegan sus tramas.
+- `TIMESYNC`: el UGV responde a cada petición de GRIFO (`tc1` = 0) con su reloj en ns (resolución de 10 ms).
+- `GRIFO_LINK_STATS`: perdidos = saltos en la secuencia de GRIFO; `rx_crc_errors` = paquetes con CRC mal; `tx_buffer_peak` = ocupación máxima del anillo de salida (4 KB) en el último segundo; si un mensaje no cabe se descarta entero (`tx_dropped`).
+- Aún no: los perfiles (MÍNIMO), `GRIFO_GAIN_LOCK_STATUS.crc32_current` (llega con el bloqueo de ganancias) y el HEARTBEAT de la RPi4.
+
 ## 3. Mensajes propios (`grifo.xml`)
 
 | ID | Mensaje | Dirección | Bytes en el enlace | Frecuencia (perfil NORMAL) | Para qué |
@@ -1319,6 +1331,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Telemetría del UGV (2b):** la CPU1 envía los 16 mensajes periódicos y responde TIMESYNC; salida por anillo con interrupción; ≈ 1,3 kB/s medidos |
 | Dic. 2026 | **Umbrales de batería (10.7):** en la CPU0, filtro de 2 s, celdas 3S/6S, aviso / crítica (AUTO → RTL) / protección (HOLD), evento 7, % restante, compensación de voltaje; MANUAL tras la protección solo rebajando CH5 |
 | Dic. 2026 | **Fusión del rumbo (10.2):** filtro complementario en la CPU0, arranque con 3 épocas del GPS, sesgo estimado también parado; AUTO y RTL exigen rumbo válido |
 | Dic. 2026 | **Parser NMEA del M9N (10.1):** lector por interrupciones en la CPU0 (GGA, RMC, GST, GSA), época GGA + RMC, `cog` = -1 parado, bit 1 de SENSOR STATUS y `GPS_RAW_INT` a 1 Hz desde la CPU1 |
