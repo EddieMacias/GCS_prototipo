@@ -1214,7 +1214,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
-| Dic. 2026 | **Reparto de los dos ARM:** la **CPU0 (ARM0)** lee IMU, GPS, encoders y radio Futaba, calcula guiado y control y escribe los PWM de motores y del servo S3102; la **CPU1 (ARM1)** lleva MAVLink por el XBee, la RPi4, el log en la SD y la lectura de la batería (que publica a la CPU0). Detalle en GRIFO_Zynq `sdk/LEEME_AMP.md` |
+| Dic. 2026 | **Reparto de los dos ARM:** la **CPU0 (ARM0)** lee IMU, GPS M9N, DGPS ZED-F9P (futuro), encoders y radio Futaba, calcula guiado y control y escribe los PWM de motores y del servo S3102; la **CPU1 (ARM1)** lleva MAVLink por el XBee, la RPi4 (y el lidar en el futuro), el log en la SD y la lectura de la batería (que publica a la CPU0). Detalle en GRIFO_Zynq `sdk/LEEME_AMP.md` |
 | Dic. 2026 | **SENSOR STATUS pasa a 16 bits** (`status`, `present` y arrays de 16 en `GRIFO_SENSOR_HEALTH`, 50 → 69 B); bit 8 = **BAT** (Pico + INA226). Bits 9–15 libres |
 | Dic. 2026 | Batería: medida con **INA226 + Raspberry Pi Pico** por UART (trama `$BAT` a 10 Hz, ficha 10.7); la Zynq no usa I²C. Sexta AXI UART Lite (la lee la CPU1) |
 | Dic. 2026 | IMU: la **Yahboom de 10 ejes (CMP10A)** sustituye a la BNO085 (ficha 10.2). La fusión del rumbo usa su giróscopo desde el principio; desaparecen la fase SH-2 a 3 Mbaud y el Clocking Wizard. Cambian `estado_ugv.h` (struct `Imu`), las descripciones de `grifo.xml` (sin cambios en el formato de los mensajes), el Excel y el resumen |
