@@ -6,6 +6,7 @@
 
 class MapWidget;
 class QProgressBar;
+class QPushButton;
 class TelemetriaVehiculo;
 struct ParametrosUgv;
 
@@ -31,14 +32,24 @@ public:
     void mostrarVehiculo(const TelemetriaVehiculo &telemetria, const ParametrosUgv &plataforma);
     // Tarjetas del UGV (servo, ruedas) o del dron (roll / pitch)
     void setVehiculoAereo(bool aereo);
-    // Miniatura del video de la cámara (imagen nula = "Sin video")
+    // Video de la cámara (imagen nula = "Sin video"): en la miniatura o en grande
     void mostrarCuadro(const QImage &cuadro);
+    // true = video grande en el centro y mapa pequeño a la derecha (se recuerda entre sesiones)
+    void setVideoGrande(bool grande);
+    bool videoGrande() const { return m_videoGrande; }
+
+protected:
+    bool eventFilter(QObject *objeto, QEvent *evento) override;
 
 private:
     void organizar();
+    void pintarCuadro();
 
     Ui::OperacionWidget *ui;
     QProgressBar *m_progreso = nullptr;
+    QPushButton *m_btnIntercambiar = nullptr;
+    QImage m_ultimoCuadro;
+    bool m_videoGrande = false;
 };
 
 #endif // OPERACIONWIDGET_H

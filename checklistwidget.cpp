@@ -167,7 +167,7 @@ ChecklistWidget::ChecklistWidget(SaludSistema *salud, ChecklistMision *checklist
     colDer->addWidget(grupoInicio);
 
     // --- 3) Eventos del checklist ----------------------------------------------------------
-    auto *grupoReg = new QGroupBox("Eventos del checklist (envíos, ecos, ganancias)", this);
+    auto *grupoReg = new QGroupBox("Eventos de la lista de comprobación (envíos, ecos, ganancias)", this);
     auto *capaReg = new QVBoxLayout(grupoReg);
     m_registro = new QPlainTextEdit(grupoReg);
     m_registro->setReadOnly(true);
@@ -250,7 +250,7 @@ void ChecklistWidget::iniciarMision()
     if (!m_btnIniciar->isEnabled())
         return;
     const auto r = QMessageBox::question(this, "Iniciar misión automática",
-                                         "El checklist está completo.\n\n¿Iniciar la misión en modo AUTOMÁTICO?\n"
+                                         "La lista de comprobación está completa.\n\n¿Iniciar la misión en modo AUTOMÁTICO?\n"
                                          "El piloto de seguridad debe estar listo para tomar el control.");
     if (r != QMessageBox::Yes)
         return;

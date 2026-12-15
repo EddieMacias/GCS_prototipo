@@ -66,6 +66,10 @@ private:
     int indiceDeFila(int fila) const { return m_hayHome ? fila - 1 : fila; }   // −1 = fila de Home
     void cargarDem(const QString &carpeta);
     void aplicarModoVehiculo(int indice);   // 0 = UGV (terrestre), 1 = Quadcopter (aéreo)
+    // Indicador «Vehículo» de la barra superior: nombre (editable con un clic) y tipo
+    QString nombreVehiculoActivo() const;
+    void actualizarChipVehiculo();
+    void renombrarVehiculo();
     void marcarModificada(bool modificada = true);
     void actualizarTitulo();
     QVector<ChecklistMision::Elemento> elementosMision() const;   // Home + waypoints como viajan al vehículo

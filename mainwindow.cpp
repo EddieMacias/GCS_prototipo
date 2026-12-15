@@ -38,6 +38,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QStandardPaths>
 #include <QLabel>
@@ -489,7 +491,7 @@ void MainWindow::crearPestanas()
     auto *comunicaciones = new ComunicacionesWidget(pestanas);
     agregar(comunicaciones, "Comunicaciones");
     agregar(plataformaUgv, "Plataforma UGV");
-    agregar(plataformaUav, "Plataforma Quadcopter");
+    agregar(plataformaUav, "Plataforma cuadricóptero");
     agregar(m_sintonia, "Sintonización");
     connect(m_sintonia, &SintonizacionWidget::enviarGananciasSolicitado, m_checklist,
             [this] { m_checklist->solicitarEnvio(ChecklistMision::EnvGanancias); });
@@ -503,9 +505,9 @@ void MainWindow::crearPestanas()
     seccion = Navegacion::Planificacion;
     agregar(contenidoMision, "Misión");
     seccion = Navegacion::Verificacion;
-    QWidget *paginaSalud = agregar(pestanaSalud, "System Health");
+    QWidget *paginaSalud = agregar(pestanaSalud, "Estado del sistema");
     auto *pestanaChecklist = new ChecklistWidget(m_salud, m_checklist, pestanas);
-    agregar(pestanaChecklist, "Checklist");
+    agregar(pestanaChecklist, "Lista de comprobación");
     seccion = Navegacion::Vuelo;
     agregar(m_operacion, "Operación");
     m_camara = new CamaraWidget(pestanas);
@@ -520,6 +522,10 @@ void MainWindow::crearPestanas()
     connect(miniSalud, &MiniSaludWidget::pulsada, this, [this, paginaSalud] {
         m_nav->irA(paginaSalud);
     });
+    // Barra superior: qué vehículo se está operando (clic = cambiar su nombre)
+    m_nav->chipVehiculo()->setClicable(true);
+    connect(m_nav->chipVehiculo(), &ChipEstado::clicado, this, &MainWindow::renombrarVehiculo);
+    actualizarChipVehiculo();
     // Instrumentos de Operación: modo GNSS (GPS / DGPS / RTK float / RTK fixed) y satélites
     if (auto *lblGps = m_operacion->findChild<QLabel *>("lblGps"))
     {
@@ -632,7 +638,7 @@ void MainWindow::crearPestanas()
     // Aviso cuando un sensor pasa a rojo
     connect(m_salud, &SaludSistema::estadoCambiado, this, [this](int s, bool sano) {
         if (!sano)
-            statusBar()->showMessage("⚠ System Health: " + m_salud->info(s).nombre + " → "
+            statusBar()->showMessage("⚠ Estado del sistema: " + m_salud->info(s).nombre + " → "
                                      + m_salud->textoEstado(s), 5000);
     });
 }
@@ -929,6 +935,7 @@ void MainWindow::aplicarModoVehiculo(int indice)
         m_sintonia->setVehiculoAereo(m_modoAereo);
     if (m_operacion)
         m_operacion->setVehiculoAereo(m_modoAereo);   // tarjetas del UGV o del dron
+    actualizarChipVehiculo();
 
     // UGV: ocultar todo lo de alturas. Quadcopter: mostrarlo
     ui->panelAlturas->setVisible(m_modoAereo);
@@ -946,6 +953,38 @@ void MainWindow::aplicarModoVehiculo(int indice)
           "Tramo = distancia desde el punto anterior (para el 1, desde Home).");
 
     cargarDem(m_dem.carpeta());   // en modo aéreo, obtiene el terreno de los puntos que ya hay
+}
+
+QString MainWindow::nombreVehiculoActivo() const
+{
+    // Un nombre por tipo: al cambiar de UGV a cuadricóptero se ve el nombre de ese vehículo
+    return m_modoAereo ? QSettings().value("vehiculo/nombreQuad", "GRIFO-Q1").toString()
+                       : QSettings().value("vehiculo/nombreUgv", "GRIFO-UGV1").toString();
+}
+
+void MainWindow::actualizarChipVehiculo()
+{
+    if (!m_nav)
+        return;
+    const QString tipo = m_modoAereo ? "Cuadricóptero" : "UGV terrestre";
+    m_nav->chipVehiculo()->setEstado(nombreVehiculoActivo() + " · " + tipo, Tema::color(Tema::Info),
+                                     "Vehículo que se está operando: " + nombreVehiculoActivo() + " (" + tipo + ").\n"
+                                     "Clic para cambiar el nombre. El tipo se elige en Planificación → Misión "
+                                     "(«Vehículo de la misión»).");
+}
+
+void MainWindow::renombrarVehiculo()
+{
+    bool ok = false;
+    const QString tipo = m_modoAereo ? "cuadricóptero" : "UGV";
+    QString nombre = QInputDialog::getText(this, "Nombre del vehículo",
+                                           "Nombre del " + tipo + " (por ejemplo, el que lleva pintado):",
+                                           QLineEdit::Normal, nombreVehiculoActivo(), &ok).trimmed();
+    if (!ok || nombre.isEmpty())
+        return;
+    nombre.truncate(24);   // que quepa en la barra superior
+    QSettings().setValue(m_modoAereo ? "vehiculo/nombreQuad" : "vehiculo/nombreUgv", nombre);
+    actualizarChipVehiculo();
 }
 
 void MainWindow::actualizarEtiquetaDem()
@@ -1098,7 +1137,7 @@ bool MainWindow::abrirMisionDe(const QString &ruta, QString *error)
     // El vehículo debe ser exactamente uno de los conocidos: nada de suponer UGV si viene mal escrito
     const QString vehiculo = mision["vehiculo"].toString();
     if (vehiculo != "UGV" && vehiculo != "Quadcopter")
-        return falla("Vehículo desconocido en la misión: «" + vehiculo + "» (se esperaba UGV o Quadcopter).");
+        return falla("Vehículo desconocido en la misión: «" + vehiculo + "» (se esperaba UGV o Quadcopter, el nombre interno del cuadricóptero).");
     if (!mision["waypoints"].isArray())
         return falla("La misión no tiene una lista de waypoints válida.");
     const QJsonArray lista = mision["waypoints"].toArray();

@@ -264,7 +264,7 @@ void SintonizacionGanancias::entrarModoSintonizacion()
 {
     const bool aereo = m_vehiculo == "Quadcopter";
     const QString aviso = aereo
-        ? "Vas a DESBLOQUEAR las ganancias del Quadcopter.\n\n"
+        ? "Vas a DESBLOQUEAR las ganancias del cuadricóptero.\n\n"
           "Unas ganancias mal ajustadas pueden hacer que el dron oscile o se estrelle.\n"
           "Sintoniza solo con el dron sujeto en un banco de pruebas o con un piloto de seguridad "
           "listo para tomar el control.\n\nMientras estés en modo sintonización NO se podrá iniciar una misión automática."

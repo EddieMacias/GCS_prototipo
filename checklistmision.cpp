@@ -29,7 +29,7 @@ ChecklistMision::ChecklistMision(SaludSistema *salud, QObject *parent)
     : QObject(parent), m_salud(salud)
 {
     m_estados.resize(NumPuntos);
-    m_estados[Sensores].titulo            = "Sensores en verde (System Health)";
+    m_estados[Sensores].titulo            = "Sensores en verde (Estado del sistema)";
     m_estados[Home].titulo                = "Home fijado";
     m_estados[Waypoints].titulo           = "Waypoints recibidos por el vehículo";
     m_estados[Plataforma].titulo          = "Plataforma recibida (geometría, motores…)";
@@ -141,7 +141,7 @@ QString ChecklistMision::resumenGnssHtml(int receptor) const
         return QString("<span style='color:" + Tema::hex(Tema::TextoSec) + "'><b>%1:</b> no instalado</span>").arg(nombre);
     // System Health manda: si el receptor no da tramas, su último dato ya no vale
     if (receptorEnFalla(receptor))
-        return QString("<b>%1:</b> <span style='color:" + Tema::hex(Tema::Error) + "'><b>● En falla</b></span> (sin tramas: ver System Health)").arg(nombre);
+        return QString("<b>%1:</b> <span style='color:" + Tema::hex(Tema::Error) + "'><b>● En falla</b></span> (sin tramas: ver Estado del sistema)").arg(nombre);
     if (!gpsReciente(receptor))
         return QString("<b>%1:</b> <span style='color:" + Tema::hex(Tema::Error) + "'><b>● Sin datos</b></span>").arg(nombre);
     const Gnss &g = m_gnss[receptor];

@@ -98,12 +98,12 @@ void PlataformaUavWidget::organizarEnColumnas()
     auto *btnDefecto = new QPushButton("Valores por defecto", this);
     ui->barraUav->insertWidget(ui->barraUav->indexOf(ui->btnGuardarUav) + 1, btnDefecto);
     connect(ui->btnGuardarUav, &QPushButton::clicked, this, [this] {
-        FormularioJson::guardarConDialogo(this, "Guardar configuración del quadcopter", "plataforma_quad.json",
+        FormularioJson::guardarConDialogo(this, "Guardar configuración del cuadricóptero", "plataforma_quad.json",
                                           leerFormulario());
     });
     connect(ui->btnCargarUav, &QPushButton::clicked, this, [this] {
         QJsonObject datos;
-        if (FormularioJson::cargarConDialogo(this, "Cargar configuración del quadcopter", datos))
+        if (FormularioJson::cargarConDialogo(this, "Cargar configuración del cuadricóptero", datos))
             aplicarFormulario(datos);
     });
     connect(btnDefecto, &QPushButton::clicked, this, [this] { aplicarFormulario(m_porDefecto); });

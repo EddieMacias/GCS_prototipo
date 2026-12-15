@@ -128,7 +128,7 @@ ComunicacionesWidget::ComunicacionesWidget(QWidget *parent)
 
 QGroupBox *ComunicacionesWidget::crearDatalink()
 {
-    auto *g = new QGroupBox("Datalink · XBee-PRO 900HP (MAVLink 2)", this);
+    auto *g = new QGroupBox("Enlace de datos · XBee-PRO 900HP (MAVLink 2)", this);
     auto *f = new QFormLayout(g);
 
     auto *filaPuerto = new QHBoxLayout;
@@ -344,7 +344,7 @@ QGroupBox *ComunicacionesWidget::crearCalidad()
     rej->addWidget(valor("lblSubidaErrores", g), 3, 3);
     rej->setColumnStretch(1, 1);
     rej->setColumnStretch(3, 1);
-    rej->addWidget(nota("Se llenará al conectar el datalink (MAVLink): la bajada la mide GRIFO por la secuencia "
+    rej->addWidget(nota("Se llenará al conectar el enlace de datos (MAVLink): la bajada la mide GRIFO por la secuencia "
                         "de los paquetes; la subida la informa el vehículo en GRIFO_LINK_STATS.", g), 4, 0, 1, 4);
     return g;
 }
@@ -400,8 +400,8 @@ QGroupBox *ComunicacionesWidget::crearPruebaXbee()
         m_btnPrueba->setEnabled(false);
         m_lblResultado->setText("Instala Qt Serial Port para usar la prueba.");
     } else {
-        m_lblResultado->setText("Usa el puerto y la velocidad del Datalink. Formato: «000123 ABCD… 5A». "
-                                "Desconecta el datalink antes (el puerto no se puede compartir).");
+        m_lblResultado->setText("Usa el puerto y la velocidad del enlace de datos. Formato: «000123 ABCD… 5A». "
+                                "Desconecta el enlace de datos antes (el puerto no se puede compartir).");
         m_lblResultado->setStyleSheet("color: " + Tema::hex(Tema::TextoSec) + "; font-size: 11px;");
     }
 
@@ -412,7 +412,7 @@ QGroupBox *ComunicacionesWidget::crearPruebaXbee()
         }
         const QString puerto = m_cmbPuerto->currentText().trimmed();
         if (puerto.isEmpty()) {
-            m_lblResultado->setText("Elige primero el puerto serie en el recuadro Datalink.");
+            m_lblResultado->setText("Elige primero el puerto serie en el recuadro Enlace de datos.");
             return;
         }
         m_lblResultado->setStyleSheet(QString());

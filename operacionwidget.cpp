@@ -10,7 +10,10 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QPixmap>
+#include <QEvent>
 #include <QProgressBar>
+#include <QPushButton>
+#include <QSettings>
 
 namespace {
 // Tarjeta de telemetría: título pequeño en gris y valor grande (como un instrumento)
@@ -81,11 +84,14 @@ void OperacionWidget::organizar()
     ui->colDerechaOp->addWidget(ui->grpCamaraOp);
     ui->colDerechaOp->addStretch(1);
     // Miniatura 16:9: su tamaño no depende de la imagen (si no, cada cuadro la agrandaría)
-    ui->lblVideoOp->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    ui->lblVideoOp->setMinimumSize(213, 120);
-    ui->lblVideoOp->setMaximumHeight(185);
     for (QWidget *w : {static_cast<QWidget *>(grpTelemetria), static_cast<QWidget *>(ui->grpCamaraOp)})
         w->setFixedWidth(340);
+    // Botón para intercambiar mapa y video (también con doble clic en la miniatura)
+    m_btnIntercambiar = new QPushButton(ui->grpCamaraOp);
+    m_btnIntercambiar->setCursor(Qt::PointingHandCursor);
+    ui->colVideoOp->addWidget(m_btnIntercambiar);
+    connect(m_btnIntercambiar, &QPushButton::clicked, this, [this] { setVideoGrande(!m_videoGrande); });
+    ui->lblVideoOp->installEventFilter(this);
     ui->cuerpoOperacion->setStretch(0, 1);   // mapa
     ui->cuerpoOperacion->setStretch(1, 0);   // columna derecha
 
@@ -103,18 +109,68 @@ void OperacionWidget::organizar()
         b->setMinimumHeight(30);
 
     setVehiculoAereo(false);
+    m_videoGrande = true;   // fuerza a aplicar la distribución guardada
+    setVideoGrande(QSettings().value("operacion/videoGrande", false).toBool());
+}
+
+void OperacionWidget::setVideoGrande(bool grande)
+{
+    if (grande == m_videoGrande)
+        return;
+    m_videoGrande = grande;
+    QSettings().setValue("operacion/videoGrande", grande);
+    QWidget *mapa = ui->mapaOperacion, *video = ui->lblVideoOp;
+    ui->cuerpoOperacion->removeWidget(grande ? mapa : video);
+    ui->colVideoOp->removeWidget(grande ? video : mapa);
+    QWidget *centro = grande ? video : mapa, *mini = grande ? mapa : video;
+    // Centro: ocupa todo el espacio libre. Miniatura: 16:9 en la columna derecha (340 px)
+    centro->setMinimumSize(400, 300);
+    centro->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    centro->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    mini->setMinimumSize(213, 120);
+    mini->setMaximumSize(QWIDGETSIZE_MAX, 185);
+    mini->setSizePolicy(QSizePolicy::Ignored, grande ? QSizePolicy::Fixed : QSizePolicy::Ignored);
+    if (grande)
+        mini->setFixedHeight(185);   // el mapa necesita altura fija para no aplastarse
+    video->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);   // su tamaño no depende de la imagen
+    ui->cuerpoOperacion->insertWidget(0, centro, 1);
+    ui->colVideoOp->insertWidget(0, mini);
+    ui->grpCamaraOp->setTitle(grande ? "Mapa" : "Cámara");
+    m_btnIntercambiar->setText(grande ? "⇄  Mapa grande" : "⇄  Video grande");
+    m_btnIntercambiar->setToolTip(grande ? "Volver a poner el mapa en el centro y el video a la derecha"
+                                         : "Ver el video en el centro y el mapa pequeño a la derecha "
+                                           "(también con doble clic en la miniatura)");
+    video->setToolTip(grande ? QString() : "Doble clic: ver el video en grande");
+    pintarCuadro();
+}
+
+bool OperacionWidget::eventFilter(QObject *objeto, QEvent *evento)
+{
+    if (objeto == ui->lblVideoOp) {
+        if (evento->type() == QEvent::Resize)
+            pintarCuadro();   // reescalar el último cuadro al nuevo tamaño
+        else if (evento->type() == QEvent::MouseButtonDblClick)
+            setVideoGrande(!m_videoGrande);
+    }
+    return QWidget::eventFilter(objeto, evento);
 }
 
 void OperacionWidget::mostrarCuadro(const QImage &cuadro)
 {
-    if (cuadro.isNull()) {
+    m_ultimoCuadro = cuadro;
+    pintarCuadro();
+}
+
+void OperacionWidget::pintarCuadro()
+{
+    if (m_ultimoCuadro.isNull()) {
         ui->lblVideoOp->setPixmap(QPixmap());
         ui->lblVideoOp->setText("Sin video");
         return;
     }
-    // Escalada al tamaño de la miniatura, con su proporción (sin estirar)
-    ui->lblVideoOp->setPixmap(QPixmap::fromImage(
-        cuadro.scaled(ui->lblVideoOp->size() - QSize(2, 2), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+    // Escalada al tamaño del recuadro, con su proporción (sin estirar)
+    ui->lblVideoOp->setPixmap(QPixmap::fromImage(m_ultimoCuadro.scaled(
+        ui->lblVideoOp->size() - QSize(2, 2), Qt::KeepAspectRatio, Qt::SmoothTransformation)));
 }
 
 void OperacionWidget::setVehiculoAereo(bool aereo)

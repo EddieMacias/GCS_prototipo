@@ -60,7 +60,7 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     cabecera->addSpacing(20);
     cabecera->addWidget(new QLabel("<b>Vehículo:</b>", this));
     m_cmbVehiculo = new QComboBox(this);
-    m_cmbVehiculo->addItems({"UGV (terrestre)", "Quadcopter (aéreo)"});   // mismo orden que la pestaña Misión
+    m_cmbVehiculo->addItems({"UGV (terrestre)", "Cuadricóptero (aéreo)"});   // mismo orden que la pestaña Misión
     m_cmbVehiculo->setCurrentIndex(salud->vehiculo());
     cabecera->addWidget(m_cmbVehiculo, 0, Qt::AlignTop);
     raiz->addLayout(cabecera);
@@ -160,11 +160,11 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_spnVelSim->setSuffix(" m/s");
     m_spnVelSim->setValue(std::clamp(ajustesSim.value("simulador/velocidad", 1.0).toDouble(), 0.1, 10.0));
     m_spnVelSim->setToolTip("Velocidad de crucero del UGV simulado; se puede cambiar mientras se mueve");
-    m_chkArranqueSim = new QCheckBox("Recorrer la misión (sin checklist)", grupoSim);
+    m_chkArranqueSim = new QCheckBox("Recorrer la misión (sin lista de comprobación)", grupoSim);
     m_chkArranqueSim->setObjectName("arranqueAutomaticoSimulado");
     m_chkArranqueSim->setChecked(ajustesSim.value("simulador/arranqueAutomatico", true).toBool());
     m_chkArranqueSim->setToolTip("Solo en simulación: al marcar «Simular el vehículo», el UGV empieza a recorrer la misión cargada.\n"
-                                 "Sin marcar, arranca con «Iniciar misión automática» del Checklist, como el vehículo real.");
+                                 "Sin marcar, arranca con «Iniciar misión automática» de la Lista de comprobación, como el vehículo real.");
     filaUgv->addWidget(new QLabel("UGV simulado:", grupoSim));
     filaUgv->addWidget(m_spnVelSim);
     filaUgv->addStretch();
@@ -461,7 +461,7 @@ BarraSaludWidget::BarraSaludWidget(SaludSistema *salud, QWidget *parent)
     auto *capa = new QHBoxLayout(this);
     capa->setContentsMargins(0, 0, 0, 0);
     setCursor(Qt::PointingHandCursor);
-    setToolTip("System Health · clic para ver el detalle y el checklist");
+    setToolTip("Estado del sistema · clic para ver el detalle y la lista de comprobación");
 
     connect(salud, &SaludSistema::sensoresCambiados, this, &BarraSaludWidget::construir);
     connect(salud, &SaludSistema::actualizado, this, [this] {
@@ -513,7 +513,7 @@ MiniSaludWidget::MiniSaludWidget(SaludSistema *salud, ChecklistMision *checklist
 {
     auto *capa = new QVBoxLayout(this);
     capa->setContentsMargins(0, 0, 0, 0);
-    auto *grupo = new QGroupBox("System Health", this);
+    auto *grupo = new QGroupBox("Estado del sistema", this);
     capa->addWidget(grupo);
     auto *interior = new QVBoxLayout(grupo);
 
@@ -538,7 +538,7 @@ MiniSaludWidget::MiniSaludWidget(SaludSistema *salud, ChecklistMision *checklist
     }
 
     setCursor(Qt::PointingHandCursor);
-    setToolTip("Clic para abrir System Health · Checklist");
+    setToolTip("Clic para abrir Estado del sistema · Lista de comprobación");
 
     connect(salud, &SaludSistema::sensoresCambiados, this, &MiniSaludWidget::construir);
     connect(salud, &SaludSistema::actualizado, this, &MiniSaludWidget::refrescar);

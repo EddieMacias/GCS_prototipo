@@ -180,7 +180,7 @@ BloquePrueba::BloquePrueba(const QString &titulo, QGroupBox *grupoGanancias, con
     // 3) Botones
     auto *botones = new QHBoxLayout;
     m_btnEnviar = new QPushButton("Enviar ganancias", normal);
-    m_btnEnviar->setToolTip("PARAM_SET de las ganancias con eco (lo mismo que el Checklist)");
+    m_btnEnviar->setToolTip("PARAM_SET de las ganancias con eco (lo mismo que la Lista de comprobación)");
     m_btnIniciar = new QPushButton("▶ Iniciar prueba", normal);
     m_btnIniciar->setObjectName("btnIniciar");
     m_btnDetener = new QPushButton("■ Detener", normal);
@@ -564,7 +564,7 @@ QWidget *SintonizacionWidget::crearBarraSuperior()
     auto *fila = new QHBoxLayout;
     m_cmbVehiculo = new QComboBox(barra);
     m_cmbVehiculo->setObjectName("cmbVehiculoSintonia");
-    m_cmbVehiculo->addItems({"UGV", "Quadcopter"});
+    m_cmbVehiculo->addItems({"UGV", "Cuadricóptero"});
     m_cmbModo = new QComboBox(barra);
     m_cmbModo->setObjectName("cmbModoSintonia");
     m_cmbModo->addItem("Simulación en GRIFO", Simulacion);
@@ -883,7 +883,7 @@ void SintonizacionWidget::setUav(QGroupBox *pidUav, QWidget *panelBloqueo, std::
     auto *capa = static_cast<QVBoxLayout *>(m_paginaUav->layout());
     if (panelBloqueo)
         capa->addWidget(panelBloqueo);
-    auto *bloque = new BloquePrueba("Control de actitud — Quadcopter", pidUav,
+    auto *bloque = new BloquePrueba("Control de actitud — Cuadricóptero", pidUav,
                                     {{"Rate roll", LazoSintonia::UavRateRoll},
                                      {"Rate pitch", LazoSintonia::UavRatePitch},
                                      {"Rate yaw", LazoSintonia::UavRateYaw},

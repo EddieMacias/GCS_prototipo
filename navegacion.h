@@ -12,7 +12,7 @@ class QToolButton;
 
 // Iconos de línea dibujados con QPainter (sin archivos ni módulos extra)
 namespace Iconos {
-enum Tipo { Preparacion, Planificacion, Verificacion, Vuelo, Analisis, Enlace, Gnss, Bateria };
+enum Tipo { Preparacion, Planificacion, Verificacion, Vuelo, Analisis, Enlace, Gnss, Bateria, Vehiculo };
 QPixmap dibujar(Tipo tipo, const QColor &color, int tam);
 }
 
@@ -24,8 +24,16 @@ public:
     ChipEstado(Iconos::Tipo icono, const QString &titulo, QWidget *parent = nullptr);
     void setEstado(const QString &valor, const QColor &color, const QString &ayuda = QString());
     void setCompacto(bool compacto);   // solo icono y valor
+    void setClicable(bool clicable);   // cursor de mano; emite clicado() al pulsar
+
+signals:
+    void clicado();
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override;
 
 private:
+    bool m_clicable = false;
     QLabel *m_icono, *m_titulo, *m_valor;
 };
 
@@ -48,6 +56,7 @@ public:
     ChipEstado *chipEnlace() const { return m_chips[0]; }
     ChipEstado *chipGnss() const { return m_chips[1]; }
     ChipEstado *chipBateria() const { return m_chips[2]; }
+    ChipEstado *chipVehiculo() const { return m_chips[3]; }   // nombre y tipo del vehículo activo
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
