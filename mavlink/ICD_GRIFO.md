@@ -359,9 +359,11 @@ El ritmo normal es el parámetro **`LOG_HZ`** (20 por defecto; admite 10, 20, 50
 
 `resultado`: 0 = aceptado; otro valor = rechazado (código `MAV_RESULT` o `MAV_PARAM_ERROR`).
 
-**Quién escribe cada una:** la CPU1 graba las asíncronas al ver el **eco** de la CPU0 (`PARAM_VALUE` → `$GUPAR`, `COMMAND_ACK` → `$GUCMD`, `MISSION_ACK` → `$GUMIS` + `$GUWPT`), y `$GUREF` al recibir la consigna. Los cambios de modo, armado, waypoint y prueba los detecta en las fotos del estado. Los eventos que solo conoce la CPU0 (failsafes) los manda como `STATUSTEXT` con el texto `E<código> <texto>` (p. ej. `E5 Failsafe de enlace`): llega a GRIFO como mensaje y la CPU1 lo graba como `$GUEVT`. Código en GRIFO_Zynq `sdk/src/cpu1/log_sd.c`.
+**Quién escribe cada una:** la CPU1 graba las asíncronas al ver el **eco** de la CPU0 (`PARAM_VALUE` → `$GUPAR`, `COMMAND_ACK` → `$GUCMD`, `MISSION_ACK` → `$GUMIS` + `$GUWPT`), y `$GUREF` al recibir la consigna. Los cambios de modo, armado, waypoint y prueba los detecta en las fotos del estado. Los eventos que solo conoce la CPU0 (failsafes, watchdog de prueba, consigna rechazada, misión completa) los manda como `STATUSTEXT` con el texto `E<código> <texto>` (p. ej. `E5 Failsafe de enlace`): llega a GRIFO como mensaje y la CPU1 lo graba como `$GUEVT`. Código en GRIFO_Zynq `sdk/src/cpu1/log_sd.c`.
 
-Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD.
+Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba).
+
+**La CPU0 envía** los códigos 5, 6, 7, 10, 16 y 17 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
 
 **Qué hace GRIFO con él:** junta las tramas en una tabla (la trama más frecuente marca las filas; las más lentas repiten su último valor); lista cada prueba por su `test_id`; marca los eventos, comandos y consignas como líneas verticales en las gráficas y en una pestaña «Eventos»; dibuja la misión de `$GUWPT` sobre la trayectoria; y genera el reporte en PDF y el KML. El formato de los campos va incluido en GRIFO (`formatos/grifo_ugv.json`). Hay un log de ejemplo en `ejemplos/log_ugv_ejemplo.txt`.
 
@@ -1278,9 +1280,10 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 ## 12. Historial de cambios
 
 | Fecha | Cambio |
+|---|---|
+| Dic. 2026 | **Eventos de la CPU0 (4.10, 4.12):** la CPU0 aplica los failsafes de enlace y radio, el watchdog de las pruebas de sintonización y pone `test_id`; avisa con `STATUSTEXT "E<código> <texto>"`. Nuevos códigos `$GUEVT` 16 (watchdog de prueba) y 17 (consigna rechazada) |
 | Dic. 2026 | **Log de la SD en tramas `$GU` (4.12):** sustituye al CSV. 8 tramas periódicas (control, ruedas e IMU a 20 Hz y a 100 Hz en TUNING; guiado y radio a 10 Hz; GNSS a 5 Hz; batería y salud a 1 Hz) y 7 asíncronas (cabecera, parámetros, misión, waypoints, comandos, consignas y eventos), con checksum NMEA. Nuevo parámetro `LOG_HZ` |
 | Dic. 2026 | **Reporte, trayectoria y KML (4.12):** la pestaña Log genera el reporte por sistemas en PDF, dibuja la trayectoria y la exporta a KML; abre también logs por tramas con etiqueta (`ETIQ:t,…*hh`), descartando solo las tramas dañadas. Formato de los nombres de campos en `formatos/LEEME.md` |
-|---|---|
 | Dic. 2026 | **Log de la SD (4.12):** formato CSV del archivo de control a 100 Hz (columnas con nombre, `tick`, `test_id`, referencias y medidas). GRIFO lo abre en **Análisis → Log** para la sintonización fina |
 | Dic. 2026 | **Integración de tus IP** (proyecto en Drive): `GEARMOTOR_DECODER` (encoders, 679,2 cuentas por vuelta de rueda), `RX_RCV` ×5 (CH1–CH5; el cable RX4 pasa a CH6), `PWM_2KHZ_PULSE` + pines F/R, `STD_SERVO` y `MAINLOOP_COUNTER` (base de tiempo). Pinout en GRIFO_Zynq `constraints/grifo_zybo.xdc` |
 | Dic. 2026 | **Timers por CPU:** las interrupciones periódicas pasan a ser IP **`fit_timer`** de Xilinx (como ASM_TEST1, reloj FCLK_CLK1 = 1 MHz): CPU0 100/50/10 Hz → GIC (IDs 61–63; GPS 64, IMU 65, F9P 66); CPU1 100/5/1 Hz → `axi_intc_0` bits 0–2 (XBee 3, RPi4 4, BAT 5). La base de tiempo (ticks de 10 ms) es el IP **`MAINLOOP_COUNTER`**. Sustituyen al bloque propio `ticks_grifo` |
