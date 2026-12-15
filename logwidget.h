@@ -1,12 +1,16 @@
 #ifndef LOGWIDGET_H
 #define LOGWIDGET_H
 
+#include "logtramas.h"
+
 #include <QHash>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
 
 class GraficaRespuesta;
+class VistaTrayectoria;
+class QTabWidget;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
@@ -35,10 +39,16 @@ private:
     void redibujar();
     void analizar();
     void exportarTramo();
+    void elegirFormato();
+    void generarReporte();
+    void exportarKml();
+    void cargarFormatoGuardado();
     int columna(const QString &nombre) const;            // -1 si no existe
     double tiempo(int fila) const { return m_t.value(fila); }
     void rangoFilas(int &desde, int &hasta) const;     // filas dentro del tramo elegido
 
+    TablaLog m_tabla;
+    FormatoTramas m_formato;   // nombres de los campos de las tramas con etiqueta (JSON)
     // Datos del log: una columna numérica por variable
     QStringList m_nombres;
     QVector<QVector<double>> m_cols;
@@ -58,6 +68,11 @@ private:
     QLabel *m_lblAnalisis = nullptr;
     QTableWidget *m_tblStats = nullptr;
     QPushButton *m_btnExportar = nullptr;
+    QPushButton *m_btnReporte = nullptr;
+    QPushButton *m_btnKml = nullptr;
+    QLabel *m_lblFormato = nullptr;
+    QTabWidget *m_vistas = nullptr;
+    VistaTrayectoria *m_tray = nullptr;
     bool m_cambiandoLista = false;
 };
 

@@ -333,6 +333,10 @@ Lo escribe la **CPU1** en la micro SD a **100 Hz** (una línea por tick) con las
 
 **Qué hace GRIFO con él (pestaña Log):** dibuja las variables elegidas en un tramo o en una prueba; compara una referencia con su medida (tiempo de subida 10–90 %, sobreimpulso, establecimiento al 2 %, error permanente, IAE, RMS); muestra mínimo, máximo y media; y exporta el tramo a CSV. Hay un archivo de ejemplo en `ejemplos/log_sd_ejemplo.csv`.
 
+**Reporte y trayectoria (v0.19.0):** la pestaña Log genera un **reporte por sistemas en PDF** (portada con notas del vuelo, índice y una figura por sistema con renglones de comentarios), muestra la **trayectoria** en vista superior y la **exporta a KML** (Google Earth) si el log trae `lat` y `lon`.
+
+**Logs por tramas con etiqueta:** GRIFO también abre logs de líneas `ETIQ:t,v1,v2,…*hh`, como los de proyectos anteriores. Si un enlace serie transporta el log (por ejemplo, una Pico), se recomienda este formato: tramas **cortas** (menos de ~120 caracteres), una etiqueta por ritmo y **checksum `*hh`**. Una trama dañada se descarta sola y se cuenta; el resto del log se conserva. Los nombres de los campos se dan con un archivo de formato JSON (`formatos/LEEME.md`). El log que escribe la CPU1 directamente en la SD con FatFs no tiene ese límite de longitud, pero conviene escribirlo en bloques de 512 B.
+
 ## 5. Reglas que debe cumplir el vehículo (seguridad)
 
 GRIFO **avisa**; el vehículo **decide**. Lo crítico no puede depender de la GCS:
@@ -1243,6 +1247,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 ## 12. Historial de cambios
 
 | Fecha | Cambio |
+| Dic. 2026 | **Reporte, trayectoria y KML (4.12):** la pestaña Log genera el reporte por sistemas en PDF, dibuja la trayectoria y la exporta a KML; abre también logs por tramas con etiqueta (`ETIQ:t,…*hh`), descartando solo las tramas dañadas. Formato de los nombres de campos en `formatos/LEEME.md` |
 |---|---|
 | Dic. 2026 | **Log de la SD (4.12):** formato CSV del archivo de control a 100 Hz (columnas con nombre, `tick`, `test_id`, referencias y medidas). GRIFO lo abre en **Análisis → Log** para la sintonización fina |
 | Dic. 2026 | **Integración de tus IP** (proyecto en Drive): `GEARMOTOR_DECODER` (encoders, 679,2 cuentas por vuelta de rueda), `RX_RCV` ×5 (CH1–CH5; el cable RX4 pasa a CH6), `PWM_2KHZ_PULSE` + pines F/R, `STD_SERVO` y `MAINLOOP_COUNTER` (base de tiempo). Pinout en GRIFO_Zynq `constraints/grifo_zybo.xdc` |

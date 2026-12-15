@@ -27,7 +27,8 @@ public:
     void setLineaHorizontal(double y, const QString &texto);   // p. ej. banda o valor final
     void quitarLineaHorizontal();
     void limpiar();
-    void quitarSeries();   // borra también las series (para volver a definirlas)
+    void quitarSeries();
+    void setImpresion(bool impresion) { m_impresion = impresion; update(); }   // fondo blanco (PDF)   // borra también las series (para volver a definirlas)
 
     QSize minimumSizeHint() const override { return QSize(320, 150); }
 
@@ -45,6 +46,7 @@ private:
     QVector<Serie> m_series;
     QString m_titulo, m_unidad;
     double m_duracion = 5.0;
+    bool m_impresion = false;
     bool m_hayLinea = false;
     double m_lineaY = 0;
     QString m_lineaTexto;

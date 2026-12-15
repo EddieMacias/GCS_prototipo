@@ -114,7 +114,11 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    p.fillRect(rect(), kFondo);
+    // Colores de pantalla (oscuros) o de impresión (fondo blanco, para el reporte en PDF)
+    const QColor cFondo = m_impresion ? QColor(Qt::white) : kFondo;
+    const QColor cRejilla = m_impresion ? QColor(215, 218, 222) : kRejilla;
+    const QColor cTexto = m_impresion ? QColor(30, 30, 30) : kTexto;
+    p.fillRect(rect(), cFondo);
 
     const QFontMetrics fm = p.fontMetrics();
     const int margenIzq = fm.horizontalAdvance("-000.00") + 12;
@@ -170,22 +174,22 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
         pasoY = pasoBonito(yMax - yMin, ++divisiones);
     for (double y = std::ceil(yMin / pasoY) * pasoY; y <= yMax; y += pasoY) {
         const QPointF a = aPantalla(0, y);
-        p.setPen(QPen(kRejilla, 1));
+        p.setPen(QPen(cRejilla, 1));
         p.drawLine(QPointF(zona.left(), a.y()), QPointF(zona.right(), a.y()));
-        p.setPen(kTexto);
+        p.setPen(cTexto);
         p.drawText(QRectF(0, a.y() - fm.height() / 2.0, margenIzq - 6, fm.height()),
                    Qt::AlignRight | Qt::AlignVCenter, QString::number(std::abs(y) < pasoY * 1e-6 ? 0.0 : y, 'g', 4));
     }
     const double pasoT = pasoBonito(m_duracion);
     for (double t = 0; t <= m_duracion + 1e-9; t += pasoT) {
         const QPointF a = aPantalla(t, yMin);
-        p.setPen(QPen(kRejilla, 1));
+        p.setPen(QPen(cRejilla, 1));
         p.drawLine(QPointF(a.x(), zona.top()), QPointF(a.x(), zona.bottom()));
-        p.setPen(kTexto);
+        p.setPen(cTexto);
         p.drawText(QRectF(a.x() - 30, zona.bottom() + 2, 60, fm.height()), Qt::AlignCenter,
-                   QString("%1 s").arg(t, 0, 'g', 3));
+                   QString("%1 s").arg(t, 0, 'f', pasoT >= 1 ? 0 : (pasoT >= 0.1 ? 1 : 2)));
     }
-    p.setPen(QPen(kRejilla.lighter(140), 1));
+    p.setPen(QPen(cRejilla.lighter(140), 1));
     p.drawRect(zona);
 
     // Línea horizontal de referencia (valor final, banda...)
@@ -222,7 +226,7 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
     p.restore();
 
     // Título y leyenda (en la misma línea si caben)
-    p.setPen(kTexto);
+    p.setPen(cTexto);
     p.setFont(negrita);
     p.drawText(QPointF(zona.left(), fm.height() + 2), titulo);
     p.setFont(font());
@@ -240,7 +244,7 @@ void GraficaRespuesta::paintEvent(QPaintEvent *)
             p.setPen(QPen(s.color, 2, s.estilo == Discontinua ? Qt::DashLine : Qt::SolidLine));
             p.drawLine(QPointF(x, yLeyenda - fm.height() / 2.0 + 2), QPointF(x + 16, yLeyenda - fm.height() / 2.0 + 2));
         }
-        p.setPen(kTexto);
+        p.setPen(cTexto);
         p.drawText(QPointF(x + 20, yLeyenda), texto);
         x += fm.horizontalAdvance(texto) + 34;
     }

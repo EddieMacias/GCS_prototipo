@@ -1,8 +1,13 @@
 #include "logwidget.h"
 #include "graficarespuesta.h"
+#include "reportelog.h"
 #include "tema.h"
 
+#include <QApplication>
 #include <QComboBox>
+#include <QDesktopServices>
+#include <QTabWidget>
+#include <QUrl>
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
@@ -56,6 +61,11 @@ double envolver180(double a)
     return a - 180.0;
 }
 
+QString duracionTexto(double s)
+{
+    return s >= 120 ? QString("%1 min").arg(s / 60, 0, 'f', 1) : QString("%1 s").arg(s, 0, 'f', 1);
+}
+
 QString num(double v, int dec = 3) { return std::isfinite(v) ? QString::number(v, 'f', dec) : QString("—"); }
 } // namespace
 
@@ -77,9 +87,21 @@ LogWidget::LogWidget(QWidget *parent)
     m_btnExportar = new QPushButton("Exportar tramo (CSV)…", this);
     m_btnExportar->setToolTip("Guarda solo el tramo y las variables elegidas, para MATLAB o Excel");
     m_btnExportar->setEnabled(false);
+    auto *btnFormato = new QPushButton("Formato de tramas…", this);
+    btnFormato->setToolTip("Archivo JSON con el nombre y la unidad de cada campo de las tramas con etiqueta "
+                           "(SSTM:…, CGM1:…). Sin él, los campos se llaman c2, c3…");
+    m_btnReporte = new QPushButton("Reporte por sistemas (PDF)…", this);
+    m_btnReporte->setToolTip("Una figura por sistema con renglones para comentarios, del tramo elegido");
+    m_btnKml = new QPushButton("Exportar KML…", this);
+    m_btnKml->setToolTip("Trayectoria del tramo elegido para Google Earth");
+    for (QPushButton *b : {m_btnReporte, m_btnKml})
+        b->setEnabled(false);
     barra->addWidget(btnAbrir);
+    barra->addWidget(btnFormato);
     barra->addWidget(m_lblArchivo, 1);
     barra->addWidget(m_lblInfo);
+    barra->addWidget(m_btnReporte);
+    barra->addWidget(m_btnKml);
     barra->addWidget(m_btnExportar);
     raiz->addLayout(barra);
 
@@ -109,6 +131,10 @@ LogWidget::LogWidget(QWidget *parent)
     filaTramo->addWidget(m_spnDesde, 1, 1);
     filaTramo->addWidget(new QLabel("hasta:", grpTramo), 1, 2);
     filaTramo->addWidget(m_spnHasta, 1, 3);
+    m_lblFormato = new QLabel(grpTramo);
+    m_lblFormato->setWordWrap(true);
+    m_lblFormato->setStyleSheet(QString("color:%1; font-size:11px").arg(Tema::hex(Tema::TextoSec)));
+    filaTramo->addWidget(m_lblFormato, 2, 0, 1, 4);
     colIzq->addWidget(grpTramo);
 
     auto *grpVars = new QGroupBox("Variables", izq);
@@ -131,7 +157,11 @@ LogWidget::LogWidget(QWidget *parent)
     colDer->setContentsMargins(0, 0, 0, 0);
     m_grafica = new GraficaRespuesta(der);
     m_grafica->setTitulo("Abre un log para ver sus variables", QString());
-    colDer->addWidget(m_grafica, 3);
+    m_tray = new VistaTrayectoria(der);
+    m_vistas = new QTabWidget(der);
+    m_vistas->addTab(m_grafica, "Gráfica");
+    m_vistas->addTab(m_tray, "Trayectoria");
+    colDer->addWidget(m_vistas, 3);
 
     auto *abajo = new QHBoxLayout;
     auto *grpAnalisis = new QGroupBox("Respuesta del lazo (referencia vs medida)", der);
@@ -167,6 +197,10 @@ LogWidget::LogWidget(QWidget *parent)
     divisor->setStretchFactor(1, 1);
 
     connect(btnAbrir, &QPushButton::clicked, this, &LogWidget::abrir);
+    connect(btnFormato, &QPushButton::clicked, this, &LogWidget::elegirFormato);
+    connect(m_btnReporte, &QPushButton::clicked, this, &LogWidget::generarReporte);
+    connect(m_btnKml, &QPushButton::clicked, this, &LogWidget::exportarKml);
+    cargarFormatoGuardado();
     connect(m_btnExportar, &QPushButton::clicked, this, &LogWidget::exportarTramo);
     connect(m_cmbPreset, &QComboBox::activated, this, &LogWidget::aplicarPreset);
     connect(m_cmbPrueba, &QComboBox::activated, this, &LogWidget::elegirPrueba);
@@ -199,64 +233,21 @@ void LogWidget::abrir()
 
 bool LogWidget::cargar(const QString &ruta, QString *error)
 {
-    QFile f(ruta);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        if (error)
-            *error = f.errorString();
+    // CSV con encabezado (ICD 4.12) o tramas con etiqueta (ETIQUETA:t,valor,…) según su contenido
+    TablaLog tabla;
+    const bool tramas = LogTramas::esDeTramas(ruta);
+    if (!(tramas ? LogTramas::cargar(ruta, m_formato, tabla, error) : LogTramas::cargarCsv(ruta, tabla, error)))
         return false;
-    }
-    QTextStream in(&f);
-    QStringList nombres;
-    QVector<QVector<double>> cols;
-    QChar sep = ',';
-    while (!in.atEnd()) {
-        const QString linea = in.readLine().trimmed();
-        if (linea.isEmpty() || linea.startsWith('#'))
-            continue;   // comentarios: versión del firmware, ganancias, fecha…
-        if (nombres.isEmpty()) {
-            sep = linea.count(';') > linea.count(',') ? QChar(';') : QChar(',');
-            for (QString n : linea.split(sep))
-                nombres << n.trimmed().remove('"');
-            cols.resize(nombres.size());
-            continue;
-        }
-        const QStringList partes = linea.split(sep);
-        if (partes.size() != nombres.size())
-            continue;   // línea cortada (p. ej. la última si se cortó la alimentación)
-        for (int i = 0; i < partes.size(); ++i) {
-            bool ok = false;
-            const double v = partes[i].trimmed().toDouble(&ok);
-            cols[i] << (ok ? v : std::numeric_limits<double>::quiet_NaN());
-        }
-    }
-    if (nombres.isEmpty() || cols.isEmpty() || cols[0].isEmpty()) {
-        if (error)
-            *error = "El archivo no tiene encabezado o no tiene datos.";
-        return false;
-    }
-
-    m_nombres = nombres;
-    m_cols = cols;
+    m_tabla = tabla;
+    m_nombres = m_tabla.nombres;
+    m_cols = m_tabla.cols;
+    m_t = m_tabla.t;
+    m_origenTiempo = m_tabla.origenTiempo;
     m_ruta = ruta;
-    const int n = m_cols[0].size();
-
-    // Eje de tiempo: t_s / t en segundos, tick (10 ms, ICD 4.6) o time_boot_ms
-    m_t.resize(n);
-    int ct = -1;
-    double escala = 1.0;
-    for (const auto &[nombre, k] : {std::pair<QString, double>{"t_s", 1.0}, {"t", 1.0}, {"tick", 0.01},
-                                    {"ticks", 0.01}, {"time_boot_ms", 0.001}}) {
-        if ((ct = columna(nombre)) >= 0) {
-            escala = k;
-            m_origenTiempo = nombre;
-            break;
-        }
-    }
-    const double t0 = ct >= 0 ? m_cols[ct][0] : 0.0;
-    for (int i = 0; i < n; ++i)
-        m_t[i] = ct >= 0 ? (m_cols[ct][i] - t0) * escala : i * 0.01;
+    const int n = m_t.size();
+    int ct = columna(m_origenTiempo);
     if (ct < 0)
-        m_origenTiempo = "sin columna de tiempo: se supone 100 Hz";
+        ct = columna("t_s");
 
     // Frecuencia de muestreo (mediana de los intervalos)
     QVector<double> dts;
@@ -268,8 +259,9 @@ bool LogWidget::cargar(const QString &ruta, QString *error)
 
     m_lblArchivo->setText(QFileInfo(ruta).fileName());
     m_lblArchivo->setToolTip(ruta);
-    m_lblInfo->setText(QString("%1 muestras · %2 s · %3 Hz · tiempo: %4")
-                           .arg(n).arg(m_t.last(), 0, 'f', 1).arg(hz, 0, 'f', 0).arg(m_origenTiempo));
+    m_lblInfo->setText(QString("%1 muestras · %2 · %3 Hz").arg(n).arg(duracionTexto(m_t.last())).arg(hz, 0, 'f', 0));
+    m_lblInfo->setToolTip(m_tabla.descripcion + "\nTiempo: " + m_origenTiempo);
+    m_lblFormato->setText(m_tabla.descripcion);
 
     // Lista de variables (todas menos las de tiempo)
     m_cambiandoLista = true;
@@ -280,6 +272,8 @@ bool LogWidget::cargar(const QString &ruta, QString *error)
         if (i == ct)
             continue;
         auto *it = new QListWidgetItem(m_nombres[i], m_lista);
+        if (!m_tabla.unidades.value(i).isEmpty())
+            it->setToolTip("Unidad: " + m_tabla.unidades.value(i));
         it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
         it->setCheckState(Qt::Unchecked);
         m_cmbRef->addItem(m_nombres[i]);
@@ -314,7 +308,8 @@ bool LogWidget::cargar(const QString &ruta, QString *error)
     m_spnHasta->setValue(m_t.last());
     m_spnDesde->blockSignals(false);
     m_spnHasta->blockSignals(false);
-    m_btnExportar->setEnabled(true);
+    for (QPushButton *b : {m_btnExportar, m_btnReporte, m_btnKml})
+        b->setEnabled(true);
 
     // Empezar con el lazo de velocidad si existe; si no, con las dos primeras variables
     int preset = -1;
@@ -460,6 +455,10 @@ void LogWidget::redibujar()
     for (int k = 0; k < m_lista->count(); ++k)
         if (m_lista->item(k)->checkState() != Qt::Checked)
             m_lista->item(k)->setData(Qt::ForegroundRole, QVariant());
+    // Trayectoria del tramo (vista superior)
+    const ReporteLog::Trayectoria tr = ReporteLog::trayectoria(m_tabla, m_formato, i0, i1);
+    m_tray->setDatos(tr.lat, tr.lon, tr.colLat.isEmpty() ? QString()
+                                                         : QString("Trayectoria del tramo · %1 / %2").arg(tr.colLat, tr.colLon));
     m_grafica->setTitulo(elegidas.isEmpty() ? QString("Marca variables a la izquierda") : elegidas.join(" · "),
                          QString("t desde %1 s").arg(t0, 0, 'f', 2));
 }
@@ -654,4 +653,69 @@ void LogWidget::exportarTramo()
     }
     if (!f.commit())
         QMessageBox::warning(this, "Exportar tramo", f.errorString());
+}
+
+void LogWidget::cargarFormatoGuardado()
+{
+    const QString ruta = QSettings().value("log/formatoTramas").toString();
+    if (!ruta.isEmpty() && QFileInfo::exists(ruta))
+        m_formato.cargar(ruta);
+    m_lblFormato->setText(m_formato.nombre.isEmpty() ? QString("Formato de tramas: ninguno (campos c2, c3…)")
+                                                     : "Formato de tramas: " + m_formato.nombre);
+}
+
+void LogWidget::elegirFormato()
+{
+    QSettings s;
+    const QString ruta = QFileDialog::getOpenFileName(this, "Formato de tramas", s.value("log/carpeta").toString(),
+                                                      "Formato de tramas (*.json)");
+    if (ruta.isEmpty())
+        return;
+    FormatoTramas f;
+    QString error;
+    if (!f.cargar(ruta, &error)) {
+        QMessageBox::warning(this, "Formato de tramas", "No se pudo leer el formato:\n" + error);
+        return;
+    }
+    m_formato = f;
+    s.setValue("log/formatoTramas", ruta);
+    cargarFormatoGuardado();
+    if (!m_ruta.isEmpty())
+        cargar(m_ruta);   // volver a leer el log con los nombres nuevos
+}
+
+void LogWidget::generarReporte()
+{
+    int i0, i1;
+    rangoFilas(i0, i1);
+    const QString sugerido = QFileInfo(m_ruta).absolutePath() + "/Reporte_" + QFileInfo(m_ruta).completeBaseName() + ".pdf";
+    const QString ruta = QFileDialog::getSaveFileName(this, "Reporte por sistemas", sugerido, "PDF (*.pdf)");
+    if (ruta.isEmpty())
+        return;
+    QString error;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const bool ok = ReporteLog::generarPdf(ruta, m_tabla, m_formato, i0, i1, m_ruta, &error);
+    QApplication::restoreOverrideCursor();
+    if (!ok)
+        QMessageBox::warning(this, "Reporte por sistemas", error);
+    else
+        QDesktopServices::openUrl(QUrl::fromLocalFile(ruta));
+}
+
+void LogWidget::exportarKml()
+{
+    int i0, i1;
+    rangoFilas(i0, i1);
+    const ReporteLog::Trayectoria tr = ReporteLog::trayectoria(m_tabla, m_formato, i0, i1);
+    if (tr.lat.size() < 2) {
+        QMessageBox::information(this, "Exportar KML", "El tramo no tiene posiciones válidas (latitud y longitud).");
+        return;
+    }
+    const QString sugerido = QFileInfo(m_ruta).absolutePath() + "/" + QFileInfo(m_ruta).completeBaseName() + ".kml";
+    const QString ruta = QFileDialog::getSaveFileName(this, "Exportar KML", sugerido, "KML (*.kml)");
+    if (ruta.isEmpty())
+        return;
+    QString error;
+    if (!ReporteLog::exportarKml(ruta, tr, QFileInfo(m_ruta).completeBaseName(), &error))
+        QMessageBox::warning(this, "Exportar KML", error);
 }
