@@ -260,6 +260,7 @@ GRIFO                                              Vehículo (Zynq)
 
 - **La señal de prueba la genera GRIFO** (escalón, rampa, seno, cuadrada o manual) y sale a la **misma tasa que la telemetría** (5 Hz o 1 Hz). La Zynq **retiene** cada consigna hasta la siguiente (retenedor de orden cero). Un escalón llega limpio; un seno llega "en escalera": para senos usar periodos ≥ 10 veces el periodo del enlace (≥ 2 s a 5 Hz).
 - **Watchdog:** si no llega una consigna nueva en **3 periodos** (0.6 s a 5 Hz, 3 s a 1 Hz), el vehículo para (`STOPPED_WATCHDOG`) y queda en HOLD.
+- **`GRIFO_TUNING_STATUS`** (5 Hz en TUNING, una vez al salir y cada vez que cambia `state`): la CPU0 lo rellena en cada tick (`EstadoUgv.sint`) y la CPU1 lo envía. `state` dice por qué terminó la prueba: `IDLE` (fin normal, lazo 255), `STOPPED_WATCHDOG`, `STOPPED_RC` (el piloto pasó a MANUAL o se perdió la radio) o `REJECTED` (consigna fuera de TUNING o con ganancias bloqueadas). Tras parar, `test_id`, `seq` y los valores se quedan con los últimos de la prueba. En rumbo (`DIRVARIABLE = 0`), `reference` y `measured` van **relativos al rumbo de inicio**, en −180..180°, como la consigna.
 - **Límites:** el vehículo recorta la consigna a `VELMAX` (ruedas), `ANGULOMAX`/`DIROMAX` (dirección) y a los límites del quad, y responde en `GRIFO_TUNING_STATUS.reference` con lo que aplicó.
 - **Pruebas de rumbo o guiñada:** necesitan que el UGV avance: `aux` = velocidad de avance; los PID de los motores la mantienen durante la prueba. Con las ruedas en el aire solo tiene sentido `DIRVARIABLE = 2` (ángulo de ruedas).
 - **`test_id`:** cada prueba de GRIFO tiene un número único (también en el CSV que exporta GRIFO). La Zynq lo escribe en el **log de la SD** junto con el tick: así cada gráfica de GRIFO se encuentra después en el log para el **ajuste fino** (MATLAB), con la respuesta completa a 100 Hz.
@@ -1281,6 +1282,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **`GRIFO_TUNING_STATUS` (4.10):** la CPU0 lo rellena (`EstadoUgv.sint`, nuevo struct `Sintonizacion`) y la CPU1 lo envía a 5 Hz en TUNING, al salir y al cambiar de estado; rumbo relativo al de inicio |
 | Dic. 2026 | **Eventos de la CPU0 (4.10, 4.12):** la CPU0 aplica los failsafes de enlace y radio, el watchdog de las pruebas de sintonización y pone `test_id`; avisa con `STATUSTEXT "E<código> <texto>"`. Nuevos códigos `$GUEVT` 16 (watchdog de prueba) y 17 (consigna rechazada) |
 | Dic. 2026 | **Log de la SD en tramas `$GU` (4.12):** sustituye al CSV. 8 tramas periódicas (control, ruedas e IMU a 20 Hz y a 100 Hz en TUNING; guiado y radio a 10 Hz; GNSS a 5 Hz; batería y salud a 1 Hz) y 7 asíncronas (cabecera, parámetros, misión, waypoints, comandos, consignas y eventos), con checksum NMEA. Nuevo parámetro `LOG_HZ` |
 | Dic. 2026 | **Reporte, trayectoria y KML (4.12):** la pestaña Log genera el reporte por sistemas en PDF, dibuja la trayectoria y la exporta a KML; abre también logs por tramas con etiqueta (`ETIQ:t,…*hh`), descartando solo las tramas dañadas. Formato de los nombres de campos en `formatos/LEEME.md` |

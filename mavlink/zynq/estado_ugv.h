@@ -129,6 +129,17 @@ typedef struct {                                  /* ---------- salidas del CONT
     float    delta_estimado;                      /* ángulo que el servo ya alcanzó (VELSERVO) */
 } Control;
 
+/* ======================= SINTONIZACIÓN (bypass del guiado, ICD 4.10) ================ */
+typedef struct {                                  /* ---------- GRIFO_TUNING_STATUS (5 Hz en TUNING) */
+    uint16_t test_id;                             /* .test_id  de la última consigna aplicada (se queda al terminar) */
+    uint16_t seq;                                 /* .seq  eco de la última consigna aplicada */
+    uint8_t  lazo;                                /* .loop GRIFO_TUNING_LOOP (255 = ninguno) */
+    uint8_t  estado;                              /* .state GRIFO_TUNING_STATE: 0 IDLE, 1 ACTIVE, 2 STOPPED_WATCHDOG, 3 STOPPED_RC, 4 REJECTED */
+    float    referencia;                          /* .reference  consigna aplicada (ya recortada) */
+    float    medida, medida2;                     /* .measured / .measured2 (rueda izq./der. en UGV_SPEED) */
+    float    salida, salida2;                     /* .output / .output2  salida del PID (% PWM o ° de rueda) */
+} Sintonizacion;
+
 /* =================================== BATERÍA ====================================== */
 typedef struct {                                  /* ---------- SYS_STATUS (1 Hz) */
     uint16_t v_mv, v_filtrada_mv;                 /* .voltage_battery (filtrada) */
@@ -213,6 +224,7 @@ typedef struct {
     RadioControl rc;
     Guiado       guiado;
     Control      control;
+    Sintonizacion sint;
     Bateria      bateria;
     Estado       estado;
     Enlace       enlace;
