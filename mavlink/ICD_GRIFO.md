@@ -139,6 +139,9 @@ GRIFO                                   Vehículo
 - `seq 0` = Home. Cada ítem: `command = MAV_CMD_NAV_WAYPOINT` (16), `x = lat·1e7`, `y = lon·1e7`, `z` = altura (float), `param2` = radio de llegada (`RADIOWP`), `autocontinue = 1`.
 - `frame`: UGV → `MAV_FRAME_GLOBAL_INT` con `z = 0`; Quadcopter → `MAV_FRAME_GLOBAL_RELATIVE_ALT_INT`, `z` = altura sobre el terreno de Home.
 - Una misión de 20 WP son ~2.8 kB en total (ida + relectura): menos de un segundo de enlace.
+- **En el UGV** (GRIFO_Zynq `sdk/src/cpu0/mision_cpu0.c`): la misión nueva se guarda aparte y **solo se copia al terminar** (todo o nada); si algo falla, se queda la anterior. Si un ítem no llega en **1 s**, se vuelve a pedir; tras **3 reintentos** la subida se cancela (`MISSION_ACK` `OPERATION_CANCELLED` + evento 18). Un ítem repetido o adelantado hace que se pida otra vez el que toca.
+- **Rechazos** (`MISSION_ACK`): en AUTO o RTL `DENIED` (+ evento 18); más de `MAX_WP` ítems `NO_SPACE`; frame distinto de 5/6 `UNSUPPORTED_FRAME`; comando distinto de 16 `UNSUPPORTED`; lat/lon fuera de rango o 0 `INVALID_PARAM5_X`/`6_Y`; radio de llegada fuera de 0–100 m `INVALID_PARAM2`. `MISSION_COUNT` con n = 0 o `MISSION_CLEAR_ALL` borran la misión.
+- Al aceptar: CRC-32 de la misión (el mismo de `$GUMIS`) y waypoint actual = 1. Sin misión (Home + 1 WP como mínimo) no se puede entrar en AUTO.
 
 ### 4.3 Bloqueo de ganancias (modo sintonización)
 
@@ -362,7 +365,7 @@ El ritmo normal es el parámetro **`LOG_HZ`** (20 por defecto; admite 10, 20, 50
 
 **Quién escribe cada una:** la CPU1 graba las asíncronas al ver el **eco** de la CPU0 (`PARAM_VALUE` → `$GUPAR`, `COMMAND_ACK` → `$GUCMD`, `MISSION_ACK` → `$GUMIS` + `$GUWPT`), y `$GUREF` al recibir la consigna. Los cambios de modo, armado, waypoint y prueba los detecta en las fotos del estado. Los eventos que solo conoce la CPU0 (failsafes, watchdog de prueba, consigna rechazada, misión completa) los manda como `STATUSTEXT` con el texto `E<código> <texto>` (p. ej. `E5 Failsafe de enlace`): llega a GRIFO como mensaje y la CPU1 lo graba como `$GUEVT`. Código en GRIFO_Zynq `sdk/src/cpu1/log_sd.c`.
 
-Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba) · 18 cambio de modo o armado rechazado, con el motivo (`Vehiculo desarmado`, `Sin mision cargada`, `La radio tiene el control`…).
+Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba) · 18 petición rechazada (modo, armado o misión), con el motivo (`Vehiculo desarmado`, `Sin mision cargada`, `La radio tiene el control`, `Mision rechazada: en AUTO o RTL`…).
 
 **La CPU0 envía** los códigos 5, 6, 7, 10, 16, 17 y 18 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c` y `modos_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
 
@@ -1285,6 +1288,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Carga de la misión en el UGV (4.2):** subida todo o nada con reintentos (1 s, 3 veces), relectura, borrado y rechazos con `MISSION_ACK`; el log graba `$GUMIS` solo en las subidas, no en la relectura |
 | Dic. 2026 | **FSM de modo (10.4):** interruptor CH5 con histéresis, comandos de modo y armado con `COMMAND_ACK`, condiciones de cada modo y evento `$GUEVT` 18 (cambio rechazado, con el motivo) |
 | Dic. 2026 | **`GRIFO_TUNING_STATUS` (4.10):** la CPU0 lo rellena (`EstadoUgv.sint`, nuevo struct `Sintonizacion`) y la CPU1 lo envía a 5 Hz en TUNING, al salir y al cambiar de estado; rumbo relativo al de inicio |
 | Dic. 2026 | **Eventos de la CPU0 (4.10, 4.12):** la CPU0 aplica los failsafes de enlace y radio, el watchdog de las pruebas de sintonización y pone `test_id`; avisa con `STATUSTEXT "E<código> <texto>"`. Nuevos códigos `$GUEVT` 16 (watchdog de prueba) y 17 (consigna rechazada) |
