@@ -175,7 +175,7 @@ GRIFO                                    Vehículo (desarmado)
 
 **Cómo se calcula el CRC (igual en los dos lados):** CRC-32 estándar (el de zlib / Ethernet: polinomio 0xEDB88320 reflejado, inicio 0xFFFFFFFF, XOR final 0xFFFFFFFF) sobre, para cada parámetro del bloque **Ganancias** en orden alfabético de `param_id`: los 16 bytes del `param_id` (rellenos con bytes 0) + los 4 bytes del valor en float32 little-endian.
 
-**Vector de prueba** (ganancias por defecto del UGV desde v0.11: 16 parámetros —motores y dirección—, 320 bytes): `CRC = 0xD3A3470D`. Los primeros 20 bytes son `DIRIMAX` + 9 bytes 0 + float32(10.0) = `44 49 52 49 4d 41 58 00 00 00 00 00 00 00 00 00 00 00 20 41`.
+**Vector de prueba** (ganancias por defecto del UGV desde v0.20.2: 16 parámetros —motores y dirección—, 320 bytes, con `PIDLIMAX` = `PIDRIMAX` = 100): `CRC = 0xA3A8F8E3`. Con los valores anteriores (límite integral 50) salía `0xD3A3470D`. Los primeros 20 bytes son `DIRIMAX` + 9 bytes 0 + float32(10.0) = `44 49 52 49 4d 41 58 00 00 00 00 00 00 00 00 00 00 00 20 41`.
 
 ```c
 uint32_t crc32_grifo(const uint8_t *d, size_t n) {   /* mismo resultado que zlib.crc32 */
@@ -188,7 +188,7 @@ uint32_t crc32_grifo(const uint8_t *d, size_t n) {   /* mismo resultado que zlib
 }
 ```
 
-**Implementación en el UGV:** el vehículo recalcula su CRC en cada cambio de ganancia (`crc32_current`, va en el `GRIFO_GAIN_LOCK_STATUS` de 1 Hz). LOCK y UNLOCK solo desarmado; con el CRC distinto se queda en UNLOCKED y avisa con el evento 18. Al bloquear guarda el `platform_id` recibido. El vector de prueba `0xD3A3470D` se comprueba en `sdk/test/test_config_cpu0.c`. Falta guardarlo en la flash / SD.
+**Implementación en el UGV:** el vehículo recalcula su CRC en cada cambio de ganancia (`crc32_current`, va en el `GRIFO_GAIN_LOCK_STATUS` de 1 Hz). LOCK y UNLOCK solo desarmado; con el CRC distinto se queda en UNLOCKED y avisa con el evento 18. Al bloquear guarda el `platform_id` recibido. El vector de prueba `0xA3A8F8E3` se comprueba en `sdk/test/test_config_cpu0.c`. Falta guardarlo en la flash / SD.
 
 ### 4.4 Modos, armado e inicio de misión
 
@@ -502,12 +502,12 @@ Además, en los dos vehículos: `TELEMPROFILE` (Comunicaciones), entero 0..2, de
 | `INVERTIRMOTORDER` | Plataforma | Invertir motor derecho | booleano | 0..1 | 0 |
 | `INVERTIRMOTORIZQ` | Plataforma | Invertir motor izquierdo | booleano | 0..1 | 0 |
 | `VELMAX` | Plataforma | Velocidad máxima | m/s | 0.1..20 | 2 |
-| `PIDLIMAX` | Ganancias | PID motor izquierdo · límite integral | % | 0..100 | 50 |
+| `PIDLIMAX` | Ganancias | PID motor izquierdo · límite integral | % | 0..100 | 100 |
 | `PIDLKD` | Ganancias | PID motor izquierdo · Kd | %·s/m | 0..100 | 0 |
 | `PIDLKI` | Ganancias | PID motor izquierdo · Ki | %/m | 0..5000 | 300 |
 | `PIDLKP` | Ganancias | PID motor izquierdo · Kp | %/(m/s) | 0..1000 | 60 |
 | `PIDLOMAX` | Ganancias | PID motor izquierdo · límite de salida | % | 0..100 | 100 |
-| `PIDRIMAX` | Ganancias | PID motor derecho · límite integral | % | 0..100 | 50 |
+| `PIDRIMAX` | Ganancias | PID motor derecho · límite integral | % | 0..100 | 100 |
 | `PIDRKD` | Ganancias | PID motor derecho · Kd | %·s/m | 0..100 | 0 |
 | `PIDRKI` | Ganancias | PID motor derecho · Ki | %/m | 0..5000 | 300 |
 | `PIDRKP` | Ganancias | PID motor derecho · Kp | %/(m/s) | 0..1000 | 60 |
@@ -1342,6 +1342,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Límite integral de los PID de las ruedas (7):** `PIDLIMAX` y `PIDRIMAX` pasan de 50 a **100 %** por defecto. En la simulación en lazo cerrado (grifo_MATLAB, `ugv_pid_ruedas.slx`) el motor necesita ~72 % de PWM para 2 m/s y con la integral al 50 % la rueda no pasaba de 1,76 m/s. Nuevo vector de prueba del CRC de ganancias (4.3): `0xA3A8F8E3`. |
 | Dic. 2026 | **Driver MDD10A (10.4, 10.7):** salida de motores nativa PWM + DIR a 20 kHz (sin el par F/R del L298N), inversiones de motor y servo aplicadas en la CPU0; rango de voltaje del MDD10A según su revisión |
 | Dic. 2026 | **Configuración y ganancias (4.1, 4.3, 4.11):** en la CPU0, 55 parámetros con eco y rango, bloqueo de ganancias con CRC propio (vector 0xD3A3470D comprobado), bloques UGV_CONFIG_* todo o nada y REQUEST_MESSAGE; nuevo campo `crc_ganancias_actual` |
 | Dic. 2026 | **Telemetría del UGV (2b):** la CPU1 envía los 16 mensajes periódicos y responde TIMESYNC; salida por anillo con interrupción; ≈ 1,3 kB/s medidos |

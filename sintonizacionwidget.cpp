@@ -751,7 +751,7 @@ ContextoPrueba SintonizacionWidget::contexto()
             g.kp = valorDe(m_pidMotores, (b + "Kp"));
             g.ki = valorDe(m_pidMotores, (b + "Ki"));
             g.kd = valorDe(m_pidMotores, (b + "Kd"));
-            g.limiteI = valorDe(m_pidMotores, (b + "Imax"), 50);
+            g.limiteI = valorDe(m_pidMotores, (b + "Imax"), 100);
             g.salidaMax = valorDe(m_pidMotores, (b + "Omax"), 100);
             return g;
         };
