@@ -175,7 +175,7 @@ GRIFO                                    Vehículo (desarmado)
 
 **Cómo se calcula el CRC (igual en los dos lados):** CRC-32 estándar (el de zlib / Ethernet: polinomio 0xEDB88320 reflejado, inicio 0xFFFFFFFF, XOR final 0xFFFFFFFF) sobre, para cada parámetro del bloque **Ganancias** en orden alfabético de `param_id`: los 16 bytes del `param_id` (rellenos con bytes 0) + los 4 bytes del valor en float32 little-endian.
 
-**Vector de prueba** (ganancias por defecto del UGV desde v0.20.2: 16 parámetros —motores y dirección—, 320 bytes, con `PIDLIMAX` = `PIDRIMAX` = 100): `CRC = 0xA3A8F8E3`. Con los valores anteriores (límite integral 50) salía `0xD3A3470D`. Los primeros 20 bytes son `DIRIMAX` + 9 bytes 0 + float32(10.0) = `44 49 52 49 4d 41 58 00 00 00 00 00 00 00 00 00 00 00 20 41`.
+**Vector de prueba** (ganancias por defecto del UGV desde v0.20.3: 16 parámetros —motores y dirección—, 320 bytes, con `PIDLIMAX` = `PIDRIMAX` = 100, `DIRKI` = 0.5 y `DIRIMAX` = 3): `CRC = 0xA2D0C657`. Los primeros 20 bytes son `DIRIMAX` + 9 bytes 0 + float32(3.0) = `44 49 52 49 4d 41 58 00 00 00 00 00 00 00 00 00 00 00 40 40`. (Valores anteriores: `0xA3A8F8E3` en v0.20.2 y `0xD3A3470D` hasta v0.20.1.)
 
 ```c
 uint32_t crc32_grifo(const uint8_t *d, size_t n) {   /* mismo resultado que zlib.crc32 */
@@ -188,7 +188,7 @@ uint32_t crc32_grifo(const uint8_t *d, size_t n) {   /* mismo resultado que zlib
 }
 ```
 
-**Implementación en el UGV:** el vehículo recalcula su CRC en cada cambio de ganancia (`crc32_current`, va en el `GRIFO_GAIN_LOCK_STATUS` de 1 Hz). LOCK y UNLOCK solo desarmado; con el CRC distinto se queda en UNLOCKED y avisa con el evento 18. Al bloquear guarda el `platform_id` recibido. El vector de prueba `0xA3A8F8E3` se comprueba en `sdk/test/test_config_cpu0.c`. Falta guardarlo en la flash / SD.
+**Implementación en el UGV:** el vehículo recalcula su CRC en cada cambio de ganancia (`crc32_current`, va en el `GRIFO_GAIN_LOCK_STATUS` de 1 Hz). LOCK y UNLOCK solo desarmado; con el CRC distinto se queda en UNLOCKED y avisa con el evento 18. Al bloquear guarda el `platform_id` recibido. El vector de prueba `0xA2D0C657` se comprueba en `sdk/test/test_config_cpu0.c`. Falta guardarlo en la flash / SD.
 
 ### 4.4 Modos, armado e inicio de misión
 
@@ -512,9 +512,9 @@ Además, en los dos vehículos: `TELEMPROFILE` (Comunicaciones), entero 0..2, de
 | `PIDRKI` | Ganancias | PID motor derecho · Ki | %/m | 0..5000 | 300 |
 | `PIDRKP` | Ganancias | PID motor derecho · Kp | %/(m/s) | 0..1000 | 60 |
 | `PIDROMAX` | Ganancias | PID motor derecho · límite de salida | % | 0..100 | 100 |
-| `DIRIMAX` | Ganancias | PID de dirección · límite integral | ° de rueda | 0..60 | 10 |
+| `DIRIMAX` | Ganancias | PID de dirección · límite integral | ° de rueda | 0..60 | 3 |
 | `DIRKD` | Ganancias | PID de dirección · Kd (sobre la medida) | ° de rueda por unidad/s | 0..10 | 0.1 |
-| `DIRKI` | Ganancias | PID de dirección · Ki | ° de rueda por unidad·s | 0..50 | 0.2 |
+| `DIRKI` | Ganancias | PID de dirección · Ki | ° de rueda por unidad·s | 0..50 | 0.5 |
 | `DIRKP` | Ganancias | PID de dirección · Kp | ° de rueda por unidad de error | 0..50 | 1.5 |
 | `DIROMAX` | Ganancias | PID de dirección · ángulo de rueda máximo que puede pedir | ° | 1..60 | 30 |
 | `DIRVARIABLE` | Ganancias | Variable del PID de dirección | índice: 0=rumbo ψ fusionado IMU + GPS (°) / 1=guiñada r, giróscopo (°/s) / 2=ángulo de ruedas δ (°) | 0..2 | 0 |
@@ -1342,6 +1342,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **PID de dirección (7):** `DIRKI` pasa de 0.2 a **0.5** y `DIRIMAX` de 10 a **3°** por defecto. En la simulación (grifo_MATLAB, `ugv_pid_direccion.slx`, escalones de rumbo de 90° a 1 m/s) la integral se cargaba con el servo al tope y dejaba una cola de ~5° durante más de 6 s; con los valores nuevos llega sin cola y compensa un servo descentrado ~40 µs. Nuevo vector de prueba del CRC de ganancias (4.3): `0xA2D0C657`. |
 | Dic. 2026 | **Límite integral de los PID de las ruedas (7):** `PIDLIMAX` y `PIDRIMAX` pasan de 50 a **100 %** por defecto. En la simulación en lazo cerrado (grifo_MATLAB, `ugv_pid_ruedas.slx`) el motor necesita ~72 % de PWM para 2 m/s y con la integral al 50 % la rueda no pasaba de 1,76 m/s. Nuevo vector de prueba del CRC de ganancias (4.3): `0xA3A8F8E3`. |
 | Dic. 2026 | **Driver MDD10A (10.4, 10.7):** salida de motores nativa PWM + DIR a 20 kHz (sin el par F/R del L298N), inversiones de motor y servo aplicadas en la CPU0; rango de voltaje del MDD10A según su revisión |
 | Dic. 2026 | **Configuración y ganancias (4.1, 4.3, 4.11):** en la CPU0, 55 parámetros con eco y rango, bloqueo de ganancias con CRC propio (vector 0xD3A3470D comprobado), bloques UGV_CONFIG_* todo o nada y REQUEST_MESSAGE; nuevo campo `crc_ganancias_actual` |

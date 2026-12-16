@@ -223,7 +223,7 @@ validarlas.
 ICD (`mavlink/ICD_GRIFO.md`, sección 4.10) y `grifo.xml`: modo `GRIFO_MODE_TUNING` (4), mensajes
 `GRIFO_TUNING_SETPOINT` (42508, GCS → vehículo, 27 B) y `GRIFO_TUNING_STATUS` (42509, vehículo → GCS, 46 B),
 enums `GRIFO_TUNING_LOOP` y `GRIFO_TUNING_STATE`, watchdog de 3 periodos, parámetros `DIR*` y nuevo vector de
-prueba del CRC de ganancias (`0xA3A8F8E3`).
+prueba del CRC de ganancias (`0xA2D0C657`).
 
 ## v0.11.1
 

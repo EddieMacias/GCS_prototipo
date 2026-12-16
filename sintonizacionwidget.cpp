@@ -782,7 +782,7 @@ ContextoPrueba SintonizacionWidget::contexto()
             g1.kp = valorDe(m_pidDireccion, "spnDirKp");
             g1.ki = valorDe(m_pidDireccion, "spnDirKi");
             g1.kd = valorDe(m_pidDireccion, "spnDirKd");
-            g1.limiteI = valorDe(m_pidDireccion, "spnDirImax", 10);
+            g1.limiteI = valorDe(m_pidDireccion, "spnDirImax", 3);
             g1.salidaMax = valorDe(m_pidDireccion, "spnDirOmax", 30);
             g2 = g1;
             break;
