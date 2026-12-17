@@ -183,7 +183,11 @@ SaludSistemaWidget::SaludSistemaWidget(SaludSistema *salud, ChecklistMision *che
     m_simReloj = new QTimer(this);
     connect(m_simReloj, &QTimer::timeout, this, &SaludSistemaWidget::pasoSimulador);
     connect(m_chkSimular, &QCheckBox::toggled, this, [this](bool activo) {
-        if (activo) m_simReloj->start(kPeriodoSaludMs);   // GRIFO_SENSOR_HEALTH a 5 Hz, como la Zynq real
+        if (activo) {
+            m_simReloj->start(kPeriodoSaludMs);   // GRIFO_SENSOR_HEALTH a 5 Hz, como la Zynq real
+            m_simOrigen = SimOrigen();            // el vehículo "arranca": aún no tiene origen
+            m_checklist->olvidarOrigen();
+        }
         else        m_simReloj->stop();
         registrar(activo ? "Simulador activado" : "Simulador detenido");
         emit simulacionCambiada(activo);
@@ -422,6 +426,29 @@ void SaludSistemaWidget::pasoSimulador()
         if (fix1 >= 3) mover(kSigma1[m_cmbFixSim->currentIndex()], lat1, lon1);
         m_checklist->gpsRecibido(ChecklistMision::Gps1, fix1, fix1 >= 3 ? 14 : 3, lat1, lon1,
                                  fix1 >= 3 ? kSigma1[m_cmbFixSim->currentIndex()] * 1.3 : qQNaN());
+    }
+
+    // Origen WP0 (ICD 4.2b): media de 10 épocas seguidas con fix 3D (2 s a 5 Hz); luego
+    // GPS_GLOBAL_ORIGIN cada 5 s. No cambia hasta que el vehículo se reinicia.
+    SimOrigen &o = m_simOrigen;
+    if (!o.fijado) {
+        if (fix1 >= 3 && !qIsNaN(lat1)) {
+            o.sumaLat += lat1;
+            o.sumaLon += lon1;
+            if (++o.n >= 10) {
+                o.fijado = true;
+                o.lat = o.sumaLat / o.n;
+                o.lon = o.sumaLon / o.n;
+                o.ticksDesdeEnvio = 0;
+                m_checklist->origenRecibido(o.lat, o.lon, 2600.0);
+                registrar(QString("E21 Origen WP0 %1 %2").arg(o.lat, 0, 'f', 7).arg(o.lon, 0, 'f', 7));
+            }
+        } else {
+            o = SimOrigen();   // una época mala reinicia la cuenta
+        }
+    } else if (++o.ticksDesdeEnvio >= 5000 / kPeriodoSaludMs) {
+        o.ticksDesdeEnvio = 0;
+        m_checklist->origenRecibido(o.lat, o.lon, 2600.0);
     }
 
     // GPS2 = ZED-F9P → GPS2_RAW (con la edad de la corrección RTK)

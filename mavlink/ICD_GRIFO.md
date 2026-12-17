@@ -36,7 +36,7 @@ GRIFO elige el perfil de sensores (UGV / Quadcopter) a partir de `HEARTBEAT.type
 | **Plataforma UGV / Quadcopter** | PARAM_VALUE (eco), `GRIFO_GAIN_LOCK_STATUS` | PARAM_SET, PARAM_REQUEST_LIST ("Leer del UGV"), `GRIFO_GAIN_LOCK` |
 | **Sintonización** (PID de propulsión y de dirección del UGV; actitud del quad) | `GRIFO_TUNING_STATUS`, PARAM_VALUE (eco de las ganancias), `GRIFO_GAIN_LOCK_STATUS`, HEARTBEAT (modo TUNING) | `GRIFO_TUNING_SETPOINT` (bypass del guiado), PARAM_SET de ganancias, `GRIFO_GAIN_LOCK`, `MAV_CMD_DO_SET_MODE` (TUNING / HOLD) |
 | **Misión** | MISSION_REQUEST_INT, MISSION_ACK, MISSION_COUNT + MISSION_ITEM_INT (relectura = eco), HOME_POSITION | MISSION_COUNT, MISSION_ITEM_INT, MISSION_REQUEST_LIST, MISSION_REQUEST_INT |
-| **System Health / Checklist** | `GRIFO_SENSOR_HEALTH`, SYS_STATUS (batería), GPS_RAW_INT (M9N) y GPS2_RAW (ZED-F9P): fix, satélites, incertidumbre, edad de la corrección; `GRIFO_GNSS_SELECT`, `GRIFO_GAIN_LOCK_STATUS`, PARAM_VALUE / MISSION_* (ecos) | envíos de waypoints y parámetros, `GRIFO_GAIN_LOCK` (QUERY) |
+| **System Health / Checklist** | `GRIFO_SENSOR_HEALTH`, SYS_STATUS (batería), GPS_RAW_INT (M9N) y GPS2_RAW (ZED-F9P): fix, satélites, incertidumbre, edad de la corrección; `GRIFO_GNSS_SELECT`, **GPS_GLOBAL_ORIGIN** (origen WP0), `GRIFO_GAIN_LOCK_STATUS`, PARAM_VALUE / MISSION_* (ecos) | envíos de waypoints y parámetros, `GRIFO_GAIN_LOCK` (QUERY) |
 | **Operación** (icono del vehículo: `GLOBAL_POSITION_INT` lat/lon/`hdg`; tramo activo: `MISSION_CURRENT.seq`) | HEARTBEAT (modo, armado), GLOBAL_POSITION_INT, ATTITUDE, VFR_HUD, GPS_RAW_INT, GPS2_RAW, `GRIFO_GNSS_SELECT`, SYS_STATUS, MISSION_CURRENT, MISSION_ITEM_REACHED, NAV_CONTROLLER_OUTPUT, SERVO_OUTPUT_RAW, `UGV_CONTROL_STATUS`, STATUSTEXT, COMMAND_ACK | COMMAND_LONG: `MAV_CMD_DO_SET_MODE` (Manual/Auto/Hold/RTL), `MAV_CMD_COMPONENT_ARM_DISARM`, `MAV_CMD_MISSION_START`, `MAV_CMD_DO_PAUSE_CONTINUE` |
 | **Gráficas** | `UGV_CONTROL_STATUS`, `UAV_ATTITUDE_CONTROL_STATUS`, ATTITUDE, SERVO_OUTPUT_RAW | PARAM_SET `TELEMPROFILE` = AJUSTE_MESA |
 | **Cámara** | — | — (el video **no** va por el XBee: enlace aparte desde la RPi4) |
@@ -58,6 +58,7 @@ No están en `grifo.xml` porque ya existen en MAVLink: `grifo.xml` incluye `comm
 | 33 | `GLOBAL_POSITION_INT` | UGV → GCS | 40 | 5 Hz | Posición y `hdg` fusionado |
 | 36 | `SERVO_OUTPUT_RAW` | UGV → GCS | 49 | 1 Hz | PWM de los motores y del servo |
 | 42 | `MISSION_CURRENT` | UGV → GCS | 30 | 1 Hz | Waypoint actual |
+| 49 | `GPS_GLOBAL_ORIGIN` | UGV → GCS | 32 | al fijarse y cada 5 s | Origen WP0 de la tierra plana (4.2b) |
 | 62 | `NAV_CONTROLLER_OUTPUT` | UGV → GCS | 38 | 1 Hz | Rumbo de referencia, distancia, error transversal |
 | 65 | `RC_CHANNELS` | UGV → GCS | 54 | 1 Hz | Canales CH1–CH6 de la Futaba |
 | 74 | `VFR_HUD` | UGV → GCS | 32 | 1 Hz | Velocidad, rumbo, acelerador |
@@ -67,6 +68,7 @@ No están en `grifo.xml` porque ya existen en MAVLink: `grifo.xml` incluye `comm
 **Cómo los rellena el UGV** (GRIFO_Zynq, `sdk/src/cpu1/main_cpu1.c`; probado con `sdk/test/test_telemetria_cpu1.c`). Medido: 5 Hz = 188 B y 1 Hz = 393 B → **≈ 1,3 kB/s, el 12 % de la UART** a 115200 (los ceros del final no se envían).
 - `GLOBAL_POSITION_INT`: posición y altitud del GPS, `vx`/`vy` desde la velocidad y el `cog` (0 parado), `hdg` = rumbo fusionado (65535 sin rumbo válido), `relative_alt` = 0.
 - `SERVO_OUTPUT_RAW`: `servo1` motor izquierdo y `servo2` derecho como 1500 ± 5 µs por % de PWM (1000 = −100 %, 2000 = +100 %); `servo3` = pulso del servo de dirección en µs.
+- `GPS_GLOBAL_ORIGIN`: `latitude`/`longitude` = WP0 (1e-7 °), `altitude` = altitud MSL media (mm), `time_usec` = hora UTC de la última época usada. No se envía hasta que el UGV fija el origen (4.2b).
 - `MISSION_CURRENT`: `seq` = WP actual, `total` = ítems con Home, `mission_state` 1 sin misión · 2 sin empezar · 3 en curso (AUTO) · 4 pausada · 5 completa, `mission_id` = CRC de la misión.
 - `NAV_CONTROLLER_OUTPUT`: `nav_bearing` = rumbo de referencia, `target_bearing` = rumbo al WP, `wp_dist`, `aspd_error` = v_ref − v, `xtrack_error`.
 - `RC_CHANNELS`: CH1–CH6; `rssi` 0 con la radio perdida y 255 (desconocido) si no.
@@ -161,6 +163,25 @@ GRIFO                                   Vehículo
 - **En el UGV** (GRIFO_Zynq `sdk/src/cpu0/mision_cpu0.c`): la misión nueva se guarda aparte y **solo se copia al terminar** (todo o nada); si algo falla, se queda la anterior. Si un ítem no llega en **1 s**, se vuelve a pedir; tras **3 reintentos** la subida se cancela (`MISSION_ACK` `OPERATION_CANCELLED` + evento 18). Un ítem repetido o adelantado hace que se pida otra vez el que toca.
 - **Rechazos** (`MISSION_ACK`): en AUTO o RTL `DENIED` (+ evento 18); más de `MAX_WP` ítems `NO_SPACE`; frame distinto de 5/6 `UNSUPPORTED_FRAME`; comando distinto de 16 `UNSUPPORTED`; lat/lon fuera de rango o 0 `INVALID_PARAM5_X`/`6_Y`; radio de llegada fuera de 0–100 m `INVALID_PARAM2`. `MISSION_COUNT` con n = 0 o `MISSION_CLEAR_ALL` borran la misión.
 - Al aceptar: CRC-32 de la misión (el mismo de `$GUMIS`) y waypoint actual = 1. Sin misión (Home + 1 WP como mínimo) no se puede entrar en AUTO.
+
+### 4.2b Origen WP0 (tierra plana)
+
+El guiado y la navegación trabajan en metros: **x = norte, y = este desde WP0**, con la aproximación de tierra plana (radio 6 371 000 m y `cos(lat)` del origen). Basta para trabajar a **menos de ~1 km del origen**. Los waypoints y Home siguen viajando en LLA (4.2), así que el origen no los mueve en el mapa.
+
+**Lo fija el propio UGV**, con la primera posición GPS válida y estable (GRIFO_Zynq `sdk/src/cpu0/origen_cpu0.c`):
+
+| Paso | Regla |
+|---|---|
+| Época válida | Fix 3D o mejor, **≥ 6 satélites** (el mínimo del Checklist) y **HDOP ≤ 2** |
+| Estabilidad | **10 épocas seguidas** válidas (2 s con el M9N a 5 Hz). Una época mala reinicia la cuenta |
+| Valor | WP0 = **media** de esas 10 épocas (lat, lon y altitud) |
+| Después | **No cambia hasta reiniciar la Zynq**: la ruta nunca salta a mitad de misión |
+| Aviso | Evento 21 `E21 Origen WP0 4.6097123 -74.0817123` (`STATUSTEXT` y `$GUEVT`) |
+| A GRIFO | `GPS_GLOBAL_ORIGIN` al fijarse y luego **cada 5 s**, para que lo reciba también un GRIFO que se conecte más tarde |
+
+- **AUTO y RTL lo exigen**: sin origen, `COMMAND_ACK` DENIED + evento 18 «Sin origen WP0: espera al GPS».
+- **En GRIFO**: punto «Origen WP0 fijado por el vehículo» del Checklist (verde cuando ha llegado `GPS_GLOBAL_ORIGIN` en los últimos 15 s) y una cruz **WP0** en los mapas.
+- Hoy lo fija el M9N (`fuente` = 1). Cuando llegue el ZED-F9P se decidirá si lo fija él en RTK fixed.
 
 ### 4.3 Bloqueo de ganancias (modo sintonización)
 
@@ -388,9 +409,9 @@ El ritmo normal es el parámetro **`LOG_HZ`** (20 por defecto; admite 10, 20, 50
 
 **Quién escribe cada una:** la CPU1 graba las asíncronas al ver el **eco** de la CPU0 (`PARAM_VALUE` → `$GUPAR`, `COMMAND_ACK` → `$GUCMD`, `MISSION_ACK` → `$GUMIS` + `$GUWPT`), y `$GUREF` al recibir la consigna. Los cambios de modo, armado, waypoint y prueba los detecta en las fotos del estado. Los eventos que solo conoce la CPU0 (failsafes, watchdog de prueba, consigna rechazada, misión completa) los manda como `STATUSTEXT` con el texto `E<código> <texto>` (p. ej. `E5 Failsafe de enlace`): llega a GRIFO como mensaje y la CPU1 lo graba como `$GUEVT`. Código en GRIFO_Zynq `sdk/src/cpu1/log_sd.c`.
 
-Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba) · 18 petición rechazada (modo, armado o misión), con el motivo (`Vehiculo desarmado`, `Sin mision cargada`, `La radio tiene el control`, `Mision rechazada: en AUTO o RTL`…) · 19 llegada a Home (fin del RTL) · 20 sin posición GPS durante 1 s en AUTO o RTL → HOLD.
+Códigos de `$GUEVT`: 1 arranque · 2 cambio de modo (`HOLD>AUTO`) · 3 armado · 4 desarmado · 5 failsafe de enlace · 6 failsafe de radio · 7 failsafe de batería · 8 inicio de misión · 9 waypoint alcanzado (`WP3 alcanzado`) · 10 misión completa · 11 inicio de prueba · 12 fin de prueba · 13 log a 100 Hz · 14 log a `LOG_HZ` · 15 error de la SD · 16 watchdog de prueba (sin consigna en 3 periodos → HOLD) · 17 consigna de sintonización rechazada (fuera de TUNING o con las ganancias bloqueadas; una vez por prueba) · 18 petición rechazada (modo, armado o misión), con el motivo (`Vehiculo desarmado`, `Sin mision cargada`, `La radio tiene el control`, `Mision rechazada: en AUTO o RTL`…) · 19 llegada a Home (fin del RTL) · 20 sin posición GPS durante 1 s en AUTO o RTL → HOLD · 21 origen WP0 fijado, con su lat y lon (4.2b).
 
-**La CPU0 envía** los códigos 5, 6, 7, 10 y 16 a 20 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c`, `modos_cpu0.c` y `guiado_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
+**La CPU0 envía** los códigos 5, 6, 7, 10 y 16 a 21 (código en GRIFO_Zynq `sdk/src/cpu0/eventos_cpu0.c`, `modos_cpu0.c`, `guiado_cpu0.c` y `origen_cpu0.c`). Los failsafes también avisan al recuperarse, con el mismo código: `E5 Enlace recuperado`, `E6 Radio recuperada`. Los demás los detecta la CPU1.
 
 **Qué hace GRIFO con él:** junta las tramas en una tabla (la trama más frecuente marca las filas; las más lentas repiten su último valor); lista cada prueba por su `test_id`; marca los eventos, comandos y consignas como líneas verticales en las gráficas y en una pestaña «Eventos»; dibuja la misión de `$GUWPT` sobre la trayectoria; y genera el reporte en PDF y el KML. El formato de los campos va incluido en GRIFO (`formatos/grifo_ugv.json`). Hay un log de ejemplo en `ejemplos/log_ugv_ejemplo.txt`.
 
@@ -915,7 +936,7 @@ Con los valores actuales (T = 0.233 m, L = 0.340 m) y δ = 30°: k = 0.20, es de
 - **Histéresis de 50 µs:** se entra en MANUAL por debajo de 1200 µs y se sale por encima de 1250 µs; se entra arriba por encima de 1700 µs y se sale por debajo de 1650 µs. Lo mismo para el sentido (CH6: arriba > 1700 µs adelante, abajo atrás).
 - La radio en MANUAL **siempre** gana: es la seguridad del operador de campo.
 - **Cómo lo aplica la CPU0** (`sdk/src/cpu0/modos_cpu0.c`): abajo y centro mandan **siempre** (MANUAL y HOLD en cada tick). Arriba manda GRIFO: **al subir** el interruptor intenta AUTO (si no se puede, queda en HOLD con el evento 18 y el motivo); después GRIFO elige con `DO_SET_MODE` (176, `param2` = `GRIFO_MODE`), `NAV_RETURN_TO_LAUNCH` (20) o `MISSION_START` (300), y los failsafes pueden bajar a HOLD sin que el interruptor vuelva a subir el modo. Al arrancar no se actúa sobre la posición del interruptor (arriba no entra solo en AUTO). Con la radio perdida el interruptor no cuenta.
-- **Condiciones** (si no se cumplen: `COMMAND_ACK` DENIED + evento 18): **AUTO** interruptor arriba, enlace, armado, ganancias bloqueadas y misión con Home + 1 waypoint · **RTL** interruptor arriba, enlace, armado y Home · **TUNING** interruptor arriba, enlace, armado, radio presente y ganancias desbloqueadas · **HOLD** siempre (salvo con el interruptor abajo) · **MANUAL** solo con el interruptor.
+- **Condiciones** (si no se cumplen: `COMMAND_ACK` DENIED + evento 18): **AUTO** interruptor arriba, enlace, armado, ganancias bloqueadas, misión con Home + 1 waypoint, origen WP0 y rumbo válido · **RTL** interruptor arriba, enlace, armado, Home, origen WP0 y rumbo válido · **TUNING** interruptor arriba, enlace, armado, radio presente y ganancias desbloqueadas · **HOLD** siempre (salvo con el interruptor abajo) · **MANUAL** solo con el interruptor.
 - **Armar** (`COMPONENT_ARM_DISARM`, 400, `param1` = 1): solo en HOLD y sin `CRC_MISMATCH`. **Desarmar** siempre se acepta y pasa a HOLD (en MANUAL sigue en MANUAL: MANUAL no necesita estar armado).
 - El modo actual va a GRIFO en `HEARTBEAT.custom_mode`.
 
@@ -1286,6 +1307,7 @@ Al recibirlo, GRIFO pone el bit 0 (XBEE) en verde; si pasan 3 s sin él, muestra
 | **Fusión** (10.2) | `fusion.rumbo_fusionado` (ψ̂) | ° 0–360, NED | 100 Hz | `ATTITUDE.yaw` (rad), `GLOBAL_POSITION_INT.hdg` (cdeg), `VFR_HUD.heading` | 5 Hz |
 | | `fusion.sesgo_gyro_dps` (b̂) | °/s | 100 Hz | — | log |
 | | `fusion.rumbo_valido` | 0/1 | 100 Hz | (el Checklist lo exige) | log |
+| **Origen** (4.2b) | `origen.lat_e7`, `origen.lon_e7`, `origen.alt_m`, `origen.valido` | grados × 10⁷, m | una vez | `GPS_GLOBAL_ORIGIN` | cada 5 s |
 | **Posición** | `gps.latitude_e7`, `gps.longitude_e7` (del GPS en uso) | grados × 10⁷ | 5 Hz (del GPS en uso) | `GLOBAL_POSITION_INT.lat`, `.lon` | 5 Hz |
 | | de `gps.vel_suelo_ms` y `gps.cog_deg` | cm/s (norte, este) | 5 Hz | `GLOBAL_POSITION_INT.vx`, `.vy` | 5 Hz |
 | | `motores.v` | m/s (de los encoders) | 100 Hz | `VFR_HUD.groundspeed` | 1 Hz |
@@ -1343,6 +1365,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Origen WP0 (4.2b), GRIFO v0.20.5:** el UGV fija WP0 con la media de 10 épocas GPS válidas seguidas (fix 3D, 6 satélites, HDOP ≤ 2) y lo envía con `GPS_GLOBAL_ORIGIN` cada 5 s; evento `$GUEVT` 21; AUTO y RTL lo exigen; punto nuevo en el Checklist y cruz WP0 en el mapa |
 | Dic. 2026 | **Guiado (7, 10.4), GRIFO v0.20.4:** `RADIOWP` 2 → 1 m, `LOOKAHEAD` 2 → 1,5 m y `DIFERENCIAL` encendido por defecto (fila nueva en la tabla 7). Barrido en grifo_MATLAB con sensores realistas y EKF: la distancia media a la ruta baja de 0,24 a 0,11 m sin deriva del GPS, pasa a 0,44 m de las esquinas (antes 0,83) y para a 0,7 m del final (antes 1,7). No son ganancias: el CRC del bloqueo no cambia |
 | Dic. 2026 | **PID de dirección (7):** `DIRKI` pasa de 0.2 a **0.5** y `DIRIMAX` de 10 a **3°** por defecto. En la simulación (grifo_MATLAB, `ugv_pid_direccion.slx`, escalones de rumbo de 90° a 1 m/s) la integral se cargaba con el servo al tope y dejaba una cola de ~5° durante más de 6 s; con los valores nuevos llega sin cola y compensa un servo descentrado ~40 µs. Nuevo vector de prueba del CRC de ganancias (4.3): `0xA2D0C657`. |
 | Dic. 2026 | **Límite integral de los PID de las ruedas (7):** `PIDLIMAX` y `PIDRIMAX` pasan de 50 a **100 %** por defecto. En la simulación en lazo cerrado (grifo_MATLAB, `ugv_pid_ruedas.slx`) el motor necesita ~72 % de PWM para 2 m/s y con la integral al 50 % la rueda no pasaba de 1,76 m/s. Nuevo vector de prueba del CRC de ganancias (4.3): `0xA3A8F8E3`. |

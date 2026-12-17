@@ -23,6 +23,7 @@ constexpr int kMinSatelitesMin = 4, kMinSatelitesMax = 30, kMinSatelitesDefecto 
 constexpr double kMinVoltajeMin = 3.0, kMinVoltajeMax = 60.0, kMinVoltajeDefecto = 11.1;
 const int kEsperaAckMs = 3000;        // sin confirmación en 3 s → envío fallido
 const int kTelemetriaVieja = 3000;    // GPS / batería sin actualizar en 3 s → no vale
+const int kOrigenViejo = 15000;       // GPS_GLOBAL_ORIGIN llega cada 5 s: sin él en 15 s → no vale
 }
 
 ChecklistMision::ChecklistMision(SaludSistema *salud, QObject *parent)
@@ -37,6 +38,7 @@ ChecklistMision::ChecklistMision(SaludSistema *salud, QObject *parent)
     m_estados[Seguridad].titulo           = "Límites y failsafe recibidos";
     m_estados[GananciasBloqueadas].titulo = "Ganancias validadas y bloqueadas";
     m_estados[Gps].titulo                 = "GPS con fix 3D o mejor";
+    m_estados[Origen].titulo              = "Origen WP0 fijado por el vehículo";
     m_estados[Bateria].titulo             = "Batería sobre el mínimo";
     m_envios.resize(NumEnvios);
 
@@ -395,9 +397,34 @@ void ChecklistMision::bateriaRecibida(double voltios)
     m_ultimaBateria.start();
 }
 
+void ChecklistMision::origenRecibido(double lat, double lon, double altM)
+{
+    const bool nuevo = !hayOrigen() || lat != m_origenLat || lon != m_origenLon;
+    m_origenLat = lat;
+    m_origenLon = lon;
+    m_origenAlt = altM;
+    m_ultimoOrigen.start();
+    if (nuevo)
+        emit evento(QString("Origen WP0 recibido del vehículo: %1°, %2°").arg(lat, 0, 'f', 7).arg(lon, 0, 'f', 7));
+}
+
+bool ChecklistMision::hayOrigen() const
+{
+    return m_ultimoOrigen.isValid() && m_ultimoOrigen.elapsed() < kOrigenViejo && !qIsNaN(m_origenLat);
+}
+
+void ChecklistMision::olvidarOrigen()
+{
+    m_origenLat = m_origenLon = m_origenAlt = qQNaN();
+    m_ultimoOrigen.invalidate();
+    evaluar();
+}
+
 void ChecklistMision::olvidarEnvios()
 {
     m_envios = QVector<EstadoEnvio>(NumEnvios);
+    m_origenLat = m_origenLon = m_origenAlt = qQNaN();   // otro vehículo: su origen llegará de nuevo
+    m_ultimoOrigen.invalidate();
     evaluar();
 }
 
@@ -481,7 +508,18 @@ void ChecklistMision::evaluar()
                   + QString(" (mín. %1 sat)").arg(m_minSatelites)
                   + (m_exigirRtk ? (hayGps2 ? " · se exige RTK fixed en el F9P" : " · se exige RTK fixed: falta el F9P") : "");
 
-    // 6) Batería
+    // 6) Origen WP0: lo fija el vehículo (10 épocas GPS válidas seguidas) y lo repite cada 5 s
+    Estado &ori = m_estados[Origen];
+    ori.ok = hayOrigen();
+    if (ori.ok)
+        ori.detalle = QString("%1°, %2° · %3 m").arg(m_origenLat, 0, 'f', 7).arg(m_origenLon, 0, 'f', 7)
+                          .arg(m_origenAlt, 0, 'f', 0);
+    else if (m_ultimoOrigen.isValid())
+        ori.detalle = QString("Sin GPS_GLOBAL_ORIGIN desde hace %1 s").arg(m_ultimoOrigen.elapsed() / 1000);
+    else
+        ori.detalle = "Esperando: el vehículo lo fija con 2 s de GPS 3D (≥ 6 sat, HDOP ≤ 2)";
+
+    // 7) Batería
     Estado &bat = m_estados[Bateria];
     const bool batReciente = m_ultimaBateria.isValid() && m_ultimaBateria.elapsed() < kTelemetriaVieja;
     bat.ok = batReciente && m_voltios >= m_minVoltaje;

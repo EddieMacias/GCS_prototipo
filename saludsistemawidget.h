@@ -69,6 +69,12 @@ private:
     QWidget *m_cajaFallas = nullptr;
     QVector<QCheckBox *> m_chkFalla;   // uno por sensor (el 0, enlace, queda vacío)
     QVector<double> m_simContador;
+    struct SimOrigen {                 // el vehículo simulado fija WP0 como la Zynq (ICD 4.2b)
+        int n = 0;
+        double sumaLat = 0, sumaLon = 0, lat = 0, lon = 0;
+        bool fijado = false;
+        int ticksDesdeEnvio = 0;
+    } m_simOrigen;
     QTimer *m_simReloj;
     const TelemetriaVehiculo *m_telemetria = nullptr;
 };

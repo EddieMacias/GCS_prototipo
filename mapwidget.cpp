@@ -149,6 +149,16 @@ void MapWidget::setHome(bool activo, double lat, double lon)
     update();
 }
 
+void MapWidget::setOrigen(bool activo, double lat, double lon)
+{
+    if (activo == m_hayOrigen && (!activo || (lat == m_origenLat && lon == m_origenLon)))
+        return;   // llega cada 5 s: solo se repinta si cambia
+    m_hayOrigen = activo;
+    m_origenLat = lat;
+    m_origenLon = lon;
+    update();
+}
+
 void MapWidget::dibujarCasita(QPainter &p, QPointF c)
 {
     // Una casita: tejado (triángulo) + cuerpo (rectángulo) + puerta, centrada en el punto
@@ -359,6 +369,27 @@ void MapWidget::paintEvent(QPaintEvent *)
     // b) La línea que une los puntos (discontinua)
     p.setPen(QPen(QColor(0, 160, 255), 2, Qt::DashLine));
     p.drawPolyline(ruta);
+
+    // b1) Origen WP0 (lo fija el vehículo): cruz cian con su nombre, debajo de la misión
+    if (m_hayOrigen) {
+        const QPointF o = mundoAPantalla(latLonAPixelMundo(m_origenLat, m_origenLon));
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor(20, 20, 20, 160), 5, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(o + QPointF(-9, 0), o + QPointF(9, 0));
+        p.drawLine(o + QPointF(0, -9), o + QPointF(0, 9));
+        p.setPen(QPen(QColor(54, 184, 196), 2.5, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(o + QPointF(-9, 0), o + QPointF(9, 0));
+        p.drawLine(o + QPointF(0, -9), o + QPointF(0, 9));
+        QFont f = p.font();
+        f.setBold(true);
+        p.setFont(f);
+        p.setPen(QColor(20, 20, 20, 200));
+        p.drawText(o + QPointF(12, -9), "WP0");
+        p.setPen(QColor(54, 184, 196));
+        p.drawText(o + QPointF(11, -10), "WP0");
+        p.restore();
+    }
 
     // b2) Home: tramo de despegue Home → punto 1 (punteado) y la casita
     if (m_hayHome) {

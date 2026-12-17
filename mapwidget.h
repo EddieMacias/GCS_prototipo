@@ -32,6 +32,7 @@ public:
     QRectF limitesGeo() const;   // zona visible: x = longitud, y = latitud (izquierda/arriba = oeste/norte)
     void setPuntos(const QList<PuntoMision> &puntos);   // puntos de la misión a dibujar
     void setHome(bool activo, double lat = 0.0, double lon = 0.0);   // punto de despegue y regreso
+    void setOrigen(bool activo, double lat = 0.0, double lon = 0.0); // WP0 que fijó el vehículo (cruz)
 
     // Vehículo sobre el mapa (solo en Operación). El mapa NO lo sigue: el operador mueve el mapa.
     //   edadS: segundos desde el último dato; si es viejo se dibuja en gris con "hace N s"
@@ -100,6 +101,8 @@ private:
     QList<PuntoMision> m_puntos; // copia de los puntos, solo para dibujarlos
     bool m_hayHome = false;
     double m_homeLat = 0.0, m_homeLon = 0.0;
+    bool m_hayOrigen = false;
+    double m_origenLat = 0.0, m_origenLon = 0.0;
     QPoint m_inicioClicDerecho;  // dónde se pulsó el botón derecho
     Vehiculo m_vehiculo;
     QToolButton *m_btnAcercar = nullptr, *m_btnAlejar = nullptr;

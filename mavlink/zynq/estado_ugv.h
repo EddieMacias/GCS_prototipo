@@ -214,6 +214,16 @@ typedef struct {
     uint32_t crc;                                 /* para guardarla y verificarla al arrancar */
 } Mision;
 
+/* ============================== ORIGEN WP0 (tierra plana) ========================= */
+typedef struct {                                  /* ---------- GPS_GLOBAL_ORIGIN (ICD 4.2b) */
+    int32_t  lat_e7, lon_e7;                      /* origen de x = norte, y = este del guiado */
+    float    alt_m;                               /* altitud MSL media de las épocas usadas */
+    uint8_t  valido;                              /* 1 = fijado (queda así hasta reiniciar) */
+    uint8_t  fuente;                              /* 1 = GPS1 (M9N), 2 = GPS2 (F9P) */
+    uint32_t tick;                                /* tick en que se fijó */
+    uint64_t utc_us;                              /* hora UTC de la última época usada */
+} Origen;
+
 /* ============================== LA PIZARRA COMPLETA ================================ */
 typedef struct {
     SensorStatus salud;
@@ -232,6 +242,7 @@ typedef struct {
     ConfigUgv    config;
     Ganancias    ganancias;
     Mision       mision;
+    Origen       origen;     /* WP0: primera posición GPS válida y estable */
 } EstadoUgv;
 
 extern EstadoUgv g_ugv;

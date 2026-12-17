@@ -33,7 +33,7 @@ public:
     enum Envio { EnvWaypoints, EnvPlataforma, EnvGanancias, EnvSeguridad, NumEnvios };
 
     // Puntos del checklist. Waypoints..Seguridad coinciden con los envíos.
-    enum Punto { Sensores, Home, Waypoints, Plataforma, Ganancias, Seguridad, GananciasBloqueadas, Gps, Bateria, NumPuntos };
+    enum Punto { Sensores, Home, Waypoints, Plataforma, Ganancias, Seguridad, GananciasBloqueadas, Gps, Origen, Bateria, NumPuntos };
 
     // Un dato enviado al vehículo (y su eco). Los valores ya van CUANTIZADOS como en el enlace,
     // así la comparación puede ser exacta: lo que vuelve debe ser idéntico a lo que se fue.
@@ -92,6 +92,13 @@ public:
     bool exigirRtkFixed() const { return m_exigirRtk; }
     void setExigirRtkFixed(bool exigir);          // reservado: cuando haya base RTK
 
+    // Origen WP0 de la tierra plana (GPS_GLOBAL_ORIGIN, ICD 4.2b): lo fija el vehículo con su
+    // primera posición GPS válida y lo repite cada 5 s. Vale si llegó en los últimos 15 s.
+    bool hayOrigen() const;
+    double origenLat() const { return m_origenLat; }
+    double origenLon() const { return m_origenLon; }
+    double origenAlt() const { return m_origenAlt; }
+
     // Batería del vehículo (SYS_STATUS): último voltaje y si es reciente
     double voltios() const { return m_voltios; }
     bool bateriaReciente() const;
@@ -121,6 +128,8 @@ public slots:
     // y la diferencia entre las dos posiciones (en m; NaN = no disponible)
     void gnssSelectRecibido(int fuente, double diferenciaM);
     void bateriaRecibida(double voltios);           // SYS_STATUS (voltage_battery)
+    void origenRecibido(double lat, double lon, double altM);   // GPS_GLOBAL_ORIGIN (WP0)
+    void olvidarOrigen();                           // p. ej. el vehículo se reinició
     void olvidarEnvios();                           // p. ej. al cambiar de vehículo
     void evaluar();
     // Algo que se envía al vehículo cambió (misión, plataforma, ganancias, límites): la próxima
@@ -160,6 +169,8 @@ private:
     int m_fuenteGnss = -1;            // -1 = aún no llega GRIFO_GNSS_SELECT
     double m_diferenciaGnssM = qQNaN();
     QElapsedTimer m_ultimoSelect;
+    double m_origenLat = qQNaN(), m_origenLon = qQNaN(), m_origenAlt = qQNaN();
+    QElapsedTimer m_ultimoOrigen;
     double m_voltios = 0.0;
     QElapsedTimer m_ultimaBateria;   // la telemetría también caduca
 

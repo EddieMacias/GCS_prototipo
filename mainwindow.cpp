@@ -443,6 +443,12 @@ void MainWindow::crearPestanas()
         return (m_modoAereo ? m_sintUav : m_sintUgv)->validas(detalle);
     };
     m_checklist->setProveedores(prov);
+    // Origen WP0 (GPS_GLOBAL_ORIGIN): cruz en todos los mapas mientras el vehículo lo siga enviando
+    connect(m_checklist, &ChecklistMision::cambiado, this, [this] {
+        const bool hay = m_checklist->hayOrigen();
+        for (MapWidget *m : mapasTodos())
+            m->setOrigen(hay, m_checklist->origenLat(), m_checklist->origenLon());
+    });
     // Cualquier cambio en las pestañas de plataforma cambia lo que se enviaría al vehículo:
     // el checklist recalcula su huella solo entonces (y no 5 veces por segundo)
     for (QWidget *pestana : {static_cast<QWidget *>(plataformaUgv), static_cast<QWidget *>(plataformaUav),
