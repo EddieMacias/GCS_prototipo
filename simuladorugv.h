@@ -17,8 +17,8 @@ struct ParametrosUgv {
     double velServo = 180.0;             // °/s que gira el servo
     double acelMax = 1.0, frenadoMax = 2.0;   // m/s²
     double velCrucero = 1.0;             // m/s
-    double radioWp = 2.0;                // m: llegada a un waypoint
-    double lookahead = 2.0;              // m: distancia de anticipación del pure pursuit
+    double radioWp = 1.0;                // m: llegada a un waypoint
+    double lookahead = 1.5;              // m: distancia de anticipación del pure pursuit
 };
 
 // Simulador del UGV para probar GRIFO sin hardware: recorre la misión cargada.

@@ -502,6 +502,7 @@ Además, en los dos vehículos: `TELEMPROFILE` (Comunicaciones), entero 0..2, de
 | `INVERTIRMOTORDER` | Plataforma | Invertir motor derecho | booleano | 0..1 | 0 |
 | `INVERTIRMOTORIZQ` | Plataforma | Invertir motor izquierdo | booleano | 0..1 | 0 |
 | `VELMAX` | Plataforma | Velocidad máxima | m/s | 0.1..20 | 2 |
+| `DIFERENCIAL` | Plataforma | Diferencial electrónico en las curvas (bandera de UGV_CONFIG_DRIVE, 10.4) | booleano | 0..1 | 1 |
 | `PIDLIMAX` | Ganancias | PID motor izquierdo · límite integral | % | 0..100 | 100 |
 | `PIDLKD` | Ganancias | PID motor izquierdo · Kd | %·s/m | 0..100 | 0 |
 | `PIDLKI` | Ganancias | PID motor izquierdo · Ki | %/m | 0..5000 | 300 |
@@ -519,8 +520,8 @@ Además, en los dos vehículos: `TELEMPROFILE` (Comunicaciones), entero 0..2, de
 | `DIROMAX` | Ganancias | PID de dirección · ángulo de rueda máximo que puede pedir | ° | 1..60 | 30 |
 | `DIRVARIABLE` | Ganancias | Variable del PID de dirección | índice: 0=rumbo ψ fusionado IMU + GPS (°) / 1=guiñada r, giróscopo (°/s) / 2=ángulo de ruedas δ (°) | 0..2 | 0 |
 | `DECLINACION` | Límites y failsafe | Declinación magnética | ° | -30..30 | -7.5 |
-| `LOOKAHEAD` | Límites y failsafe | Distancia de anticipación | m | 0.2..50 | 2 |
-| `RADIOWP` | Límites y failsafe | Radio de llegada al waypoint | m | 0.2..50 | 2 |
+| `LOOKAHEAD` | Límites y failsafe | Distancia de anticipación | m | 0.2..50 | 1.5 |
+| `RADIOWP` | Límites y failsafe | Radio de llegada al waypoint | m | 0.2..50 | 1 |
 | `VELCRUCERO` | Límites y failsafe | Velocidad de crucero | m/s | 0.1..20 | 1 |
 | `FSDATALINK` | Límites y failsafe | Sin datalink → detener tras | s | 0.5..30 | 2 |
 | `FSRC` | Límites y failsafe | Sin radio Futaba → detener tras | s | 0.2..30 | 1 |
@@ -899,7 +900,7 @@ v_ref_der = v_ref · (1 − k)
 Con los valores actuales (T = 0.233 m, L = 0.340 m) y δ = 30°: k = 0.20, es decir, **±20 %** entre ruedas. Notas:
 - Usar el δ **que el servo ya alcanzó**, no el pedido: el servo no tiene realimentación, así que se estima limitando el cambio de δ_ref con `VELSERVO` (180 °/s).
 - Si la rueda exterior pasaría de `VELMAX`, bajar `v_ref` para las dos (mantener la proporción).
-- Parámetro propuesto `DIFERENCIAL` (0 = apagado, 1 = encendido), para poder comparar en Sintonización.
+- Parámetro `DIFERENCIAL` (0 = apagado, 1 = encendido, por defecto), para poder comparar en Sintonización.
 
 **Ganancias del PID ajustables desde GRIFO.** Para que `PARAM_SET` (pestaña Sintonización) cambie las ganancias sin recompilar, en el modelo de Simulink las ganancias deben ser **parámetros ajustables**: `Kp`, `Ki`, `Kd`, `IMAX` y `OMAX` como entradas del bloque o con clase de almacenamiento `ExportedGlobal`. Así quedan como variables globales en el C generado, y el manejador de `PARAM_SET` las escribe (**solo con el vehículo en HOLD o TUNING**, y con el bloqueo de ganancias abierto, ver 4.3).
 
@@ -1342,6 +1343,7 @@ Todo lo que cambia el comportamiento del vehículo va **con eco** (sección 4): 
 
 | Fecha | Cambio |
 |---|---|
+| Dic. 2026 | **Guiado (7, 10.4), GRIFO v0.20.4:** `RADIOWP` 2 → 1 m, `LOOKAHEAD` 2 → 1,5 m y `DIFERENCIAL` encendido por defecto (fila nueva en la tabla 7). Barrido en grifo_MATLAB con sensores realistas y EKF: la distancia media a la ruta baja de 0,24 a 0,11 m sin deriva del GPS, pasa a 0,44 m de las esquinas (antes 0,83) y para a 0,7 m del final (antes 1,7). No son ganancias: el CRC del bloqueo no cambia |
 | Dic. 2026 | **PID de dirección (7):** `DIRKI` pasa de 0.2 a **0.5** y `DIRIMAX` de 10 a **3°** por defecto. En la simulación (grifo_MATLAB, `ugv_pid_direccion.slx`, escalones de rumbo de 90° a 1 m/s) la integral se cargaba con el servo al tope y dejaba una cola de ~5° durante más de 6 s; con los valores nuevos llega sin cola y compensa un servo descentrado ~40 µs. Nuevo vector de prueba del CRC de ganancias (4.3): `0xA2D0C657`. |
 | Dic. 2026 | **Límite integral de los PID de las ruedas (7):** `PIDLIMAX` y `PIDRIMAX` pasan de 50 a **100 %** por defecto. En la simulación en lazo cerrado (grifo_MATLAB, `ugv_pid_ruedas.slx`) el motor necesita ~72 % de PWM para 2 m/s y con la integral al 50 % la rueda no pasaba de 1,76 m/s. Nuevo vector de prueba del CRC de ganancias (4.3): `0xA3A8F8E3`. |
 | Dic. 2026 | **Driver MDD10A (10.4, 10.7):** salida de motores nativa PWM + DIR a 20 kHz (sin el par F/R del L298N), inversiones de motor y servo aplicadas en la CPU0; rango de voltaje del MDD10A según su revisión |

@@ -15,7 +15,7 @@ constexpr double kDeltaMax = 30.0;     // °
 constexpr double kVelServo = 180.0;    // °/s
 constexpr double kVCrucero = 1.5;      // m/s
 constexpr double kTauMotor = 0.4;      // s, respuesta de la velocidad
-constexpr double kRadioWp = 2.0;       // m
+constexpr double kRadioWp = 1.0;       // m
 constexpr double kDt = 0.05;           // s (20 Hz)
 
 double ruido(double amplitud)
